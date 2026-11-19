@@ -44,6 +44,7 @@ import useCalendarStore, {
 	whenWritesDone,
 } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
+import { useSortStore } from '@/store/sortSlice';
 import type { Course, Filter } from '@/types';
 import { announce } from '@/utils/announce';
 import {
@@ -70,6 +71,7 @@ import {
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
 import { withoutAddedCourses } from '@/utils/searchResults';
+import { searchCacheKey, type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { termsInverse } from '@/utils/terms';
 
 import { CalendarScheduleFilterBar, type SearchResultMeta } from './CalendarScheduleFilterBar';
@@ -89,9 +91,10 @@ interface Schedule {
 	name: string;
 }
 
-function buildQuery(searchQuery: string, filter: Filter): string {
+function buildQuery(searchQuery: string, filter: Filter, sortOrder: SortOrder): string {
 	// include_sections: meeting times for the hover preview and pre-add conflict check
 	let queryString = `course=${encodeURIComponent(searchQuery)}&include_sections=true`;
+	queryString += sortQuery(sortOrder);
 
 	if (filter.termFilter) {
 		queryString += `&term=${encodeURIComponent(filter.termFilter)}`;
@@ -335,6 +338,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	} = useFilterStore();
 
 	const scheduleSignature = useCommittedScheduleSignature(termFilter, fitsScheduleFilter);
+	const sortOrder = useSortStore((state) => state.sortOrder);
 
 	const areFiltersActive = () => {
 		return (
@@ -347,7 +351,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	};
 
 	const search = useCallback(
-		async (searchQuery: string, filter: Filter): Promise<void> => {
+		async (searchQuery: string, filter: Filter, sortOrder: SortOrder): Promise<void> => {
 			const seq = ++searchSeqRef.current;
 			// The backend only answers text-free searches for schedule filters; skip the round trip
 			const scheduleActive =
@@ -360,7 +364,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			}
 			setLoading(true);
 			try {
-				let response = await fetch(`/api/hoagie/search?${buildQuery(searchQuery, filter)}`);
+				let response = await fetch(
+					`/api/hoagie/search?${buildQuery(searchQuery, filter, sortOrder)}`
+				);
 				let fitCheckFailed = false;
 				// The calendar may be gone or not loaded yet: show unfiltered results, not an error
 				if (
@@ -370,7 +376,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				) {
 					const unfiltered = { ...filter, noConflictWith: null };
 					fitCheckFailed = true;
-					response = await fetch(`/api/hoagie/search?${buildQuery(searchQuery, unfiltered)}`);
+					response = await fetch(
+						`/api/hoagie/search?${buildQuery(searchQuery, unfiltered, sortOrder)}`
+					);
 				}
 
 				if (!response.ok) {
@@ -393,7 +401,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					addRecentSearch(searchQuery);
 					// Time/day/fit filters change results, so only cache plain searches
 					if (!scheduleActive) {
-						searchCache.set(searchQuery, data.courses);
+						searchCache.set(searchCacheKey(searchQuery, sortOrder), data.courses);
 					}
 				}
 			} catch (error) {
@@ -433,12 +441,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			noConflictWith: calendarReady ? `id:${activeScheduleId}` : null,
 		};
 		if (query) {
-			void search(query, filters);
+			void search(query, filters, sortOrder);
 		} else {
-			void search('', filters);
+			void search('', filters, sortOrder);
 		}
 	}, [
 		query,
+		sortOrder,
 		distributionFilters,
 		levelFilter,
 		gradingFilter,
@@ -531,7 +540,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setInputValue(search);
 		setQuery(search);
 		addRecentSearch(search);
-		const cached = searchCache.get(search);
+		const cached = searchCache.get(searchCacheKey(search, useSortStore.getState().sortOrder));
 		if (cached) {
 			setCalendarSearchResults(cached);
 		}
