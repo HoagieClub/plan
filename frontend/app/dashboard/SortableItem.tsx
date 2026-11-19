@@ -40,6 +40,7 @@ export function SortableItem({
 	const {
 		setNodeRef,
 		setActivatorNodeRef,
+		attributes,
 		listeners,
 		isDragging,
 		isSorting,
@@ -73,6 +74,7 @@ export function SortableItem({
 						sorting={isSorting}
 						handle={handle && !disabled}
 						handleProps={disabled ? undefined : setActivatorNodeRef}
+						handleAttributes={disabled ? undefined : attributes}
 						index={index}
 						wrapperStyle={{ ...wrapperStyle({ index }), width: '100%' }}
 						color_primary={getPrimaryColor(cleanId)}
@@ -98,6 +100,7 @@ export function SortableItem({
 			sorting={isSorting}
 			handle={handle}
 			handleProps={handle ? setActivatorNodeRef : undefined}
+			handleAttributes={handle ? attributes : undefined}
 			index={index}
 			wrapperStyle={wrapperStyle({ index })}
 			color_primary={getPrimaryColor(id)}

@@ -10,7 +10,7 @@ import infoStyles from '../InfoComponent/InfoComponent.module.css';
 import { Handle, Remove } from './components';
 import styles from './Item.module.css';
 
-import type { DraggableSyntheticListeners } from '@dnd-kit/core';
+import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
 import type { Transform } from '@dnd-kit/utilities';
 
 export type Props = {
@@ -21,6 +21,8 @@ export type Props = {
 	dragging?: boolean;
 	handle?: boolean;
 	handleProps?: (element: HTMLElement | null) => void | undefined;
+	// dnd-kit's attributes for the drag handle (role description, instructions, pressed state)
+	handleAttributes?: DraggableAttributes;
 	height?: number;
 	index?: number;
 	fadeIn?: boolean;
@@ -50,6 +52,7 @@ export const Item = memo(
 				fadeIn,
 				handle,
 				handleProps,
+				handleAttributes,
 				// TODO: need?: height,
 				index,
 				listeners,
@@ -157,13 +160,23 @@ export const Item = memo(
 						</div>
 
 						{!disabled && handle ? (
-							<Handle {...handleProps} {...listeners} className={styles.Handle} />
+							<Handle
+								ref={handleProps}
+								{...handleAttributes}
+								{...listeners}
+								aria-label={`Move ${value.toString().split('|')[1] ?? ''}`}
+								className={styles.Handle}
+							/>
 						) : null}
 
 						{/* Actions Container for the Remove button */}
 						{!disabled ? (
 							<span className={styles.Actions}>
-								<Remove className={styles.Remove} onClick={onRemove} />
+								<Remove
+									className={styles.Remove}
+									onClick={onRemove}
+									aria-label={`Remove ${value.toString().split('|')[1] ?? ''}`}
+								/>
 							</span>
 						) : null}
 					</div>
