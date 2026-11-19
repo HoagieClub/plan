@@ -37,9 +37,6 @@ class SectionSerializer(serializers.ModelSerializer):
 
 
 class CourseSerializer(serializers.ModelSerializer):
-	# TODO: this SectionSerializer isn't linked up properly (it should have
-	# source="section_set") but we don't use the section data so I'm not fixing it yet
-	sections = SectionSerializer(many=True, read_only=True)
 	department_code = serializers.CharField(source="department.code", read_only=True)
 	instructors = serializers.StringRelatedField(many=True, read_only=True)
 
@@ -62,11 +59,52 @@ class CourseSerializer(serializers.ModelSerializer):
 			"grading_basis",
 			"reading_list",
 			"department_code",
-			"sections",
 			"crosslistings",
 			"quality_of_course",
 			"instructors",
 		)
+
+
+class CourseSearchSerializer(CourseSerializer):
+	"""Course plus a slim list of its sections and meeting times for the course's own term.
+
+	Used only by the search endpoint when the caller asks for sections (the calendar
+	uses them to preview a course and check conflicts before it is added), so the
+	other endpoints that use CourseSerializer keep their payload size.
+
+	Expects ``section_set`` (with ``term`` and ``classmeeting_set``) to be prefetched.
+	The filtering and sorting below run in memory, so they add no queries.
+	"""
+
+	sections = serializers.SerializerMethodField()
+
+	class Meta(CourseSerializer.Meta):
+		fields = (*CourseSerializer.Meta.fields, "sections")
+
+	def get_sections(self, course):
+		term_code = course.guid[:4] if course.guid else None
+		sections = [
+			section
+			for section in course.section_set.all()
+			if term_code is None or section.term is None or section.term.term_code == term_code
+		]
+		sections.sort(key=lambda section: (section.class_type or "", section.class_section or ""))
+		return [
+			{
+				"id": section.id,
+				"class_type": section.class_type,
+				"class_section": section.class_section,
+				"class_meetings": [
+					{
+						"days": meeting.days,
+						"start_time": meeting.start_time.isoformat() if meeting.start_time else None,
+						"end_time": meeting.end_time.isoformat() if meeting.end_time else None,
+					}
+					for meeting in sorted(section.classmeeting_set.all(), key=lambda meeting: meeting.id)
+				],
+			}
+			for section in sections
+		]
 
 
 # Calendar (temporary serializer)

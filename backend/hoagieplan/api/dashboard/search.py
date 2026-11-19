@@ -1,18 +1,34 @@
-from re import IGNORECASE, compile, split, sub
+from dataclasses import dataclass
 from datetime import time as dtime
+from re import IGNORECASE, compile, split, sub
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import JsonResponse
 from rest_framework.decorators import api_view
 
+from hoagieplan.api.calendar.conflicts import (
+	BusySlot,
+	busy_slots_from_events,
+	committed_events,
+	meeting_slots,
+	overlaps_busy,
+	parse_day_token,
+	parse_days,
+	WEEKDAYS,
+)
 from hoagieplan.logger import logger
 from hoagieplan.models import (
+	AcademicTerm,
+	CalendarConfiguration,
 	Course,
 	Section,
 )
 from hoagieplan.serializers import (
+	CourseSearchSerializer,
 	CourseSerializer,
 )
+
+TRUTHY_PARAM_VALUES = {"1", "true", "yes"}
 
 DEPT_NUM_SUFFIX_REGEX = compile(r"^[a-zA-Z]{3}\d{3}[a-zA-Z]$", IGNORECASE)
 DEPT_NUM_REGEX = compile(r"^[a-zA-Z]{3}\d{1,4}$", IGNORECASE)
@@ -25,10 +41,18 @@ GRADING_OPTIONS = {
 	"Audit": ["FUL", "PDF", "ARC", "NGR", "NOT", "NPD", "YR"],
 }
 
+# A search with no text but with filters can match a whole term's catalog. Cap what we
+# serialize; the response says when it was cut so the UI can ask for more text.
+FILTER_ONLY_RESULT_LIMIT = 500
+
+
+class SearchParamError(ValueError):
+	"""A query parameter could not be understood. The message is safe to show users."""
+
 
 def make_sort_key(dept):
 	def sort_key(course):
-		crosslistings = course["crosslistings"]
+		crosslistings = course["crosslistings"] or ""
 		if len(dept) >= 3:
 			start_index = crosslistings.lower().find(dept.lower())
 			if start_index != -1:
@@ -38,69 +62,205 @@ def make_sort_key(dept):
 	return sort_key
 
 
-def attach_terms(serialized_courses, course_objects):
-	"""Bulk-fetch all term codes for the given courses and inject them into the serialized dicts."""
+def normalize_title(title):
+	"""Compare course titles ignoring case and spacing."""
+	return " ".join((title or "").split()).casefold()
+
+
+def attach_terms(serialized_courses, course_objects, max_term=None):
+	"""Bulk-fetch each course's offerings and add ``terms``, ``rating`` and ``rating_term``.
+
+	One query for all results (no N+1): every offering's guid and rating, newest first.
+
+	- ``terms``: the term codes the course was offered in, newest first. Independent of
+	  which offering was serialized, so a course whose rated offering is old still lists
+	  its newer terms.
+	- ``rating`` / ``rating_term``: the serialized offering's own rating and term when it
+	  has one; otherwise the most recent rating of the same course from an earlier term
+	  (a term not evaluated yet, e.g. the upcoming one, has no ratings), but only from an
+	  offering with the same title (case and spacing ignored), so a topics course never
+	  borrows another topic's rating. A stored 0 counts as no rating. Both are None when
+	  there is nothing to show.
+
+	Args:
+	    serialized_courses: Serialized course dicts to add the keys to.
+	    course_objects: The Course instances that were serialized.
+	    max_term: Optional term code. If given, later terms are left out, so a
+	        search filtered to a term lists that term and the ones before it.
+
+	"""
 	course_ids = [c.course_id for c in course_objects]
-	rows = Course.objects.filter(course_id__in=course_ids).values_list("course_id", "guid").order_by("-guid")
-	terms_map: dict[int, list[str]] = {}
-	for course_id, guid in rows:
-		if guid:
-			terms_map.setdefault(course_id, []).append(guid[:4])
+	rows = (
+		Course.objects.filter(course_id__in=course_ids)
+		.values_list("course_id", "guid", "quality_of_course", "title")
+		.order_by("-guid")
+	)
+	terms_map: dict[str, list[str]] = {}
+	# course_id -> [(term_code, rating, normalized title)] for rated offerings, newest first
+	ratings_map: dict[str, list[tuple[str, float, str]]] = {}
+	for course_id, guid, rating, title in rows:
+		if not guid:
+			continue
+		term_code = guid[:4]
+		if rating:  # None and 0 both mean "no rating"
+			ratings_map.setdefault(course_id, []).append((term_code, rating, normalize_title(title)))
+		if max_term and term_code > str(max_term):
+			continue
+		terms_map.setdefault(course_id, []).append(term_code)
 	result = []
 	for item in serialized_courses:
 		item = dict(item)
 		item["terms"] = terms_map.get(item["course_id"], [])
+		own_term = (item.get("guid") or "")[:4]
+		rating, rating_term = item.get("quality_of_course") or None, own_term or None
+		if rating is None:
+			rating_term = None
+			own_title = normalize_title(item.get("title"))
+			for term_code, past_rating, past_title in ratings_map.get(item["course_id"], []):
+				# The newest rating from this offering's term or before (never a later one),
+				# from an offering with the same title
+				if (not own_term or term_code <= own_term) and past_title == own_title:
+					rating, rating_term = past_rating, term_code
+					break
+		item["rating"] = rating
+		item["rating_term"] = rating_term
 		result.append(item)
 	return result
 
 
-def course_fits_time_constraint(course, start_time, end_time, term):
-	"""Check if at least one primary section (Lecture, Seminar, Studio or Class) fits the time range."""
-	if term:
-		sections = Section.objects.filter(course=course, term__term_code=term).prefetch_related("classmeeting_set")
-	else:
-		sections = course.section_set.prefetch_related("classmeeting_set").all()
+# Distribution area codes (current, plus older ones still on past offerings)
+DISTRIBUTION_AREAS = frozenset({"CD", "EC", "EM", "HA", "LA", "QCR", "SA", "SEL", "SEN", "QR", "STL", "STN"})
 
+
+def distribution_condition(param):
+	"""Match courses that count for ANY of the comma-separated areas in ``param``.
+
+	``distribution_area_short`` can list options, e.g. "CD or EC" (the student picks one), so
+	a course matches when any of its options is one of the requested areas. Areas are
+	matched as whole words, so "EC" never matches inside another code. Tokens that are not
+	area codes (e.g. "OR") are ignored; when none is valid, nothing matches (the filter is
+	never silently dropped).
+	"""
+	areas = [area.strip().upper() for area in param.split(",")]
+	areas = [area for area in areas if area in DISTRIBUTION_AREAS]
+	if not areas:
+		return Q(pk__in=[])
+	condition = Q()
+	for area in areas:
+		condition |= Q(distribution_area_short__iregex=rf"(^|[^A-Za-z]){area}([^A-Za-z]|$)")
+	return condition
+
+
+def parse_time_param(name, value):
+	"""Parse an ``HH:MM`` or ``HH:MM:SS`` query parameter. Empty means unconstrained."""
+	if not value:
+		return None
+	try:
+		return dtime.fromisoformat(value)
+	except ValueError as error:
+		raise SearchParamError(f"Invalid {name} time '{value}'. Use HH:MM, for example 10:00.") from error
+
+
+def parse_days_param(value):
+	"""Parse ``days=M,W,F``. Empty means unconstrained; unknown tokens are an error."""
+	if value is None or not any(t.strip() for t in value.split(",")):
+		return None
+	unknown = [t.strip() for t in value.split(",") if t.strip() and parse_day_token(t) is None]
+	if unknown:
+		raise SearchParamError(f"Invalid days '{value}'. Use a comma separated list of {', '.join(WEEKDAYS)}.")
+	return parse_days(value)
+
+
+def course_fits_time_constraint(course, start_time, end_time, term_id=None, days=None, busy=None):
+	"""Check that every section type has a section meeting inside the window, on ``days`` and clear of ``busy``.
+
+	Built on PR #385 (DEV-177): the same loop over sections and their meetings, now per
+	class_type (precepts and labs count), with days and calendar conflicts. TBA meetings
+	never fail; a time/day search also needs one fitting section with a real meeting.
+	Reads the prefetched ``section_set`` so it never queries per course.
+	"""
+	has_window = start_time is not None or end_time is not None or days is not None
+	others = [b for b in busy or [] if b.course_pk != course.pk]
+	sections = [s for s in course.section_set.all() if term_id is None or s.term_id is None or s.term_id == term_id]
 	if not sections:
 		return False
 
-	primary_types = ["Lecture", "Seminar", "Studio", "Class"]
-	primary_sections = [s for s in sections if s.class_type in primary_types]
-
-	for section in primary_sections:
-		class_meetings = section.classmeeting_set.all()
-
-		if not class_meetings:
-			continue
-
+	fits_by_type = {}
+	scheduled_fit = False
+	for section in sections:
+		class_type = section.class_type or "Unknown"
 		section_fits = True
-		for meeting in class_meetings:
-			if not meeting.start_time or not meeting.end_time:
-				continue
+		scheduled = False
+		for meeting in section.classmeeting_set.all():
+			for slot in meeting_slots(meeting):
+				scheduled = True
+				if (
+					(start_time is not None and slot.start < start_time)
+					or (end_time is not None and slot.end > end_time)
+					or (days is not None and slot.day not in days)
+					or overlaps_busy(slot, others)
+				):
+					section_fits = False
+		fits_by_type[class_type] = fits_by_type.get(class_type, False) or section_fits
+		scheduled_fit = scheduled_fit or (section_fits and scheduled)
 
-			if meeting.start_time < start_time or meeting.end_time > end_time:
-				section_fits = False
-				break
-
-		if section_fits:
-			return True
-
-	return False
+	return all(fits_by_type.values()) and (scheduled_fit or not has_window)
 
 
-def parse_time_or_default(value, default):
-	"""Parse an ISO time string, falling back to default if it is missing or invalid."""
-	if not value:
-		return default
-	try:
-		return dtime.fromisoformat(value)
-	except ValueError:
-		return default
+@dataclass
+class ScheduleFilter:
+	"""Schedule filters applied after the DB query, one course at a time (course_fits_time_constraint)."""
+
+	start: dtime | None = None
+	end: dtime | None = None
+	days: frozenset[str] | None = None
+	busy: list[BusySlot] | None = None
+	term_id: int | None = None
+
+	@property
+	def active(self):
+		return self.start is not None or self.end is not None or self.days is not None or self.busy is not None
+
+	def course_fits(self, course):
+		return course_fits_time_constraint(course, self.start, self.end, self.term_id, self.days, self.busy)
+
+	def apply(self, courses):
+		if not self.active:
+			return courses
+		return [course for course in courses if self.course_fits(course)]
+
+
+def resolve_calendar(user, value, term):
+	"""Look up the requesting user's calendar ``id:<n>``; other users' calendars are not found."""
+	if user is None or not getattr(user, "is_authenticated", False):
+		raise SearchParamError("Sign in to filter by your calendar.")
+	if not (value.startswith("id:") and value[3:].isdigit()):
+		raise SearchParamError("Use id:<calendar id>.")
+	calendar = CalendarConfiguration.objects.filter(user=user, id=int(value[3:])).select_related("term").first()
+	if calendar is None:
+		raise LookupError("Calendar not found.")
+	if term and calendar.term and str(calendar.term.term_code) != str(term):
+		raise SearchParamError("That calendar belongs to a different term.")
+	return calendar
 
 
 @api_view(["GET"])
 def search_courses(request):
-	"""Handle search queries for courses."""
+	"""Handle search queries for courses.
+
+	Query parameters (all optional):
+	    course: free text (department, number, code or title words).
+	    term: term code, e.g. 1274.
+	    distribution, level, grading: comma separated lists.
+	    start, end: HH:MM; every section type needs a section meeting inside the window.
+	    days: weekdays (M,T,W,Th,F); every section type needs a section meeting only on these days.
+	    no_conflict_with: ``id:<calendar id>`` of the user's calendar; keep courses that fit around
+	        its committed sections.
+	    include_sections: 1/true/yes adds each result's term sections and meetings (CourseSearchSerializer).
+
+	With no ``course`` text, results come only with a schedule filter, capped at
+	FILTER_ONLY_RESULT_LIMIT (``truncated`` says if more matched).
+	"""
 	if request.method != "GET":
 		return JsonResponse({"error": "Method not allowed"}, status=405)
 
@@ -111,11 +271,80 @@ def search_courses(request):
 	grading_options = request.GET.get("grading")
 	start_time_str = request.GET.get("start", None)
 	end_time_str = request.GET.get("end", None)
+	days_str = request.GET.get("days", None)
+	no_conflict_with = (request.GET.get("no_conflict_with") or "").strip()
+	include_sections = request.GET.get("include_sections", "").lower() in TRUTHY_PARAM_VALUES
 
-	if not query:
+	try:
+		schedule_filter = build_schedule_filter(start_time_str, end_time_str, days_str)
+		if no_conflict_with:
+			calendar = resolve_calendar(request.user, no_conflict_with, term)
+			term = term or (calendar.term.term_code if calendar.term else None)
+			schedule_filter.busy = busy_slots_from_events(committed_events(calendar))
+	except SearchParamError as error:
+		return JsonResponse({"error": str(error)}, status=400)
+	except LookupError as error:
+		return JsonResponse({"error": str(error)}, status=404)
+
+	has_text = bool(query and query.strip())
+	# Text-free search only for schedule filters. Distribution/level/grading alone stay
+	# empty: they are persisted in the browser and would otherwise load hundreds of courses on mount.
+	if not has_text and not schedule_filter.active:
 		return JsonResponse({"courses": []})
 
-	return search_courses_helper(query, term, distribution, levels, grading_options, start_time_str, end_time_str)
+	return search_courses_helper(
+		query or "",
+		term,
+		distribution,
+		levels,
+		grading_options,
+		schedule_filter=schedule_filter,
+		include_sections=include_sections,
+	)
+
+
+def build_schedule_filter(start_time_str=None, end_time_str=None, days_str=None):
+	start = parse_time_param("start", start_time_str)
+	end = parse_time_param("end", end_time_str)
+	if start is not None and end is not None and start >= end:
+		raise SearchParamError("The start time must be before the end time.")
+	return ScheduleFilter(start=start, end=end, days=parse_days_param(days_str))
+
+
+def course_queryset(prefetch_sections):
+	"""Return the base Course queryset for search.
+
+	Sections (with their term) and meetings are prefetched only when the response
+	(include_sections) or a schedule filter needs them, so neither ever queries per course
+	and plain searches don't load every section of every result.
+	"""
+	queryset = Course.objects.select_related("department").prefetch_related("instructors")
+	if prefetch_sections:
+		queryset = queryset.prefetch_related(
+			Prefetch("section_set", queryset=Section.objects.select_related("term")),
+			"section_set__classmeeting_set",
+		)
+	return queryset
+
+
+def _course_queryset(conditions, with_rating, exclude_ids=None, prefetch_sections=False):
+	"""Most recent matching offering per course_id."""
+	qs = course_queryset(prefetch_sections).filter(conditions)
+	if with_rating:
+		qs = qs.filter(quality_of_course__isnull=False)
+	if exclude_ids:
+		qs = qs.exclude(course_id__in=exclude_ids)
+	return qs.order_by("course_id", "-guid").distinct("course_id")
+
+
+def _rated_then_unrated(conditions, prefetch_sections=False):
+	"""Courses whose latest rated offering matches, then courses with no rated offering."""
+	with_rating = list(_course_queryset(conditions, with_rating=True, prefetch_sections=prefetch_sections))
+	rated_ids = {course.course_id for course in with_rating}
+	without_rating = list(
+		_course_queryset(conditions, with_rating=False, exclude_ids=rated_ids, prefetch_sections=prefetch_sections)
+	)
+	return with_rating + without_rating
 
 
 def search_courses_helper(
@@ -126,12 +355,24 @@ def search_courses_helper(
 	grading_options=None,
 	start_time_str=None,
 	end_time_str=None,
+	days_str=None,
+	schedule_filter=None,
+	include_sections=False,
 ):
-	# If only one bound is given, the other defaults to 8:30 AM / 11 PM
-	start_time = parse_time_or_default(start_time_str, dtime(8, 30))
-	end_time = parse_time_or_default(end_time_str, dtime(23, 0))
-	filter_by_time = bool(start_time_str or end_time_str)
+	"""Run a course search. ``schedule_filter`` wins over the raw start/end/days strings.
 
+	``include_sections`` switches to CourseSearchSerializer, which adds each result's term
+	sections and meeting times.
+	"""
+	try:
+		if schedule_filter is None:
+			schedule_filter = build_schedule_filter(start_time_str, end_time_str, days_str)
+	except SearchParamError as error:
+		return JsonResponse({"error": str(error)}, status=400)
+	serializer_class = CourseSearchSerializer if include_sections else CourseSerializer
+	prefetch_sections = include_sections or schedule_filter.active
+
+	query = query or ""
 	trimmed_query = sub(r"\s", "", query)
 	if DEPT_NUM_SUFFIX_REGEX.match(trimmed_query):
 		result = split(r"(\d+[a-zA-Z])", string=trimmed_query, maxsplit=1)
@@ -152,19 +393,18 @@ def search_courses_helper(
 		num = ""
 		search_key = dept
 	else:
-		return JsonResponse({"courses": []})
+		dept = ""
+		num = ""
+		search_key = ""
 
+	has_text = bool(search_key)
 	query_conditions = Q()
 
 	if term:
 		query_conditions &= Q(guid__startswith=term)
 
 	if distribution:
-		distributions = distribution.split(",")
-		distribution_query = Q()
-		for distribution in distributions:
-			distribution_query |= Q(distribution_area_short__icontains=distribution)
-		query_conditions &= distribution_query
+		query_conditions &= distribution_condition(distribution)
 
 	if levels:
 		levels = levels.split(",")
@@ -177,100 +417,64 @@ def search_courses_helper(
 		grading_options = grading_options.split(",")
 		grading_filters = []
 		for grading in grading_options:
+			if grading not in GRADING_OPTIONS:
+				return JsonResponse(
+					{"error": f"Invalid grading '{grading}'. Use {', '.join(GRADING_OPTIONS)}."}, status=400
+				)
 			grading_filters += GRADING_OPTIONS[grading]
 		grading_query = Q()
 		for grading in grading_filters:
 			grading_query |= Q(grading_basis__iexact=grading)
 		query_conditions &= grading_query
 
+	if not has_text and not schedule_filter.active:
+		# Nothing to search for: never dump the whole catalog
+		return JsonResponse({"courses": []})
+
 	try:
-		filtered_query = query_conditions
-		filtered_query &= Q(department__code__iexact=dept)
-		filtered_query &= Q(catalog_number__iexact=num)
+		if schedule_filter.active and term:
+			schedule_filter.term_id = (
+				AcademicTerm.objects.filter(term_code=str(term)).values_list("id", flat=True).first()
+			)
 
-		# Get courses with ratings (most recent offering with non-null rating)
-		exact_match_with_rating = (
-			Course.objects.select_related("department")
-			.prefetch_related("section_set__classmeeting_set")
-			.prefetch_related("instructors")
-			.filter(filtered_query)
-			.filter(quality_of_course__isnull=False)
-			.order_by("course_id", "-guid")
-			.distinct("course_id")
-		)
+		if has_text:
+			filtered_query = query_conditions
+			filtered_query &= Q(department__code__iexact=dept)
+			filtered_query &= Q(catalog_number__iexact=num)
+			exact_match_course = schedule_filter.apply(_rated_then_unrated(filtered_query, prefetch_sections))
 
-		# Get course_ids that have ratings
-		course_ids_with_ratings = set(exact_match_with_rating.values_list("course_id", flat=True))
-
-		# Get courses without any rated offerings (most recent offering regardless of rating)
-		exact_match_without_rating = (
-			Course.objects.select_related("department")
-			.prefetch_related("section_set__classmeeting_set")
-			.prefetch_related("instructors")
-			.filter(filtered_query)
-			.exclude(course_id__in=course_ids_with_ratings)
-			.order_by("course_id", "-guid")
-			.distinct("course_id")
-		)
-
-		# Combine both querysets
-		exact_match_course = list(exact_match_with_rating) + list(exact_match_without_rating)
-
-		if filter_by_time:
-			exact_match_course = [
-				course
-				for course in exact_match_course
-				if course_fits_time_constraint(course, start_time, end_time, term)
-			]
-
-		if exact_match_course:
-			# If an exact match is found, return only that course
-			serialized_course = CourseSerializer(exact_match_course, many=True)
-			return JsonResponse({"courses": attach_terms(serialized_course.data, exact_match_course)})
+			if exact_match_course:
+				# If an exact match is found, return only that course
+				serialized_course = serializer_class(exact_match_course, many=True)
+				courses_data = attach_terms(serialized_course.data, exact_match_course, term)
+				return JsonResponse({"courses": courses_data})
 
 		filtered_query = query_conditions
-		if len(search_key) > 3:
+		if has_text and len(search_key) > 3:
 			filtered_query &= Q(crosslistings__icontains=search_key) | Q(title__icontains=query)
-		else:
+		elif has_text:
 			filtered_query &= Q(crosslistings__icontains=search_key)
 
-		# Get courses with ratings (most recent offering with non-null rating)
-		courses_with_rating = (
-			Course.objects.select_related("department")
-			.prefetch_related("section_set__classmeeting_set")
-			.prefetch_related("instructors")
-			.filter(filtered_query)
-			.filter(quality_of_course__isnull=False)
-			.order_by("course_id", "-guid")
-			.distinct("course_id")
-		)
+		courses = schedule_filter.apply(_rated_then_unrated(filtered_query, prefetch_sections))
+		if not courses:
+			return JsonResponse({"courses": []})
 
-		# Get course_ids that have ratings
-		course_ids_with_ratings = set(courses_with_rating.values_list("course_id", flat=True))
+		truncated = False
+		total = len(courses)
+		if not has_text:
+			courses.sort(key=lambda c: c.crosslistings or "")
+			if total > FILTER_ONLY_RESULT_LIMIT:
+				courses = courses[:FILTER_ONLY_RESULT_LIMIT]
+				truncated = True
 
-		# Get courses without any rated offerings (most recent offering regardless of rating)
-		courses_without_rating = (
-			Course.objects.select_related("department")
-			.prefetch_related("section_set__classmeeting_set")
-			.prefetch_related("instructors")
-			.filter(filtered_query)
-			.exclude(course_id__in=course_ids_with_ratings)
-			.order_by("course_id", "-guid")
-			.distinct("course_id")
-		)
-
-		# Combine both querysets
-		courses = list(courses_with_rating) + list(courses_without_rating)
-
-		if filter_by_time:
-			courses = [course for course in courses if course_fits_time_constraint(course, start_time, end_time, term)]
-
-		if courses:
-			serialized_courses = CourseSerializer(courses, many=True)
-			with_terms = attach_terms(serialized_courses.data, courses)
-			sorted_data = sorted(with_terms, key=make_sort_key(dept))
-			return JsonResponse({"courses": sorted_data})
-		return JsonResponse({"courses": []})
+		serialized_courses = serializer_class(courses, many=True)
+		with_terms = attach_terms(serialized_courses.data, courses, term)
+		sorted_data = sorted(with_terms, key=make_sort_key(dept))
+		payload = {"courses": sorted_data}
+		if truncated:
+			payload["truncated"] = True
+			payload["total"] = total
+		return JsonResponse(payload)
 	except Exception as e:
-		logger.error(f"An error occurred while searching for courses: {e}")
+		logger.error(f"An error occurred while searching for courses: {e}", exc_info=True)
 		return JsonResponse({"error": "Internal Server Error"}, status=500)
