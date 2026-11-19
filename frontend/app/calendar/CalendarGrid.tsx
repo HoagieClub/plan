@@ -1,5 +1,5 @@
 import { type FC } from 'react';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 
 import type { CalendarEvent } from '@/types';
 import { GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
@@ -70,6 +70,9 @@ function slotLabelClass(event: CalendarEvent, dayCount: number): string {
 		.join(' ');
 }
 
+// How long the detail label stays after the pointer leaves a block (time to reach the label)
+const LABEL_HIDE_DELAY_MS = 150;
+
 const CalendarGrid: FC<CalendarGridProps> = memo(
 	({
 		days,
@@ -82,6 +85,18 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 		onEventClick,
 	}) => {
 		const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+		// The label can be hovered (WCAG 1.4.13): leaving a block waits a moment before hiding
+		// it, so the pointer can move onto the label; leaving the label hides it
+		const hideTimer = useRef<number | undefined>(undefined);
+		const onHoverChange = useCallback((key: string | null) => {
+			window.clearTimeout(hideTimer.current);
+			if (key) {
+				setHoveredKey(key);
+			} else {
+				hideTimer.current = window.setTimeout(() => setHoveredKey(null), LABEL_HIDE_DELAY_MS);
+			}
+		}, []);
+		useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 		// Escape dismisses the detail label (WCAG 1.4.13)
 		useEffect(() => {
 			if (!hoveredKey) {
@@ -254,7 +269,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						key={event.key}
 						event={event}
 						onSectionClick={() => onEventClick(event)}
-						onHoverChange={setHoveredKey}
+						onHoverChange={onHoverChange}
 						hourPx={hourPx}
 						columnPx={columnPx}
 						measure={measure}
@@ -287,6 +302,8 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 					<div
 						className={slotLabelClass(hoveredEvent, days.length)}
 						aria-hidden='true'
+						onMouseEnter={() => window.clearTimeout(hideTimer.current)}
+						onMouseLeave={() => setHoveredKey(null)}
 						style={{
 							gridRow: slotLabelBelow(hoveredEvent)
 								? `${hoveredEvent.endRowIndex} / span 1`

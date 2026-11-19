@@ -179,8 +179,9 @@ const CalendarCard: FC<CalendarCardProps> = ({
 			type='button'
 			className={className}
 			style={style}
-			onClick={onSectionClick}
-			tabIndex={isChoosable ? undefined : -1}
+			// Fixed sections are tab stops too (their detail label shows on focus), but a click
+			// changes nothing
+			onClick={isChoosable ? onSectionClick : undefined}
 			aria-pressed={isChoosable ? event.isChosen : undefined}
 			aria-label={description}
 			// No native tooltip: the grid shows the detail label on hover/focus instead

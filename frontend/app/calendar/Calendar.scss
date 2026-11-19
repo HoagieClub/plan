@@ -173,7 +173,8 @@ $course-color-transition: color 120ms ease;
 	white-space: normal;
 	overflow-wrap: break-word;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-	pointer-events: none;
+	// Hoverable (WCAG 1.4.13): the pointer can rest on the label to read it
+	pointer-events: auto;
 
 	// First hour: below the slot (above it would cover the day header)
 	// (placed in the row right after the slot's last row)
