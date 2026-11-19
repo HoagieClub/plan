@@ -458,3 +458,36 @@
 .sem-switch__segment[aria-checked='true']:focus-visible {
 	outline-color: #ffffff;
 }
+
+/* Phones (narrow, or short like a phone held sideways or 200% zoom): the page scrolls instead
+   of fitting one screen. Laptops and tablets are never inside this query, so their layout is
+   unchanged. */
+@media (max-width: 639.98px), (max-height: 499.98px) {
+	/* The grid first, right under the tabs (its height is still measured from the window, so
+	   it fills one screen), then search and Selected Courses below it */
+	.calendar-body {
+		flex-direction: column;
+	}
+
+	.calendar-body > .calendar-sidebar {
+		order: 1;
+		flex: none;
+		height: auto;
+		margin: 8px;
+	}
+
+	.calendar-body > .margin {
+		flex: none;
+		padding: 0 8px;
+	}
+
+	/* The results scroll inside a box of at most 70% of the screen, not the whole list; a long
+	   (virtualized) list needs a set height */
+	.calendar-body .calendar-search--results {
+		max-height: 70svh;
+	}
+
+	.calendar-body .calendar-search--fill {
+		height: 70svh;
+	}
+}

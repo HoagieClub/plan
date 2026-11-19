@@ -224,7 +224,8 @@ const CalendarUI: FC = () => {
 								<div ref={setZoomSlot} className='calendar-top-row__zoom' />
 							</div>
 						</div>
-						<div className='flex justify-center'>
+						{/* calendar-body: stacks the grid over the sidebar on phones (Calendar.css) */}
+						<div className='calendar-body flex justify-center'>
 							{/* One fluid sidebar width for every panel in it; the calendar takes the
 							    rest */}
 							<div className='calendar-sidebar'>
