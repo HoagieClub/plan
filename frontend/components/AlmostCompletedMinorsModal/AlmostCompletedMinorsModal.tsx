@@ -208,7 +208,11 @@ export function useAlmostCompletedMinorsModal() {
 	}
 
 	const almostCompletedModal = (
-		<Modal className='relative w-11/12 max-w-6xl p-6' onClose={() => setIsOpen(false)}>
+		<Modal
+			label='Almost completed minors and certificates'
+			className='relative w-11/12 max-w-6xl p-6'
+			onClose={() => setIsOpen(false)}
+		>
 			{/* Close button at top right corner */}
 			<button
 				className='absolute right-4 top-4 z-10 rounded-full p-1 hover:bg-gray-100'
@@ -228,7 +232,12 @@ export function useAlmostCompletedMinorsModal() {
 					<line x1='6' y1='6' x2='18' y2='18' />
 				</svg>
 			</button>
-			<div className='flex flex-row gap-6' style={{ height: '640px' }}>
+			{/* 640px when the window has room; on short windows it shrinks (the lists scroll
+			    inside) so the title stays on screen */}
+			<div
+				className='flex flex-row gap-6'
+				style={{ height: 'max(360px, min(640px, calc(100dvh - 5rem)))' }}
+			>
 				{/* Left column: list of suggested minors/certificates */}
 				<MinorsList
 					query={query}
