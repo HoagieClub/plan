@@ -743,9 +743,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 	const handleSettingsChange = (event) => {
 		event.stopPropagation();
-		// Chips can change these outside the modal, so start from the store. "No conflicts"
-		// is only the toggle under the search bar (no duplicate here).
-		setLocalTimeDayFilter(useFilterStore.getState().timeDayFilter);
+		// Start from the store: chips change filters outside the modal, and the persisted ones
+		// arrive after this component mounted (so the modal never shows them unset, and Save
+		// never wipes them). "No conflicts" is only the toggle under the search bar.
+		const stored = useFilterStore.getState();
+		setLocalLevelFilter(stored.levelFilter);
+		setLocalGradingFilter(stored.gradingFilter);
+		setLocalDistributionFilters(stored.distributionFilters);
+		setLocalTimeDayFilter(stored.timeDayFilter);
 		setShowPopup(true);
 	};
 
