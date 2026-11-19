@@ -199,7 +199,7 @@ def distribution_condition(param):
 	return condition
 
 
-# #385's defaults (PLAN-6): when only one bound is given, the other is 8:30 AM / 11 PM.
+# When only one bound is given, the other is 8:30 AM / 11 PM.
 # Princeton has no meetings before 8:30 and almost none after 11 PM, so they rarely matter.
 DEFAULT_START_TIME = dtime(8, 30)
 DEFAULT_END_TIME = dtime(23, 0)
@@ -232,10 +232,9 @@ def parse_days_param(value):
 def course_fits_time_constraint(course, start_time, end_time, term_id=None, days=None, busy=None):
 	"""Check that every section type has a section meeting inside the window, on ``days`` and clear of ``busy``.
 
-	Built on PR #385 (DEV-177): the same loop over sections and their meetings and the same
-	defaults for a missing bound (8:30 AM / 11 PM), now per class_type (precepts and labs
-	count), with days and calendar conflicts. TBA meetings
-	never fail; a time/day search also needs one fitting section with a real meeting.
+	Per class_type (precepts and labs count), with a default for a missing bound (8:30 AM /
+	11 PM), days and calendar conflicts. TBA meetings never fail; a time/day search also needs
+	one fitting section with a real meeting.
 	Reads the prefetched ``section_set`` so it never queries per course.
 	"""
 	start_time, end_time = _with_default_bounds(start_time, end_time)
@@ -257,7 +256,7 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 
 
 def _with_default_bounds(start_time, end_time):
-	"""A missing bound takes #385's default (8:30 AM / 11 PM), when the other one is given."""
+	"""A missing bound takes the default (8:30 AM / 11 PM), when the other one is given."""
 	if start_time is None and end_time is None:
 		return None, None
 	return start_time or DEFAULT_START_TIME, end_time or DEFAULT_END_TIME
@@ -342,7 +341,7 @@ def search_courses(request):
 	    no_conflict_with: ``id:<calendar id>`` of the user's calendar; keep courses that fit around
 	        its committed sections.
 	    include_sections: 1/true/yes adds each result's term sections and meetings (CourseSearchSerializer).
-	    sort: ``rating`` orders by the rating the cards show, high to low, unrated last (PLAN-53).
+	    sort: ``rating`` orders by the rating the cards show, high to low, unrated last.
 	        Applied before the result cap. Default: the department-aware course-number order.
 
 	With no ``course`` text, results come only with a schedule filter, capped at
