@@ -378,8 +378,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			return;
 		}
 		addsInFlight.add(addKey);
-		// An undo from before this add would act on a calendar that has changed since
-		set({ loading: true, error: null, undo: null });
+		// An undo from before this add would act on a calendar that has changed since. `loading`
+		// is the search's ("Searching…"), so an add leaves it alone
+		set({ error: null, undo: null });
 
 		try {
 			const addCourseResponse = await queueWrite(name, () =>
@@ -391,7 +392,6 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 
 			// The user switched calendars while this request was in flight
 			if (get().activeCalendarName !== name) {
-				set({ loading: false });
 				return;
 			}
 
@@ -406,13 +406,11 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 					...state.selectedCourses,
 					[term]: { ...(state.selectedCourses[term] ?? {}), ...newEvents },
 				},
-				loading: false,
 			}));
 		} catch {
 			set({
 				error: 'Failed to add course. Please try again.',
 				saveError: saveErrorFor(`add ${courseCode(course)}`, takeLastFailure()),
-				loading: false,
 			});
 		} finally {
 			addsInFlight.delete(addKey);
