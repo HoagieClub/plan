@@ -77,7 +77,7 @@ const inGamut = (lin: number[]) => lin.every((v) => v >= -1e-4 && v <= 1 + 1e-4)
  * OKLCH to sRGB. If the color is outside sRGB, chroma is reduced until it fits,
  * so lightness and hue are kept.
  */
-function oklchToRgb(color: OKLCH): RGB {
+export function oklchToRgb(color: OKLCH): RGB {
 	let lin = oklchToLinear(color);
 	if (!inGamut(lin)) {
 		let low = 0;
