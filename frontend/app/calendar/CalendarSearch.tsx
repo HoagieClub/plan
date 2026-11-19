@@ -557,6 +557,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	}, [termFilter, calendarsAttempt, selectCalendar, setActiveCalendarName, setError]);
 
 	function retrieveCachedSearch(search: string) {
+		// The debounce from clearing the box would otherwise fire after this and empty it again
+		clearTimeout(timerRef.current);
 		setInputValue(search);
 		setQuery(search);
 		addRecentSearch(search);
