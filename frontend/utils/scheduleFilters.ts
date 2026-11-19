@@ -67,6 +67,11 @@ function formatTime(time: string): string {
 
 export function describeTimeRange(value: TimeDayFilterValue): string | null {
 	const { startTime, endTime } = value;
+	// A preset's range reads as the preset's own words ("After noon", not "After 12pm")
+	const preset = TIME_PRESETS.find((p) => p.startTime === startTime && p.endTime === endTime);
+	if (preset && preset.id !== 'any') {
+		return preset.label;
+	}
 	if (startTime && endTime) {
 		return `${formatTime(startTime)} to ${formatTime(endTime)}`;
 	}
