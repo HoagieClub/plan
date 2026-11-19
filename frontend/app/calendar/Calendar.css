@@ -397,13 +397,14 @@
 	gap: 2px;
 	width: 100%;
 }
+/* 24px targets (WCAG 2.5.8) for the arrows and the segments */
 
 .sem-switch__arrow {
 	display: inline-flex;
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
-	width: 20px;
+	width: 24px;
 	height: 26px;
 	border: 0;
 	border-radius: 4px;
@@ -432,7 +433,7 @@
 
 .sem-switch__segment {
 	flex: 1;
-	height: 22px;
+	height: 24px;
 	border: 0;
 	border-radius: 6px;
 	background: none;
