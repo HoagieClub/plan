@@ -31,6 +31,7 @@ import {
 	failureFromResponse,
 	failureMessage,
 	isFailedResponse,
+	loginUrl,
 	takeLastFailure,
 } from '@/services/requestFailure';
 import useCalendarStore, { DEFAULT_CALENDAR_NAME, whenWritesDone } from '@/store/calendarSlice';
@@ -155,6 +156,25 @@ const CalendarNameHint: FC<{ name: string; error: string | null }> = ({ name, er
 	</div>
 );
 
+type DialogFailure = { message: string; sessionExpired: boolean };
+
+// An expired login or no connection, said inside the Create / Edit dialog: the page's alert
+// strip is under the dialog's backdrop
+const DialogFailureNote: FC<{ failure: DialogFailure | null }> = ({ failure }) =>
+	failure ? (
+		<p
+			role='alert'
+			className='m-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900'
+		>
+			{failure.message}{' '}
+			{failure.sessionExpired && (
+				<a href={loginUrl()} className='font-semibold text-red-900 underline'>
+					Log in
+				</a>
+			)}
+		</p>
+	) : null;
+
 interface CalendarSearchProps {
 	// Where the calendar tabs go (above the semester row); not rendered until it exists
 	tabsTarget?: HTMLElement | null;
@@ -186,9 +206,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const [calendarsAttempt, setCalendarsAttempt] = useState(0);
 	const undo = useCalendarStore((state) => state.undo);
 	const clearUndo = useCalendarStore((state) => state.clearUndo);
+	const [dialogFailure, setDialogFailure] = useState<DialogFailure | null>(null);
 	// A failed calendar action: an expired login or no connection goes to the page's alert
-	// strip (with "Log in" when needed); other failures keep their specific message here
-	const reportActionFailure = (action: string, message: string) => {
+	// strip (with "Log in" when needed) and into the open dialog; other failures keep their
+	// specific message here. Only a 400 means the name is taken (not a server error).
+	const reportActionFailure = (action: string, message: string, nameTakenMessage?: string) => {
 		const failure = takeLastFailure();
 		if (failure?.sessionExpired || failure?.status === null) {
 			useCalendarStore.getState().setSaveError({
@@ -197,7 +219,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			});
 			return;
 		}
-		setActionError(message);
+		setDialogFailure(null);
+		setActionError(failure?.status === 400 && nameTakenMessage ? nameTakenMessage : message);
 	};
 	const [localDistributionFilters, setLocalDistributionFilters] = useState<string[]>([]);
 	const [localGradingFilter, setLocalGradingFilter] = useState<string[]>([]);
@@ -611,6 +634,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			if (!created) {
 				reportActionFailure(
 					`create "${name}"`,
+					`Could not create "${name}". Please try again.`,
 					`Could not create "${name}". A schedule with that name may already exist.`
 				);
 				return;
@@ -725,6 +749,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			if (!updated) {
 				reportActionFailure(
 					`rename to "${newName}"`,
+					`Could not rename to "${newName}". Please try again.`,
 					`Could not rename to "${newName}". A calendar with that name may already exist.`
 				);
 				return;
@@ -860,11 +885,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						onEdit={(schedule) => {
 							// A confirm left open by another way of closing must not greet this calendar
 							setConfirmingDelete(false);
+							setDialogFailure(null);
 							setEditingSchedule(schedule);
 							setNewScheduleName(schedule.name);
 							setShowEditModal(true);
 						}}
 						onCreate={() => {
+							setDialogFailure(null);
 							setNewScheduleName('');
 							setShowCreateModal(true);
 						}}
@@ -1060,6 +1087,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameError} />
+						<DialogFailureNote failure={dialogFailure} />
 
 						<div className='flex flex-wrap justify-center gap-x-10 gap-y-3'>
 							<button
@@ -1135,6 +1163,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameError} />
+						<DialogFailureNote failure={dialogFailure} />
 
 						{confirmingDelete ? (
 							<div
