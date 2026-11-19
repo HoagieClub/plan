@@ -1011,14 +1011,18 @@ def update_courses(request):
 		class_year = user_inst.class_year
 
 		course_inst = find_course_for_update(user_inst, crosslistings, data.get("courseId"))
+		# Never save a planned course without its course (a NULL row)
+		if not course_inst:
+			return JsonResponse({"status": "error", "message": "Course not found."}, status=404)
 
 		if container == "Search Results":
-			if not course_inst:
-				return JsonResponse({"status": "error", "message": f"Course '{crosslistings}' not found"}, status=404)
 			user_course = UserCourses.objects.get(user=user_inst, course=course_inst)
 			user_course.delete()
 		else:
-			semester = parse_semester(container, class_year)
+			try:
+				semester = parse_semester(container, class_year)
+			except (ValueError, AttributeError, TypeError):
+				return JsonResponse({"status": "error", "message": "Invalid semester."}, status=400)
 
 			user_course, created = UserCourses.objects.update_or_create(
 				user=user_inst, course=course_inst, defaults={"semester": semester}
