@@ -26,6 +26,12 @@ import { DashboardSearchResults } from '@/components/DashboardSearchResults';
 import { Item } from '@/components/Item';
 import { TabbedMenu } from '@/components/TabbedMenu/TabbedMenu';
 import { useUploadModal } from '@/components/UploadModal/Upload';
+import {
+	SESSION_EXPIRED_MESSAGE,
+	failureFromResponse,
+	isFailedResponse,
+	loginUrl,
+} from '@/services/requestFailure';
 import useSearchStore from '@/store/searchSlice';
 import { useSortStore } from '@/store/sortSlice';
 import useUserSlice from '@/store/userSlice';
@@ -252,6 +258,8 @@ export function Canvas({
 	const [coursesLoadError, setCoursesLoadError] = useState(false);
 	// Set when moving or removing a course could not be saved
 	const [saveError, setSaveError] = useState(false);
+	// A load or save was answered with "not logged in" (401 or a login redirect): Log in
+	const [sessionExpired, setSessionExpired] = useState(false);
 	// A blocked action (drop, remove, import) briefly outlines the error message and puts the
 	// reason in a polite live region, so screen-reader users hear why nothing happened
 	const [alertNudge, setAlertNudge] = useState(false);
@@ -284,6 +292,12 @@ export function Canvas({
 	);
 	const [retrying, setRetrying] = useState(false);
 	const retryLabel = coursesLoadError ? 'Retry' : 'Reload';
+	let alertText = "Couldn't save that change. Your plan here may not match what is saved.";
+	if (sessionExpired) {
+		alertText = SESSION_EXPIRED_MESSAGE;
+	} else if (coursesLoadError) {
+		alertText = `Couldn't load your courses. ${CHANGES_OFF_MESSAGE}`;
+	}
 
 	// Orders saves and reloads so a reload never shows the plan from before a save in flight
 	const saveTracker = useRef(createSaveTracker()).current;
@@ -327,7 +341,11 @@ export function Canvas({
 			const response = await fetch(`/api/hoagie/fetch_courses`);
 			const data = await readPlannedCourses<Course>(response);
 			setCoursesLoadError(data === null);
+			if (data === null && isFailedResponse(response)) {
+				setSessionExpired((expired) => expired || failureFromResponse(response).sessionExpired);
+			}
 			if (data !== null) {
+				setSessionExpired(false);
 				// Loaded: drop the "changes are off" line so a later load error does not repeat it
 				if (liveTimeout.current) {
 					clearTimeout(liveTimeout.current);
@@ -540,12 +558,17 @@ export function Canvas({
 					role='alert'
 					className={`fixed bottom-4 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 shadow ${alertNudge ? 'ring-2 ring-red-500' : ''}`}
 				>
-					<span>
-						{coursesLoadError
-							? `Couldn't load your courses. ${CHANGES_OFF_MESSAGE}`
-							: "Couldn't save that change. Your plan here may not match what is saved."}
-					</span>
+					<span>{alertText}</span>
+					{sessionExpired ? (
+						<a
+							href={loginUrl('/dashboard')}
+							className='shrink-0 rounded bg-red-800 px-2 py-0.5 font-medium text-white hover:bg-red-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600'
+						>
+							Log in
+						</a>
+					) : null}
 					<button
+						hidden={sessionExpired}
 						type='button'
 						// Not while a save is in flight: the reload could show the plan from before it.
 						// aria-disabled, not disabled, so keyboard focus stays on the button.
