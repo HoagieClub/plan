@@ -93,13 +93,9 @@
 	margin: 1vh 0.5vw 0;
 }
 
-/* Short windows: let the sidebar take its content height and scroll the page instead of
-   squeezing the search results to almost nothing */
-@media (max-height: 640px) {
-	.calendar-sidebar {
-		height: auto;
-	}
-}
+/* No short-window exception: the sidebar always matches the calendar box, so the page
+   never scrolls (its lists scroll inside). A max-height: 640px rule that let it grow to its
+   content made the whole page scroll on short windows. */
 
 /* A scrollbar that is always visible (also with macOS overlay scrollbars), so it is clear
    a list scrolls. Chrome and Safari use ::-webkit-scrollbar; the standard properties are
@@ -168,7 +164,7 @@
 	border-radius: 10px;
 }
 
-/* No bottom margin: the zoom box already stops 12px above the window's bottom (BOTTOM_GAP_PX
+/* No bottom margin: the zoom box already stops 8px above the window's bottom (BOTTOM_GAP_PX
    in CalendarZoom.tsx), so the page ends at the calendar plus that gap */
 .margin {
 	margin: 1vh 0 0;
