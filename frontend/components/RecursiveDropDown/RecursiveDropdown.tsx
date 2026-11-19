@@ -322,7 +322,7 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	}
 
 	const modalContent = showPopup ? (
-		<Modal>
+		<Modal label='Requirement details'>
 			<div
 				style={{
 					overflowWrap: 'break-word',

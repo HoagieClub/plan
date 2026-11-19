@@ -65,6 +65,8 @@ export type ModalProps = {
 	children?: ReactNode;
 	className?: string;
 	onClose?: () => void;
+	// The dialog's accessible name (role=dialog needs one)
+	label?: string;
 	setShowPopup?: (show: boolean) => void; // TODO: Should this be optional or required?
 	setTermFilter?: (term: string) => void;
 	setDistributionFilters?: (distribution: string[]) => void;
