@@ -86,6 +86,10 @@ def export_calendar_view(request):
 		if not term:
 			return JsonResponse({"error": "Missing term"}, status=400)
 
+		# Only terms with known class dates can be exported; anything else is a bad request, not a 500
+		if not isinstance(term, str) or term not in START_DATE or term not in END_DATE:
+			return JsonResponse({"error": "Unknown term"}, status=400)
+
 		if not class_sections:
 			return JsonResponse({"error": "No sections provided"}, status=400)
 
