@@ -12,20 +12,11 @@
 
 'use client';
 
-import { type ComponentType, type FC } from 'react';
+import { type ComponentType, type FC, useEffect, useId, useRef, useState } from 'react';
 
 import { type User } from '@auth0/nextjs-auth0/types';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import {
-	majorScale,
-	Pane,
-	Text,
-	Position,
-	Popover,
-	Avatar,
-	TabNavigation,
-	Tab,
-} from 'evergreen-ui';
+import { Pane, Text, Position, Popover, Avatar, TabNavigation, Tab } from 'evergreen-ui';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 
@@ -34,6 +25,8 @@ import { useTutorialModal } from '@/components/Tutorial/Tutorial';
 import { ProfileCard } from '@/lib/hoagie-ui/ProfileCard';
 import { hoagiePlan } from '@/lib/hoagie-ui/Theme/themes';
 import { useFetchUserProfile } from '@/store/userSlice';
+
+import styles from './Nav.module.css';
 
 export type NavProps = {
 	// The name of the app for generating the `hoagie{name}` title.
@@ -53,6 +46,83 @@ export type NavProps = {
 
 	// A flag to show the "beta" development disclaimer on the hoagie app logo.
 	beta?: boolean;
+};
+
+/**
+ * The links as a menu button, shown instead of the tab row on narrow windows (Nav.module.css)
+ * so the logo, help and avatar always fit
+ */
+const NavMenu: FC<{ tabs: Array<{ title: string; href: string }>; pathname: string }> = ({
+	tabs,
+	pathname,
+}) => {
+	const [open, setOpen] = useState(false);
+	const menuId = useId();
+	const rootRef = useRef<HTMLDivElement>(null);
+	const buttonRef = useRef<HTMLButtonElement>(null);
+
+	// Closes on Esc (focus back on the button) and on a click anywhere else
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				setOpen(false);
+				buttonRef.current?.focus();
+			}
+		};
+		const onPointerDown = (event: PointerEvent) => {
+			if (!rootRef.current?.contains(event.target as Node)) {
+				setOpen(false);
+			}
+		};
+		document.addEventListener('keydown', onKeyDown);
+		document.addEventListener('pointerdown', onPointerDown);
+		return () => {
+			document.removeEventListener('keydown', onKeyDown);
+			document.removeEventListener('pointerdown', onPointerDown);
+		};
+	}, [open]);
+
+	return (
+		<div ref={rootRef} className={styles.menu}>
+			<button
+				ref={buttonRef}
+				type='button'
+				className={styles.menuButton}
+				aria-label='Menu'
+				aria-expanded={open}
+				aria-controls={menuId}
+				onClick={() => setOpen((value) => !value)}
+			>
+				<svg width='22' height='22' viewBox='0 0 24 24' aria-hidden='true'>
+					<path
+						d='M4 7h16M4 12h16M4 17h16'
+						stroke='currentColor'
+						strokeWidth='2'
+						strokeLinecap='round'
+					/>
+				</svg>
+			</button>
+			{open && (
+				<ul id={menuId} className={styles.menuList}>
+					{tabs.map((tab) => (
+						<li key={tab.title}>
+							<Link
+								href={tab.href}
+								className={styles.menuLink}
+								aria-current={pathname === tab.href ? 'page' : undefined}
+								onClick={() => setOpen(false)}
+							>
+								{tab.title}
+							</Link>
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
 };
 
 /**
@@ -99,21 +169,8 @@ export const Nav: FC<NavProps> = ({
 					background: 'white',
 				}}
 			>
-				<div
-					style={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						width: '100%',
-						height: '100%',
-						maxWidth: '1200px',
-						paddingLeft: '40px',
-						paddingRight: '40px',
-						fontSize: '18px',
-						boxSizing: 'border-box',
-					}}
-				>
-					<Link href='/'>
+				<div className={styles.row}>
+					<Link href='/' className={styles.logo}>
 						<Pane cursor='pointer' position='relative'>
 							{LogoComponent ? (
 								<LogoComponent />
@@ -134,47 +191,45 @@ export const Nav: FC<NavProps> = ({
 							)}
 						</Pane>
 					</Link>
-					<div style={{ display: 'flex', alignItems: 'center' }}>
-						<TabNavigation>
-							{tabs.map((tab) => (
-								<Tab
-									appearance='secondary'
-									key={tab.title}
-									is='a'
-									id={tab.title}
-									isSelected={pathname === tab.href}
-									onSelect={() => router.push(tab.href)}
-								>
-									{tab.title}
-								</Tab>
-							))}
-						</TabNavigation>
-						<Pane
-							display='flex'
-							alignItems='center'
-							justifyContent='center'
-							marginLeft={majorScale(4)}
-							cursor='pointer'
+					<div className={styles.right}>
+						<div className={styles.tabs}>
+							<TabNavigation>
+								{tabs.map((tab) => (
+									<Tab
+										appearance='secondary'
+										key={tab.title}
+										is='a'
+										id={tab.title}
+										isSelected={pathname === tab.href}
+										onSelect={() => router.push(tab.href)}
+									>
+										{tab.title}
+									</Tab>
+								))}
+							</TabNavigation>
+						</div>
+						<NavMenu tabs={tabs} pathname={pathname} />
+						<button
+							type='button'
+							className={styles.iconButton}
+							aria-label='Open tutorial'
 							onClick={() => openTutorialModal(tutorialType)}
 						>
-							<HelpOutlineIcon
-								fontSize='medium'
-								style={{ color: theme.colors.blue500 }}
-								titleAccess='Open Tutorial'
-							/>
-						</Pane>
+							<HelpOutlineIcon fontSize='medium' style={{ color: theme.colors.blue500 }} />
+						</button>
 						{user && (
 							<Popover
 								content={<ProfileCard user={user} onSettingsClick={openSettingsModal} />}
 								position={Position.BOTTOM}
 							>
-								<Avatar
-									name={user.name}
-									style={{ cursor: 'pointer' }}
-									backgroundColor={theme.colors.slate150}
-									size={40}
-									marginLeft={majorScale(4)}
-								/>
+								<button type='button' className={styles.iconButton} aria-label='Account'>
+									<Avatar
+										name={user.name}
+										style={{ cursor: 'pointer' }}
+										backgroundColor={theme.colors.slate150}
+										size={40}
+									/>
+								</button>
 							</Popover>
 						)}
 						{tutorialModal}
