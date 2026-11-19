@@ -219,8 +219,20 @@ export const Nav: FC<NavProps> = ({
 						</button>
 						{user && (
 							<Popover
-								content={<ProfileCard user={user} onSettingsClick={openSettingsModal} />}
+								content={({ close }) => (
+									<ProfileCard
+										user={user}
+										onSettingsClick={() => {
+											// Close the menu so it is not left open behind the Settings dialog
+											close();
+											openSettingsModal();
+										}}
+									/>
+								)}
 								position={Position.BOTTOM}
+								// Focus moves into the menu (it renders at the end of the page)
+								bringFocusInside
+								statelessProps={{ 'aria-label': 'Account' }}
 							>
 								<button type='button' className={styles.iconButton} aria-label='Account'>
 									<Avatar

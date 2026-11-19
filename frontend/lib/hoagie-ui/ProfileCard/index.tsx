@@ -48,9 +48,10 @@ export const ProfileCard: FC<ProfileCardProps> = ({ user, onSettingsClick }) => 
 			<Button marginTop={16} onClick={onSettingsClick}>
 				Settings
 			</Button>
-			<a href='/auth/logout'>
-				<Button marginTop={16}>Log Out</Button>
-			</a>
+			{/* A link styled as a button (a button inside a link was two tab stops and invalid) */}
+			<Button is='a' href='/auth/logout' marginTop={16}>
+				Log Out
+			</Button>
 		</Card>
 	);
 };
