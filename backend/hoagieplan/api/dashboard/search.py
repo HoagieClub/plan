@@ -49,6 +49,8 @@ FILTER_ONLY_RESULT_LIMIT = 500
 SORT_OPTIONS = (None, "rating")
 # Longer search text is cut before any parsing (course codes and titles are far shorter)
 MAX_QUERY_CHARS = 200
+# Calendar ids in no_conflict_with=id:<n>
+MAX_ID_DIGITS = 18
 
 
 class SearchParamError(ValueError):
@@ -208,9 +210,13 @@ def parse_time_param(name, value):
 	if not value:
 		return None
 	try:
-		return dtime.fromisoformat(value)
+		parsed = dtime.fromisoformat(value)
 	except ValueError as error:
 		raise SearchParamError(f"Invalid {name} time '{value}'. Use HH:MM, for example 10:00.") from error
+	# 10:00+05:00 or 12:00Z: an offset can't be compared with the naive class times (was a 500)
+	if parsed.tzinfo is not None:
+		raise SearchParamError(f"Invalid {name} time '{value}'. Use HH:MM without a time zone.")
+	return parsed
 
 
 def parse_days_param(value):
@@ -311,7 +317,9 @@ def resolve_calendar(user, value, term):
 	"""Look up the requesting user's calendar ``id:<n>``; other users' calendars are not found."""
 	if user is None or not getattr(user, "is_authenticated", False):
 		raise SearchParamError("Sign in to filter by your calendar.")
-	if not (value.startswith("id:") and value[3:].isdigit()):
+	# ASCII digits only and a sane length ("id:²" passed isdigit and then failed int(): a 500)
+	digits = value[3:]
+	if not (value.startswith("id:") and digits.isascii() and digits.isdigit() and len(digits) <= MAX_ID_DIGITS):
 		raise SearchParamError("Use id:<calendar id>.")
 	calendar = CalendarConfiguration.objects.filter(user=user, id=int(value[3:])).select_related("term").first()
 	if calendar is None:
@@ -529,7 +537,8 @@ def search_courses_helper(
 	serializer_class = CourseSearchSerializer if include_sections else CourseSerializer
 	prefetch_sections = include_sections or schedule_filter.active
 
-	query = query or ""
+	# The cap reaches every use of the text, the title match included
+	query = (query or "")[:MAX_QUERY_CHARS]
 	dept, num, search_key = parse_course_query(query)
 	has_text = bool(search_key)
 	try:
