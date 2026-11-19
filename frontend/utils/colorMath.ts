@@ -102,7 +102,7 @@ export function shiftLightness(rgb: RGB, delta: number): RGB {
 }
 
 /** Scale the OKLCH chroma of a color (0 = gray of the same lightness). */
-function scaleChroma(rgb: RGB, factor: number): RGB {
+export function scaleChroma(rgb: RGB, factor: number): RGB {
 	const oklch = rgbToOklch(rgb);
 	return oklchToRgb({ ...oklch, c: oklch.c * factor });
 }

@@ -9,6 +9,7 @@ import {
 	mixRgb,
 	rgbToHex,
 	safeGradientStops,
+	scaleChroma,
 	shiftLightness,
 	type GradientStops,
 	type RGB,
@@ -64,16 +65,23 @@ export function getSlotColors(slot: number, options: { muted?: boolean } = {}): 
 
 // Four color levels, the same on calendar blocks and Selected Courses bars. Text is white at
 // every level. Picked vs unpicked is per section type.
-//   L1  unpicked at rest: stripes; darker part >= 4.5:1 with white, lighter band >= 3:1
+//   L1  unpicked at rest: soft stripes; white text >= 4.5:1 on both parts, which are only
+//       UNPICKED_BAND_RATIO apart, so the pattern stays visible but quiet behind the text
 //   L2  unpicked highlighted: the same stripes, each part HOVER_STEP darker
 //   L3  picked at rest: as light as white text allows (>= WHITE_TEXT_TARGET)
 //   L4  picked highlighted: the solid color, at least HOVER_STEP darker than L3
 export type CourseLevel = 1 | 2 | 3 | 4;
 
+// White text on both stripe parts (WCAG 2.2 SC 1.4.3, 4.5:1 for small text; text over a
+// pattern is measured against its worst part, the lighter band)
 export const UNPICKED_WHITE_TARGET = 4.5;
-// Below AA for small text (3:1 is the large-text minimum); accepted for the user-requested
-// white text on striped entries
-export const UNPICKED_BAND_TARGET = 3;
+// Luminance contrast between the two stripe parts: low, so the pattern doesn't fight the text,
+// but kept as a visible cue that the course is unresolved (SC 1.4.1, not color alone)
+export const UNPICKED_BAND_RATIO = 1.1;
+// Unpicked colors keep this share of the course color's chroma. White text holds both levels
+// at about the same lightness, so the lower saturation (with the stripes) is what tells
+// unpicked from picked
+export const UNPICKED_CHROMA = 0.7;
 // Rest -> highlight step: each hover stop has at least this luminance contrast with its rest stop
 export const HOVER_STEP = 1.6;
 
@@ -126,31 +134,43 @@ function computeLevel(slot: number, level: CourseLevel, muted: boolean): LevelCo
 		return { c1, c2, striped: false };
 	}
 	// Unpicked: a softer tint of the course color (mixed with white). White text caps the
-	// luminance near the picked rest color's, so only the lighter band reads lighter than picked.
-	const passesWhite = (target: number) => (share: number) =>
-		contrastRatio(WHITE, hexToRgb(rgbToHex(mixRgb(baseRgb, WHITE, share)))) >= target;
-	const lowestShare = (passes: (share: number) => boolean) => {
+	// luminance at the picked rest color's, so unpicked differs from picked by its lower
+	// saturation (UNPICKED_CHROMA) and the stripe pattern, not by lightness.
+	const softBase = scaleChroma(baseRgb, UNPICKED_CHROMA);
+	const mixed = (share: number) => hexToRgb(rgbToHex(mixRgb(softBase, WHITE, share)));
+	const lowestShare = (passes: (rgb: RGB) => boolean) => {
 		for (let share = 0.2; share <= 1; share += 0.005) {
-			if (passes(share)) {
+			if (passes(mixed(share))) {
 				return share;
 			}
 		}
 		return 1;
 	};
-	const tintRest = hexToRgb(
-		rgbToHex(mixRgb(baseRgb, WHITE, lowestShare(passesWhite(UNPICKED_WHITE_TARGET))))
-	);
-	const bandRest = hexToRgb(
-		rgbToHex(mixRgb(baseRgb, WHITE, lowestShare(passesWhite(UNPICKED_BAND_TARGET))))
+	// Lighter band: as light as white text allows. Tint: the same mix, just enough darker
+	const bandRest = mixed(lowestShare((rgb) => contrastRatio(WHITE, rgb) >= UNPICKED_WHITE_TARGET));
+	const tintRest = mixed(
+		lowestShare(
+			(rgb) =>
+				contrastRatio(WHITE, rgb) >= UNPICKED_WHITE_TARGET &&
+				contrastRatio(bandRest, rgb) >= UNPICKED_BAND_RATIO
+		)
 	);
 	if (level === 1) {
 		return { c1: rgbToHex(tintRest), c2: rgbToHex(bandRest), striped: true };
 	}
-	return {
-		c1: darkerByHoverStep(tintRest, tintRest),
-		c2: darkerByHoverStep(bandRest, bandRest),
-		striped: true,
-	};
+	// Hover: the band HOVER_STEP darker, and the tint the same small step below it again
+	const bandHover = hexToRgb(darkerByHoverStep(bandRest, bandRest));
+	let tintHover = bandHover;
+	for (
+		let i = 0;
+		i < 150 &&
+		(contrastRatio(bandHover, tintHover) < UNPICKED_BAND_RATIO ||
+			contrastRatio(tintRest, tintHover) < HOVER_STEP);
+		i++
+	) {
+		tintHover = hexToRgb(rgbToHex(shiftLightness(tintHover, -0.005)));
+	}
+	return { c1: rgbToHex(tintHover), c2: rgbToHex(bandHover), striped: true };
 }
 
 // The colors of one level of a palette slot (cached)
