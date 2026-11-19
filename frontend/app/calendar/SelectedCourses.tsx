@@ -18,23 +18,26 @@ import {
 } from '@/utils/calendarConflicts';
 import { courseCode, courseLevel, getCourseLook, preferredSlot } from '@/utils/courseColors';
 import { type LastRemove, isRepeatRemove } from '@/utils/removeGuard';
+import {
+	LIST_MIN_PX,
+	LIST_PADDING,
+	MIN_ROWS,
+	ROW_HEIGHT,
+	allRowsHeight,
+	clampListHeight,
+	listMaxHeight,
+} from '@/utils/selectedCoursesHeight';
 
 import styles from './SelectedCourses.module.css';
 
-// One row: a 46px bar plus 6px spacing (see SelectedCourses.module.css)
-const ROW_HEIGHT = 52;
 const MAX_ROWS = 5;
-const LIST_PADDING = 4;
 // By default the box takes at most this share of the sidebar
 const MAX_SHARE = 0.4;
 // The height the divider chose (px), remembered; null = default
 const HEIGHT_STORAGE_KEY = 'hoagieplan.selectedCoursesHeight';
-// The list always shows at least two rows, by default and after a drag (also a height saved
-// earlier, which is clamped up), so it never hides almost every course. Dragged down, it may
-// take all the room to the calendar's bottom edge: the results below can shrink to nothing
-// (their box keeps only its padding and border, 19px), any split the user wants
-const MIN_ROWS = 2;
-const LIST_MIN_PX = MIN_ROWS * ROW_HEIGHT + LIST_PADDING;
+// Dragged down, the list goes as far as its last course (listMaxHeight), and never past the
+// calendar's bottom edge: there the results below shrink to nothing (their box keeps only its
+// padding and border, 19px). It always shows at least two rows (MIN_ROWS).
 const RESULTS_MIN_PX = 19;
 // The box's top + bottom border, and the sidebar gap (keep in sync with the CSS gap and the
 // divider's -12px margin)
@@ -125,7 +128,8 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const headerRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLUListElement>(null);
 	const [defaultRows, setDefaultRows] = useState(MAX_ROWS);
-	const [maxHeight, setMaxHeight] = useState(MAX_ROWS * ROW_HEIGHT + LIST_PADDING);
+	// Room from the list top to the calendar's bottom edge
+	const [room, setRoom] = useState(MAX_ROWS * ROW_HEIGHT + LIST_PADDING);
 	const [chosenHeight, setChosenHeight] = useState<number | null>(null);
 	useEffect(() => {
 		setChosenHeight(readStoredHeight());
@@ -141,14 +145,14 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 			setDefaultRows(Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.floor(budget / ROW_HEIGHT))));
 			// Room from the list top to the sidebar bottom (level with the calendar's bottom)
 			const list = listRef.current;
-			const room = list
+			const space = list
 				? sidebar.getBoundingClientRect().bottom -
 					list.getBoundingClientRect().top -
 					BOX_BORDER_PX -
 					SIDEBAR_GAP_PX -
 					RESULTS_MIN_PX
 				: MAX_ROWS * ROW_HEIGHT;
-			setMaxHeight(Math.max(LIST_MIN_PX, Math.floor(room)));
+			setRoom(Math.floor(space));
 		};
 		update();
 		const observer = new ResizeObserver(update);
@@ -166,18 +170,24 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 		return () => observer.disconnect();
 	}, []);
 
+	// The divider stops where the course list ends (and at the calendar's bottom edge); it is
+	// recomputed as courses come and go and as the window resizes
+	const maxHeight = listMaxHeight(room, uniqueCourses.length);
 	const clampHeight = useCallback(
-		(height: number) => Math.round(Math.max(LIST_MIN_PX, Math.min(maxHeight, height))),
+		(height: number) => clampListHeight(height, maxHeight),
 		[maxHeight]
 	);
 	// With no search results below, the default shows every row (up to the room there is)
 	// instead of the 40% share, which left a short list over an empty results box
 	const noResults = useCalendarStore((state) => state.calendarSearchResults.length === 0);
-	const allRowsHeight = Math.max(MIN_ROWS, uniqueCourses.length) * ROW_HEIGHT + LIST_PADDING;
-	const defaultHeight = noResults
-		? Math.min(maxHeight, Math.max(allRowsHeight, defaultRows * ROW_HEIGHT + LIST_PADDING))
-		: defaultRows * ROW_HEIGHT + LIST_PADDING;
-	// What is shown: the chosen height (clamped to the room there is now), or the default
+	const defaultHeight = Math.min(
+		maxHeight,
+		noResults
+			? Math.max(allRowsHeight(uniqueCourses.length), defaultRows * ROW_HEIGHT + LIST_PADDING)
+			: defaultRows * ROW_HEIGHT + LIST_PADDING
+	);
+	// What is shown: the chosen height (a saved one too) clamped to the max there is now, or the
+	// default
 	const listHeight = chosenHeight === null ? null : clampHeight(chosenHeight);
 	const shownHeight = listHeight ?? defaultHeight;
 	const valueNow = Math.min(shownHeight, maxHeight);
