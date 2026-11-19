@@ -79,7 +79,7 @@
 }
 
 /* Left column of the planner: one fluid width (24vw, never under 270px or over
-   400px). Its panels (schedule tabs, export button, search box, Selected Courses)
+   400px). Its panels (semester switch, search box, Selected Courses, search results)
    set no width of their own, so they all fill it and always line up. */
 .calendar-sidebar {
 	display: flex;
@@ -93,9 +93,8 @@
 	margin: 1vh 0.5vw 0;
 }
 
-/* No short-window exception: the sidebar always matches the calendar box, so the page
-   never scrolls (its lists scroll inside). A max-height: 640px rule that let it grow to its
-   content made the whole page scroll on short windows. */
+/* The sidebar always matches the calendar box, also on short windows, so the page never
+   scrolls: its lists scroll inside. */
 
 /* A scrollbar that is always visible (also with macOS overlay scrollbars), so it is clear
    a list scrolls. Chrome and Safari use ::-webkit-scrollbar; the standard properties are
@@ -172,11 +171,11 @@
 	margin: 1vh 0 0;
 }
 
-/* Calendar zoom (Calendar.tsx; being tested, the team hasn't picked one yet).
+/* Calendar zoom (CalendarZoom.tsx), the Full day / Zoomed control.
    --calendar-height: the visible calendar box, from its top to the bottom of the window.
    --calendar-grid-height: the grid inside it.
-   - Fit day: both are the same, so 8 AM-11 PM fits with no scrolling inside.
-   - Comfortable: the grid is at least 44px per hour and scrolls inside the box, under
+   - Full day: both are the same, so 8 AM-11 PM fits with no scrolling inside.
+   - Zoomed: the grid is at least 44px per hour and scrolls inside the box, under
      a sticky day header.
    The doubled selectors beat the fixed 100vh heights above. */
 .calendar-zoom .calendar-container,
@@ -316,10 +315,10 @@
 .cal-tabs__item {
 	display: inline-flex;
 	flex-shrink: 0;
+	align-items: stretch;
 	/* Never wider than the strip less its 16px scroll padding on each side, so a long name
 	   (cut with an ellipsis) still shows its start and the selected tab's pencil on a phone */
 	max-width: calc(100% - 32px);
-	align-items: stretch;
 	border-bottom: 2px solid transparent;
 }
 
@@ -347,15 +346,15 @@
 	cursor: pointer;
 }
 
-	min-width: 0;
 .cal-tab {
+	min-width: 0;
 	padding: 0 10px;
 }
+
 .cal-tab__label {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-
 
 .cal-tabs__item:hover .cal-tab {
 	color: #0f172a;
@@ -397,8 +396,8 @@
 	gap: 2px;
 	width: 100%;
 }
-/* 24px targets (WCAG 2.5.8) for the arrows and the segments */
 
+/* 24px targets (WCAG 2.5.8) for the arrows and the segments */
 .sem-switch__arrow {
 	display: inline-flex;
 	flex-shrink: 0;
