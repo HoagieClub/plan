@@ -3,7 +3,7 @@
 // its code (preferredSlot), on every calendar, page and reload. Two courses on one calendar can
 // share a color.
 //
-// Two themes share the 12 slots. 'light' (in use): pastel fills with a dark same-hue ink.
+// Two themes share the 12 slots. 'light' (in use): mid-tone fills with a dark same-hue ink.
 // 'dark': the heavier colors with white text, kept for a future night mode.
 import {
 	WHITE,
@@ -205,19 +205,20 @@ function computeLevel(slot: number, level: CourseLevel, muted: boolean): LevelCo
 }
 
 // ---------------------------------------------------------------------------
-// Light theme (in use): pastels with a dark same-hue ink
+// Light theme (in use): mid-tones (about Tailwind 200-300) with a dark same-hue ink
 // ---------------------------------------------------------------------------
-//   L1  unpicked at rest: the lightest, soft stripes (tint and band ~1.08:1 apart)
+//   L1  unpicked at rest: the lightest, clearly visible stripes (tint and band ~1.3:1 apart)
 //   L2  unpicked highlighted: the same stripes, a step deeper
-//   L3  picked at rest: a solid pastel, deeper than L2
-//   L4  picked highlighted: a clearly deeper pastel (>= 1.25:1 from L3), plus the raise
-// The ink passes 4.5:1 (WCAG) and APCA Lc 60 on every part of every level; the border is
-// the L3 color 0.14 darker
-// (OKLCH L). Made in OKLCH: per-slot hue, fixed lightness and chroma per level, and small
-// per-slot lightness offsets that keep neighbouring hues apart. Generated, then frozen here
-// so a designer can adjust a slot by hand; courseColors.test.ts checks every rule.
+//   L3  picked at rest: a solid mid-tone, deeper than L2 on average
+//   L4  picked highlighted: a clearly deeper mid-tone (>= 1.25:1 from L3), plus the raise
+// The ink passes 4.5:1 (WCAG) and APCA Lc 60 on every part of every level, the darker stripe
+// part included; the border is the L3 color 0.16 darker (OKLCH L). APCA Lc 60 with a dark
+// ink is what keeps L4 at OKLCH L >= 0.775, so the colors can't get deeper than this with
+// dark text. Made in OKLCH: per-slot hue, as much chroma as sRGB allows, small per-slot
+// lightness offsets that keep neighbouring hues apart. Generated, then frozen here so a
+// designer can adjust a slot by hand; courseColors.test.ts checks every rule.
 
-export type PastelSlot = {
+export type LightSlot = {
 	l1: readonly [string, string];
 	l2: readonly [string, string];
 	l3: readonly [string, string];
@@ -226,125 +227,126 @@ export type PastelSlot = {
 	border: string;
 };
 
-export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
-	// red, hue 26
+export const COURSE_PALETTE_LIGHT: readonly LightSlot[] = [
+	// red
 	{
-		l1: ['#fedbd7', '#ffe6e3'],
-		l2: ['#ffcbc5', '#fed7d2'],
-		l3: ['#ffc1ba', '#ffc8c2'],
-		l4: ['#f89a91', '#f8a299'],
-		ink: '#3f0003',
-		border: '#e8877e',
+		l1: ['#ffc7bf', '#ffedea'],
+		l2: ['#ffb3a9', '#ffd8d3'],
+		l3: ['#ffb5ab', '#ffbeb4'],
+		l4: ['#ff9386', '#ff9b8f'],
+		ink: '#330b08',
+		border: '#f26456',
 	},
-	// orange, hue 58
+	// orange
 	{
-		l1: ['#ffe6d4', '#fff0e6'],
-		l2: ['#ffd7b9', '#ffe2cc'],
-		l3: ['#ffceaa', '#ffd4b5'],
-		l4: ['#f5ab71', '#f6b27d'],
-		ink: '#4f2700',
-		border: '#e5985c',
+		l1: ['#ffcaa3', '#ffeee2'],
+		l2: ['#ffb780', '#ffdbc0'],
+		l3: ['#ffc395', '#ffc8a0'],
+		l4: ['#ffa153', '#ffa863'],
+		ink: '#442100',
+		border: '#e97f00',
 	},
-	// amber, hue 90
+	// amber
 	{
-		l1: ['#f9eed1', '#fef6e2'],
-		l2: ['#f2e2b6', '#f7ebca'],
-		l3: ['#f6da8e', '#f8df9d'],
-		l4: ['#debe64', '#e0c373'],
-		ink: '#4b3900',
-		border: '#cdac4d',
+		l1: ['#fbd163', '#fff1cf'],
+		l2: ['#ecc253', '#fddf98'],
+		l3: ['#ffcc3d', '#ffd25f'],
+		l4: ['#e7b400', '#ecb918'],
+		ink: '#413000',
+		border: '#c69a00',
 	},
-	// lime, hue 130
+	// lime
 	{
-		l1: ['#e2f1d5', '#edf8e4'],
-		l2: ['#d3e8bf', '#deeecf'],
-		l3: ['#c3e7a1', '#cbeaad'],
-		l4: ['#a5cd7c', '#acd087'],
-		ink: '#284200',
-		border: '#93bc68',
+		l1: ['#b6e684', '#e0fec4'],
+		l2: ['#a8d775', '#cdefac'],
+		l3: ['#a9e464', '#b1e971'],
+		l4: ['#93cc4b', '#99d058'],
+		ink: '#223803',
+		border: '#76b01a',
 	},
-	// emerald, hue 165
+	// emerald
 	{
-		l1: ['#d4f4e5', '#e3faef'],
-		l2: ['#bbedd6', '#cdf2e0'],
-		l3: ['#97efc9', '#a6f1d0'],
-		l4: ['#6ed5ab', '#7cd8b2'],
-		ink: '#004530',
-		border: '#56c499',
+		l1: ['#74eeb7', '#cfffe6'],
+		l2: ['#64dfa8', '#a6f5cd'],
+		l3: ['#3fefaa', '#55f3b2'],
+		l4: ['#00d694', '#32da9a'],
+		ink: '#003c26',
+		border: '#00b77e',
 	},
-	// cyan, hue 205
+	// cyan
 	{
-		l1: ['#cdf4f8', '#dff9fc'],
-		l2: ['#b1ecf3', '#c6f1f6'],
-		l3: ['#82edf8', '#95effa'],
-		l4: ['#4ed3e1', '#63d6e3'],
-		ink: '#004349',
-		border: '#29c2d0',
+		l1: ['#5de8ff', '#d8f9ff'],
+		l2: ['#28dbf5', '#9ef0ff'],
+		l3: ['#3fe6ff', '#66e9ff'],
+		l4: ['#00cee7', '#00d3ed'],
+		ink: '#003941',
+		border: '#00b0c5',
 	},
-	// indigo, hue 272
+	// indigo
 	{
-		l1: ['#ebf0ff', '#f6f8ff'],
-		l2: ['#dbe4ff', '#e6ecff'],
-		l3: ['#d2ddff', '#d9e2ff'],
-		l4: ['#adbfff', '#b4c5ff'],
-		ink: '#2a366f',
-		border: '#96acfe',
+		l1: ['#c5d5ff', '#ecf2ff'],
+		l2: ['#b0c6ff', '#d6e2ff'],
+		l3: ['#b7cbff', '#bed0ff'],
+		l4: ['#97b3ff', '#9db8ff'],
+		ink: '#15214b',
+		border: '#6e92ff',
 	},
-	// blue, hue 240
+	// blue
 	{
-		l1: ['#d2ecff', '#e2f3ff'],
-		l2: ['#bbe2ff', '#cce9ff'],
-		l3: ['#adddff', '#b8e1ff'],
-		l4: ['#71c4fd', '#7dc9fc'],
-		ink: '#003552',
-		border: '#5ab3ed',
+		l1: ['#aadbff', '#e6f4ff'],
+		l2: ['#8bcfff', '#c7e7ff'],
+		l3: ['#a1d8ff', '#adddff'],
+		l4: ['#69c3ff', '#76c7ff'],
+		ink: '#00334e',
+		border: '#00a8f6',
 	},
-	// violet, hue 300
+	// violet
 	{
-		l1: ['#eae1fe', '#f1ebff'],
-		l2: ['#e0d2fd', '#e7ddfd'],
-		l3: ['#dbcaff', '#dfd0ff'],
-		l4: ['#c4a8f8', '#c8aef8'],
-		ink: '#311852',
-		border: '#b396e8',
+		l1: ['#dbcdff', '#f3efff'],
+		l2: ['#d0bcff', '#e6ddff'],
+		l3: ['#d8c7ff', '#dccfff'],
+		l4: ['#c5abff', '#c9b2ff'],
+		ink: '#342452',
+		border: '#ae82fe',
 	},
-	// fuchsia, hue 348
+	// fuchsia
 	{
-		l1: ['#fcdceb', '#fee7f2'],
-		l2: ['#facbe2', '#fbd7e8'],
-		l3: ['#ffbede', '#ffc6e2'],
-		l4: ['#f09ac6', '#f0a2ca'],
-		ink: '#42042b',
-		border: '#df87b5',
+		l1: ['#ffc2ec', '#ffebf8'],
+		l2: ['#fface7', '#ffd5f2'],
+		l3: ['#ffaee7', '#ffb5e9'],
+		l4: ['#fb89dd', '#fd90e0'],
+		ink: '#2b0b24',
+		border: '#dd68c0',
 	},
-	// pink, hue 4
+	// pink
 	{
-		l1: ['#ffeaee', '#fff6f8'],
-		l2: ['#ffd9e1', '#ffe5ea'],
-		l3: ['#ffd0da', '#ffd7df'],
-		l4: ['#ffa4ba', '#ffacc0'],
-		ink: '#5f1c32',
-		border: '#f190a8',
+		l1: ['#ffc5d4', '#ffecf1'],
+		l2: ['#ffb0c5', '#ffd7e0'],
+		l3: ['#ffbece', '#ffc7d5'],
+		l4: ['#ff9bb7', '#ffa4bd'],
+		ink: '#4e1a2c',
+		border: '#f66897',
 	},
-	// purple, hue 324
+	// purple
 	{
-		l1: ['#fde6fe', '#fef2ff'],
-		l2: ['#f8d6fa', '#fbe2fd'],
-		l3: ['#fbc8ff', '#fcd0ff'],
-		l4: ['#e6a7eb', '#e8afec'],
-		ink: '#4f2153',
-		border: '#d595db',
+		l1: ['#f1c5ff', '#faecff'],
+		l2: ['#edb1ff', '#f5d7ff'],
+		l3: ['#eeb8ff', '#f0c0ff'],
+		l4: ['#e696ff', '#e89eff'],
+		ink: '#36173f',
+		border: '#c974e3',
 	},
 ];
 
-// Smallest OKLab distance between any two picked (L3) pastel colors
-export const MIN_PASTEL_DISTANCE = 0.04;
+// Smallest OKLab distance between any two picked (L3) light colors
+export const LIGHT_MIN_DISTANCE = 0.04;
 // Picked hover vs picked rest, per stop
-export const PASTEL_HOVER_STEP = 1.25;
-// Most contrast allowed between the two stripe parts
-export const PASTEL_BAND_RATIO_MAX = 1.12;
+export const LIGHT_HOVER_STEP = 1.25;
+// Contrast between the two stripe parts: clearly visible, the ink still passing on both
+export const LIGHT_BAND_RATIO_MIN = 1.25;
+export const LIGHT_BAND_RATIO_MAX = 1.4;
 
-function pastelLevel(slot: number, level: CourseLevel): LevelColors {
+function lightLevel(slot: number, level: CourseLevel): LevelColors {
 	const colors = COURSE_PALETTE_LIGHT[slot];
 	const [c1, c2] = [colors.l1, colors.l2, colors.l3, colors.l4][level - 1];
 	return { c1, c2, striped: level <= 2, ink: colors.ink, border: colors.border };
@@ -359,7 +361,7 @@ export function getLevelColors(
 	const index = normalizeSlot(slot);
 	const theme = options.theme ?? COURSE_THEME;
 	if (theme === 'light') {
-		return pastelLevel(index, level);
+		return lightLevel(index, level);
 	}
 	const key = `${index}|${level}|${options.muted ? 'muted' : ''}`;
 	let colors = levelCache.get(key);
@@ -379,7 +381,7 @@ export function courseLevel(striped: boolean, highlighted: boolean): CourseLevel
 }
 
 // How much darker (OKLCH lightness) the highlight ring is than the course's rest color.
-// Pastels need a bigger step to stand out from their border (L3 - 0.14).
+// The light theme needs a bigger step to stand out from its border (L3 - 0.16).
 export const HIGHLIGHT_RING_DARKEN = 0.15;
 export const HIGHLIGHT_RING_DARKEN_LIGHT = 0.3;
 
@@ -477,7 +479,7 @@ export function getSecondaryColor(id: string | number, code?: string) {
 	return getLevelColors(preferredSlot(chipCode(id, code)), 3).c2;
 }
 
-// The chip's text color (dark ink on pastels, white in the dark theme)
+// The chip's text color (dark ink in the light theme, white in the dark theme)
 export function getChipInk(id: string | number, code?: string) {
 	return getLevelColors(preferredSlot(chipCode(id, code)), 3).ink;
 }
