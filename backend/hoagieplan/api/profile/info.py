@@ -40,7 +40,8 @@ def get_user_courses(request):
 			Course.objects.filter(usercourses__user=request.user)
 			.select_related("department")
 			.annotate(semester=F("usercourses__semester"))
-			.order_by("usercourses__semester")
+			# Then by when each was planned, so the chips in a semester keep their order on reload
+			.order_by("usercourses__semester", "usercourses__id")
 		)
 
 		user_course_dict = {sem: [] for sem in range(1, 9)}
