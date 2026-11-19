@@ -350,6 +350,9 @@ def search_courses(request):
 	"""
 	if request.method != "GET":
 		return JsonResponse({"error": "Method not allowed"}, status=405)
+	# A NUL byte can't go into a database query (PostgreSQL rejects it: a 500 before)
+	if any("\x00" in value for value in request.GET.values()):
+		return JsonResponse({"error": "Invalid characters in the search."}, status=400)
 
 	query = request.GET.get("course", None)
 	term = request.GET.get("term", None)

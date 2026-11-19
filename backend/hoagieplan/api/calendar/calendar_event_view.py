@@ -219,11 +219,16 @@ class CalendarEventView(APIView):
 				)
 			)
 
-		CalendarEvent.objects.bulk_create(calendar_events_to_create)
+		# An Undo pressed twice, or for rows that still exist, must not hit the unique constraint
+		# (a 500); with ignore_conflicts the new ids aren't returned, so the answer is every row
+		# of these courses in this calendar
+		CalendarEvent.objects.bulk_create(calendar_events_to_create, ignore_conflicts=True)
 
-		created_ids = [e.id for e in calendar_events_to_create]
 		created_events = (
-			CalendarEvent.objects.filter(id__in=created_ids)
+			CalendarEvent.objects.filter(
+				calendar_configuration=calendar_configuration,
+				course__guid__in=list(courses_by_guid),
+			)
 			.select_related(
 				"calendar_configuration",
 				"course__department",
