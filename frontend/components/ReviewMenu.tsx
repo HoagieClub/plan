@@ -97,7 +97,7 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 			<div
 				style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '40px' }}
 			>
-				<CircularProgress size={24} sx={{ color: '#9e9e9e' }} />
+				<CircularProgress size={24} sx={{ color: '#9e9e9e' }} aria-label='Loading reviews' />
 			</div>
 		);
 	}
