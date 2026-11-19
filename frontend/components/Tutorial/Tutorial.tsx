@@ -62,12 +62,13 @@ export function useTutorialModal() {
 		setIsModalOpen(true);
 	};
 
+	// Closes at once (Esc or Close never waits on, or is blocked by, the status request)
 	const finishTutorial = async () => {
+		setIsModalOpen(false);
 		try {
 			await fetch(`/api/hoagie/tutorial/set-status`, {
 				method: 'POST',
 			});
-			setIsModalOpen(false);
 		} catch (error) {
 			console.error('Error updating tutorial status:', error);
 		}
