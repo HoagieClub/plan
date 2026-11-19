@@ -830,8 +830,10 @@ def update_transcript_courses(request):
 
 		return update_transcript_courses_helper(request.user, data)
 
-	except Exception as e:
-		return JsonResponse({"status": "error", "message": str(e)}, status=500)
+	except Exception:
+		# Details go to the server log only, never to the client
+		logger.exception("Transcript update failed")
+		return JsonResponse({"status": "error", "message": "Could not update your courses."}, status=500)
 
 
 def update_transcript_courses_helper(user_inst, data):
@@ -887,7 +889,7 @@ def update_transcript_courses_helper(user_inst, data):
 		return JsonResponse({"status": "error", "message": "Invalid JSON format"}, status=400)
 	except Exception as e:
 		logger.error(f"❌ Internal error: {e}", exc_info=True)
-		return JsonResponse({"status": "error", "message": str(e)}, status=500)
+		return JsonResponse({"status": "error", "message": "Internal error."}, status=500)
 
 
 def find_course_for_update(user_inst, crosslistings, course_id=None):
@@ -935,7 +937,7 @@ def update_courses(request):
 
 	except Exception as e:
 		logger.error(f"An internal error occurred: {e}", exc_info=True)
-		return JsonResponse({"status": "error", "message": str(e)}, status=500)
+		return JsonResponse({"status": "error", "message": "Internal error."}, status=500)
 
 
 def cleanup_invalid_usercourses():
