@@ -163,6 +163,26 @@ export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Pr
 	return next;
 }
 
+// Failed section saves per calendar: a section click queued before a failure is not sent
+const sectionSaveFailures = new Map<string, number>();
+class SkippedWrite extends Error {}
+
+// Reload a calendar's term once its queued writes are done (once, however many failed), if it
+// is still the one on screen
+const reloadsPending = new Set<string>();
+function reloadAfterWrites(get: () => CalendarStore, name: string, term: string) {
+	if (reloadsPending.has(name)) {
+		return;
+	}
+	reloadsPending.add(name);
+	void (writeQueues.get(name) ?? Promise.resolve()).then(() => {
+		reloadsPending.delete(name);
+		if (get().activeCalendarName === name) {
+			void get().loadCourses(term);
+		}
+	});
+}
+
 /** Writes still queued or in flight, for any calendar (the page warns before unload). */
 export function hasPendingWrites(): boolean {
 	return pendingWrites > 0;
@@ -425,12 +445,6 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			}
 		}
 
-		// Capture original values for rollback (only the keys we're changing)
-		const rollback: Record<string, OldCalendarEvent> = {};
-		for (const key of Object.keys(updates)) {
-			rollback[key] = termCourses[key];
-		}
-
 		// Undo restores the type's previous choice: picking the section that was chosen before,
 		// or clicking the same section again when none was (each is one more invert on the server)
 		const type = clickedSection.section.class_type;
@@ -470,28 +484,31 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		const guid = clickedSection.course.guid;
 		const classSection = clickedSection.section.class_section;
 
-		queueWrite(name, () => invertSectionInCalendar(name, Number(term), guid, classSection)).catch(
-			(reason: unknown) => {
-				const saveError = saveErrorFor(
-					`save the ${courseCode(clickedSection.course)} section change`,
-					failureOf(reason)
-				);
-				// Only roll back if the user is still on the same calendar
-				if (get().activeCalendarName !== name) {
-					set({ saveError });
-					return;
-				}
-				set((state) => ({
-					selectedCourses: {
-						...state.selectedCourses,
-						[term]: { ...(state.selectedCourses[term] ?? {}), ...rollback },
-					},
-					undo: undo && state.undo === undo ? null : state.undo,
-					error: 'Failed to save section change',
-					saveError,
-				}));
+		// The server inverts a section relative to what it has, so a click queued behind a failed
+		// one would be applied to a state the user never saw: it is not sent (see below)
+		const failuresAtClick = sectionSaveFailures.get(name) ?? 0;
+		queueWrite(name, () =>
+			(sectionSaveFailures.get(name) ?? 0) === failuresAtClick
+				? invertSectionInCalendar(name, Number(term), guid, classSection)
+				: Promise.reject(new SkippedWrite())
+		).catch((reason: unknown) => {
+			if (reason instanceof SkippedWrite) {
+				return;
 			}
-		);
+			sectionSaveFailures.set(name, (sectionSaveFailures.get(name) ?? 0) + 1);
+			const saveError = saveErrorFor(
+				`save the ${courseCode(clickedSection.course)} section change`,
+				failureOf(reason)
+			);
+			set((state) => ({
+				undo: undo && state.undo === undo ? null : state.undo,
+				...(state.activeCalendarName === name ? { error: 'Failed to save section change' } : {}),
+				saveError,
+			}));
+			// Rather than patch keys back (later clicks were built on top of this one), show what
+			// the server has once this calendar's queue is done
+			reloadAfterWrites(get, name, term);
+		});
 	},
 
 	removeCourse: (sectionKey) => {
