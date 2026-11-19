@@ -421,7 +421,14 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 
 	// A different calendar (tab, term switch or rename): the last change's undo belongs to the
 	// old one, so it is dropped rather than replayed here
-	setActiveCalendarName: (name: string) => set({ activeCalendarName: name, undo: null }),
+	setActiveCalendarName: (name: string) =>
+		set((state) => ({
+			activeCalendarName: name,
+			undo: null,
+			// A failed save of the calendar left behind is not news on this one (an expired
+			// login still is)
+			saveError: state.saveError?.sessionExpired ? state.saveError : null,
+		})),
 	setActiveCalendarId: (id: string) => set({ activeCalendarId: id }),
 	setPreviewCourse: (course) => {
 		if (get().previewCourse?.guid !== course?.guid) {

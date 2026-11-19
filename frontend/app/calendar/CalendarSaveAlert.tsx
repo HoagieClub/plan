@@ -21,17 +21,28 @@ export const CalendarSaveAlert: FC = () => {
 		<div
 			role='alert'
 			// Over the page, not in its flow: a failed save never pushes the calendar down
-			// (which made the page scroll and moved the grid under the pointer)
-			className='fixed left-1/2 top-2 z-50 flex w-[min(92vw,48rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900 shadow-md'
+			// (which made the page scroll and moved the grid under the pointer). Bottom left:
+			// clear of the nav links and the tabs, and of the undo snackbar (bottom right)
+			className='fixed bottom-4 left-4 z-50 flex w-[min(calc(100vw-2rem),36rem)] flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900 shadow-md'
 		>
 			<span className='min-w-0 flex-1'>{saveError.message}</span>
 			{saveError.sessionExpired ? (
-				<a
-					href={loginUrl()}
-					className='rounded-md bg-red-800 px-3 py-1 text-sm font-semibold text-white hover:bg-red-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#093e70]'
-				>
-					Log in
-				</a>
+				<>
+					<a
+						href={loginUrl()}
+						className='rounded-md bg-red-800 px-3 py-1 text-sm font-semibold text-white hover:bg-red-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#093e70]'
+					>
+						Log in
+					</a>
+					{/* It comes back on the next change while the login is expired */}
+					<button
+						type='button'
+						onClick={() => setSaveError(null)}
+						className='rounded-md px-2 py-1 text-sm text-red-900 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#093e70]'
+					>
+						Dismiss
+					</button>
+				</>
 			) : (
 				<>
 					<button
