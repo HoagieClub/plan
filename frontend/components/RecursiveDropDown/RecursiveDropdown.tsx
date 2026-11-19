@@ -21,6 +21,9 @@ import useSearchStore from '@/store/searchSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course } from '@/types';
 
+// Element ids from requirement names ("Writing Seminar" has a space, which an IDREF can't hold)
+const idSlug = (text: string) => text.replace(/[^A-Za-z0-9_-]+/g, '-');
+
 // Unmet requirement counters and icons: 6.5:1 on white (plain red was 4.0:1)
 const UNMET_RED = '#b91c1c';
 
@@ -78,6 +81,7 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 	if (manuallySatisfied) {
 		return (
 			<CheckCircleOutlineIcon
+				titleAccess='satisfied'
 				style={{ color: '#9ca3af', marginLeft: '0.2em', marginTop: '0.1em', fontSize: '1.3em' }}
 			/>
 		);
@@ -101,6 +105,7 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 							{count}/{minNeeded}
 						</span>
 						<HighlightOffIcon
+							titleAccess='not satisfied'
 							style={{ color: UNMET_RED, marginLeft: '0.2em', fontSize: '1.3em' }}
 						/>
 					</div>
@@ -112,6 +117,7 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 		<>
 			{satisfied === 'True' ? (
 				<CheckCircleOutlineIcon
+					titleAccess='satisfied'
 					style={{ color: 'green', marginLeft: '0.2em', marginTop: '0.1em', fontSize: '1.3em' }}
 				/>
 			) : (
@@ -119,7 +125,10 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 					<span style={{ fontWeight: 450, color: UNMET_RED, marginLeft: '0.2em' }}>
 						{count}/{minNeeded}
 					</span>
-					<HighlightOffIcon style={{ color: UNMET_RED, marginLeft: '0.2em', fontSize: '1.3em' }} />
+					<HighlightOffIcon
+						titleAccess='not satisfied'
+						style={{ color: UNMET_RED, marginLeft: '0.2em', fontSize: '1.3em' }}
+					/>
 				</div>
 			)}
 		</>
@@ -568,8 +577,8 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 				>
 					<AccordionSummary
 						expandIcon={hasNestedItems && !hasItems ? <ExpandMoreIcon /> : null}
-						aria-controls={`${key}-content`}
-						id={`${key}-header`}
+						aria-controls={`${idSlug(key)}-content`}
+						id={`${idSlug(key)}-header`}
 						sx={{ pt: 0, backgroundColor: '#fff' }}
 					>
 						<div
