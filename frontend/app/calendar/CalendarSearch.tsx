@@ -135,6 +135,10 @@ function focusSelectedTab() {
 
 const SEARCH_FAILED = 'Search failed. Please try again.';
 
+// The search text, kept for this visit (not across reloads): leaving the planner and coming
+// back shows the same search
+let sessionQuery = '';
+
 // Keyboard activations of Undo this soon after a keyboard remove are the same key held down
 const HELD_KEY_GUARD_MS = 500;
 const searchCache = new LRUCache<string, Course[]>({
@@ -286,9 +290,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const lastFilterRef = useRef<Filter | null>(null);
 
 	// Input value for the search box, updated immediately on user input
-	const [inputValue, setInputValue] = useState<string>('');
+	const [inputValue, setInputValue] = useState<string>(() => sessionQuery);
 	// Query used for triggering searches, updated after debounce
-	const [query, setQuery] = useState<string>('');
+	const [query, setQuery] = useState<string>(() => sessionQuery);
+	useEffect(() => {
+		sessionQuery = query;
+	}, [query]);
 	const [showCreateModal, setShowCreateModal] = useState(false);
 	const [schedules, setSchedules] = useState<Schedule[]>([]);
 	const [newScheduleName, setNewScheduleName] = useState('');
