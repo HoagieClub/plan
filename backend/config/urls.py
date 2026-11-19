@@ -66,7 +66,8 @@ urlpatterns = [
 	path("export-calendar/", ical_generator.export_calendar_view, name="export_calendar"),
 	path("calendars/<int:term>/", CalendarConfigurationView.as_view(), name="calendars"),
 	path(
-		"calendar_events/<str:calendar_name>/<int:term>/",
+		# path:, not str:, so a calendar name may contain "/" (the proxy sends it as %2F)
+		"calendar_events/<path:calendar_name>/<int:term>/",
 		CalendarEventView.as_view(),
 		name="calendar_events",
 	),

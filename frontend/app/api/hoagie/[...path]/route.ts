@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 
 import { auth0 } from '@/lib/auth0';
+import { encodePathSegments } from '@/utils/proxyPath';
 
 import type { NextRequest, RequestInit } from 'next/dist/server/web/spec-extension/request';
 
 async function handler(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
-	const path = (await params).path.join('/');
+	// Next hands over decoded segments: encode them again, or a calendar name with ? # % /
+	// would break the backend URL
+	const path = encodePathSegments((await params).path);
 
 	const fetchReq: RequestInit = {
 		method: request.method,
