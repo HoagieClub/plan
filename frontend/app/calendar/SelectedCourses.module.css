@@ -1,78 +1,254 @@
 .container {
 	display: flex;
+	flex: 0 0 auto;
 	flex-direction: column;
 	box-sizing: border-box;
-	margin: 1vh 0.5vw;
+	min-height: 0;
+	margin: 0;
+	overflow: hidden;
 	border-radius: 8px;
 	background-color: #ffffff;
 	border: 1px solid #e2e8f0;
 	font-size: 1em;
-	width: 24vw;
-	min-width: 270px;
-	height: calc(100vh - 55vh - 36px);
 }
 
 .header {
 	display: flex;
-	padding: 1rem;
+	flex-shrink: 0;
 	align-items: center;
 	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.35rem 0.4rem 0.35rem 0.75rem;
 	background-color: #f1f5f9;
-	border-top-left-radius: 6px;
-	border-top-right-radius: 6px;
 	border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 
 	h3 {
 		margin: 0;
-		font-size: 1.125rem;
+		font-size: 15px;
 		font-weight: 600;
 		color: #1f2937;
+		white-space: nowrap;
 	}
 }
 
+.title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.count {
+	min-width: 1.5rem;
+	padding: 0 0.45rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.5rem;
+	text-align: center;
+	color: #334155;
+	background-color: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 999px;
+}
+
+.empty {
+	margin: 0;
+	padding: 0.5rem 0.75rem;
+	font-size: 0.8rem;
+	color: #57534e;
+}
+
+/* Rows are 52px (46px bar + 6px spacing); the height is set inline (rows by default, or
+   the divider's height). */
 .content {
-	flex: 1;
+	min-height: 0;
+	margin: 0;
+	padding: 2px 0.4rem;
+	overflow-y: auto;
+	list-style: none;
 }
 
 .item {
+	padding: 3px 0;
+	border-radius: 10px;
+}
+
+.itemHighlighted {
+	background-color: #f1f5f9;
+}
+
+/* The grid card in miniature: same color levels as its blocks (getCourseLook), 8px radius,
+   resting shadow. Text color comes inline */
+.bar {
 	display: flex;
+	box-sizing: border-box;
 	align-items: center;
 	justify-content: space-between;
-	padding: 1rem;
-	border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+	gap: 0.5rem;
+	min-height: 46px;
+	/* No right padding: the remove segment runs to the edge */
+	padding: 6px 0 6px 12px;
+	overflow: hidden;
+	border-radius: 8px;
+	box-shadow:
+		0 2px 4px rgba(0, 0, 0, 0.1),
+		0 4px 12px rgba(0, 0, 0, 0.1);
+	color: #fff;
+	/* Course colors switch at once (a --course-c1/c2 transition stuck in Chromium, see Calendar.scss); text color fades */
+	transition: color 120ms ease;
+}
 
-	&:last-child {
-		border-bottom: none;
+.barText {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.barCode {
+	overflow: hidden;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 18px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.barSections {
+	margin-left: 0.5em;
+	font-size: 11px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.barTitle {
+	overflow: hidden;
+	font-size: 11px;
+	font-weight: 400;
+	line-height: 15px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* Remove segment: bar color at rest; dark red with a white trash icon on hover/press. Focus: inset navy ring */
+.removeButton {
+	display: flex;
+	flex-shrink: 0;
+	align-self: stretch;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	/* Cancel the bar's vertical padding so the segment is the full bar height */
+	margin: -6px 0 -6px auto;
+	padding: 0;
+	color: inherit;
+	background-color: transparent;
+	border: none;
+	border-radius: 0 8px 8px 0;
+	position: relative;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
+
+	&::after {
+		position: absolute;
+		inset: 5px;
+		border: 2px solid #093e70;
+		border-radius: 4px;
+		content: '';
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	&:hover,
+	&:active {
+		background-color: #991b1b;
+		color: #ffffff;
+	}
+
+	&:active {
+		background-color: #7f1d1d;
+	}
+
+	.removeTrash {
+		display: none;
+	}
+
+	&:hover .removeX,
+	&:active .removeX {
+		display: none;
+	}
+
+	&:hover .removeTrash,
+	&:active .removeTrash {
+		display: block;
+	}
+
+	&:focus-visible {
+		outline: none;
+	}
+
+	&:focus-visible::after {
+		opacity: 1;
 	}
 }
 
-.textContainer {
-	flex: 1;
-	font-size: 0.875rem;
-	color: #1f2937;
+/* Divider (adapted from PR #501 by Hannah Choi) */
+.divider {
+	position: relative;
+	flex-shrink: 0;
+	height: 12px;
+	/* Overlap the sidebar's 12px gaps so the boxes stay as far apart as before */
+	margin: -12px 0;
+	cursor: row-resize;
+	touch-action: none;
+	user-select: none;
+	border-radius: 6px;
 }
 
-.actions {
-	margin-left: 1rem;
+.divider::before {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 36px;
+	height: 4px;
+	transform: translate(-50%, -50%);
+	border-radius: 999px;
+	background-color: #cbd5e1;
+	content: '';
+	transition: background-color 0.15s ease;
+}
 
-	button {
-		padding: 0.25rem 0.5rem;
-		font-size: 0.75rem;
-		font-weight: 500;
-		color: #dc2626;
-		background-color: #edeff5;
-		border: none;
-		border-radius: 0.25rem;
-		cursor: pointer;
-		transition: background-color 0.2s;
+.divider:hover::before,
+.divider:active::before {
+	background-color: #64748b;
+}
 
-		&:hover {
-			background-color: #fca5a5;
-		}
+.divider:focus-visible {
+	outline: 2px solid #093e70;
+	outline-offset: -2px;
+}
 
-		&:focus {
-			outline: none;
-			box-shadow: 0 0 0 3px rgba(252, 165, 165, 0.5);
-		}
+.divider:focus-visible::before {
+	background-color: #093e70;
+}
+
+/* Unpicked (striped) bar: bolder weight and a soft shadow for white text on the lighter band (>= 3:1) */
+.barUnpicked {
+	text-shadow:
+		0 0 2px rgba(0, 0, 0, 0.35),
+		0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+.barUnpicked .barTitle,
+.barUnpicked .barSections {
+	font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bar,
+	.removeButton,
+	.divider::before {
+		transition: none;
 	}
 }

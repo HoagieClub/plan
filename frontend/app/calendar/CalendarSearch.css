@@ -1,18 +1,43 @@
+/* Sidebar boxes: search controls, then results (content height, max to the grid bottom) */
 .calendar-search {
 	display: flex;
+	flex: 0 1 auto;
 	flex-direction: column;
 	box-sizing: border-box;
+	min-height: 0;
 	appearance: none;
 	outline: none;
-	margin: 1vh 0.5vw;
+	margin: 0;
 	border-radius: 8px;
 	transition: background-color 350ms ease;
-	border: 1px solid rgba(0, 0, 0, 0.05);
+	border: 1px solid #e2e8f0;
+	background-color: #ffffff;
 	font-size: 1em;
-	width: 24vw;
-	min-width: 270px;
-	height: 53vh;
 	overflow: hidden;
+}
+
+/* Many results (virtualized list): fill the rest of the sidebar */
+.calendar-search.calendar-search--fill {
+	flex: 1 1 auto;
+}
+
+/* Search box: no heading, just the input and its controls */
+.calendar-search.calendar-search--controls {
+	position: relative;
+	/* Above Selected Courses, so the recent searches dropdown can overlap it */
+	z-index: 5;
+	flex: 0 0 auto;
+	overflow: visible;
+}
+
+.calendar-search--controls .search-header {
+	padding: 0.75rem;
+	border-bottom: 0;
+	border-radius: 6px;
+}
+
+.calendar-search--results .search-results {
+	border-radius: 6px;
 }
 
 @media (max-width: 768px) {
@@ -33,6 +58,7 @@
 
 .search-input-container {
 	position: relative;
+	z-index: 20;
 	border-radius: 0.5rem;
 	height: 34px;
 	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
@@ -47,8 +73,8 @@
 }
 
 .search-icon .icon {
-	width: 1.25rem;
-	height: 1.25rem;
+	width: 16px;
+	height: 16px;
 	color: #9ca3af;
 }
 
@@ -77,9 +103,14 @@
 .search-settings-button {
 	position: absolute;
 	top: 50%;
-	right: 0.5rem;
+	right: 0.25rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
 	transform: translateY(-50%);
-	padding: 0.25rem;
+	padding: 0;
 	border: none;
 	background-color: transparent;
 	border-radius: 0.375rem;
@@ -103,21 +134,18 @@
 }
 
 .search-results {
-	flex: 1;
-	overflow-y: auto;
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
 	background-color: #ffffff;
 	border-bottom-left-radius: 6px;
 	border-bottom-right-radius: 6px;
 }
 
-.search-results:empty::before {
-	content: 'No search results'; /* TODO: This is probably redundant. Remove. */
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 100%;
-	font-size: 0.875rem;
-	color: rgba(0, 0, 0, 0.5);
+.calendar-search--fill .search-results {
+	flex: 1 1 auto;
 }
 
 .calendar-search.shadow {
@@ -131,4 +159,62 @@
 	box-shadow:
 		0 0 0 2px rgba(255, 255, 255, 0),
 		0 0px 0px 2px #4c9ffe;
+}
+
+/* Recent searches dropdown (RecentSearchesMenu.tsx) */
+.recent-searches-menu {
+	position: absolute;
+	top: calc(100% + 4px);
+	left: 0;
+	right: 0;
+	z-index: 30;
+	padding: 4px 0;
+	background-color: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.recent-searches-menu__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 2px 10px 4px;
+	font-size: 11px;
+	color: #64748b;
+}
+
+.recent-searches-menu__clear {
+	padding: 0 4px;
+	font-size: 11px;
+	color: #b91c1c;
+	background: none;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.recent-searches-menu__clear:hover {
+	text-decoration: underline;
+}
+
+.recent-searches-menu ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.recent-searches-menu__option {
+	padding: 6px 10px;
+	overflow: hidden;
+	font-size: 13px;
+	color: #1f2937;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+
+.recent-searches-menu__option:hover,
+.recent-searches-menu__option--active {
+	background-color: #eef2ff;
 }

@@ -7,8 +7,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
 import CircularProgress from '@mui/material/CircularProgress';
 
 import { Calendar } from '@/app/calendar/Calendar';
+import { CalendarSaveAlert } from '@/app/calendar/CalendarSaveAlert';
 import { CalendarSearch } from '@/app/calendar/CalendarSearch';
-import { SelectedCourses } from '@/app/calendar/SelectedCourses';
 import { SkeletonApp } from '@/components/SkeletonApp';
 import {
 	bulkAddCalendarEventsToCalendar,
@@ -258,6 +258,8 @@ const CalendarUI: FC = () => {
 								<div ref={setZoomSlot} className='calendar-top-row__zoom' />
 							</div>
 						</div>
+						{/* A failed save (or an expired login) is always shown here */}
+						<CalendarSaveAlert />
 						{/* calendar-body: stacks the grid over the sidebar on phones (Calendar.css) */}
 						<div className='calendar-body flex justify-center'>
 							{/* One fluid sidebar width for every panel in it; the calendar takes the
@@ -266,7 +268,6 @@ const CalendarUI: FC = () => {
 								{/* Slim semester bar, top-aligned with the calendar grid */}
 								<div className='calendar-semester-bar'>{semesterSwitcher}</div>
 								<CalendarSearch tabsTarget={tabsSlot} />
-								<SelectedCourses />
 							</div>
 							<div className='margin min-w-0 flex-1 pr-2'>
 								{userProfile && userProfile.netId !== '' ? (

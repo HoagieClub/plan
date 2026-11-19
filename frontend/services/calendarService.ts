@@ -3,6 +3,13 @@ import { z } from 'zod';
 import type { CalendarEvent as OldCalendarEvent } from '@/types';
 
 import { HttpRequestType, buildRequest } from './common';
+import {
+	RequestError,
+	classifyFailure,
+	failureFromResponse,
+	isFailedResponse,
+	recordFailure,
+} from './requestFailure';
 
 const CALENDARS_URL = `/api/hoagie/calendars/`;
 const CALENDAR_EVENTS_URL = `/api/hoagie/calendar_events/`;
@@ -66,7 +73,8 @@ export async function getCalendars(term: number): Promise<CalendarConfiguration[
 		const url = buildCalendarsUrl(term);
 		const response = await fetch(url);
 
-		if (!response.ok) {
+		if (isFailedResponse(response)) {
+			recordFailure(failureFromResponse(response));
 			return null;
 		}
 
@@ -76,6 +84,7 @@ export async function getCalendars(term: number): Promise<CalendarConfiguration[
 		) as CalendarConfiguration[];
 		return validatedData;
 	} catch {
+		recordFailure(classifyFailure(null));
 		return null;
 	}
 }
@@ -98,8 +107,8 @@ export async function createCalendar(
 			buildRequest(HttpRequestType.PUT, null, { calendar_name: calendarName })
 		);
 
-		if (!response.ok) {
-			// TODO: Handle error
+		if (isFailedResponse(response)) {
+			recordFailure(failureFromResponse(response));
 			return null;
 		}
 
@@ -107,7 +116,7 @@ export async function createCalendar(
 		const validatedData = CalendarConfigurationSchema.parse(responseData) as CalendarConfiguration;
 		return validatedData;
 	} catch {
-		// TODO: Handle error
+		recordFailure(classifyFailure(null));
 		return null;
 	}
 }
@@ -129,8 +138,8 @@ export async function renameCalendar(
 			})
 		);
 
-		if (!response.ok) {
-			// TODO: Handle error
+		if (isFailedResponse(response)) {
+			recordFailure(failureFromResponse(response));
 			return null;
 		}
 
@@ -138,7 +147,7 @@ export async function renameCalendar(
 		const validatedData = CalendarConfigurationSchema.parse(responseData) as CalendarConfiguration;
 		return validatedData;
 	} catch {
-		// TODO: Handle error
+		recordFailure(classifyFailure(null));
 		return null;
 	}
 }
@@ -159,8 +168,8 @@ export async function duplicateCalendar(
 			})
 		);
 
-		if (!response.ok) {
-			// TODO: Handle error
+		if (isFailedResponse(response)) {
+			recordFailure(failureFromResponse(response));
 			return null;
 		}
 
@@ -168,7 +177,7 @@ export async function duplicateCalendar(
 		const validatedData = CalendarConfigurationSchema.parse(responseData) as CalendarConfiguration;
 		return validatedData;
 	} catch {
-		// TODO: Handle error
+		recordFailure(classifyFailure(null));
 		return null;
 	}
 }
@@ -181,8 +190,13 @@ export async function deleteCalendar(calendarName: string, term: number): Promis
 			url,
 			buildRequest(HttpRequestType.DELETE, null, { calendar_name: calendarName })
 		);
-		return response.ok;
+		if (isFailedResponse(response)) {
+			recordFailure(failureFromResponse(response));
+			return false;
+		}
+		return true;
 	} catch {
+		recordFailure(classifyFailure(null));
 		return false;
 	}
 }
@@ -196,7 +210,8 @@ export async function getCalendarEvents(
 		const url = buildCalendarEventsUrl(calendarName, term);
 		const response = await fetch(url);
 
-		if (!response.ok) {
+		if (isFailedResponse(response)) {
+			recordFailure(failureFromResponse(response));
 			return null;
 		}
 
@@ -205,7 +220,7 @@ export async function getCalendarEvents(
 
 		return validatedData;
 	} catch {
-		// TODO: Handle error
+		recordFailure(classifyFailure(null));
 		return null;
 	}
 }
@@ -275,7 +290,8 @@ async function performPostCalendarOperation(
 		const url = buildCalendarEventsUrl(calendarName, term, { action: action });
 		const response = await fetch(url, buildRequest(HttpRequestType.POST, null, payload));
 
-		if (!response.ok) {
+		if (isFailedResponse(response)) {
+			recordFailure(failureFromResponse(response));
 			return null;
 		}
 
@@ -283,7 +299,7 @@ async function performPostCalendarOperation(
 		const validatedData = CalendarEventArraySchema.parse(rawData) as CalendarEvent[];
 		return validatedData;
 	} catch {
-		// TODO: Handle error
+		recordFailure(classifyFailure(null));
 		return null;
 	}
 }
@@ -295,10 +311,15 @@ export async function deleteCourseFromCalendar(
 	guid: string
 ): Promise<void> {
 	const url = buildCalendarEventsUrl(calendarName, term);
-	const response = await fetch(url, buildRequest(HttpRequestType.DELETE, null, { guid: guid }));
+	const response = await fetch(
+		url,
+		buildRequest(HttpRequestType.DELETE, null, { guid: guid })
+	).catch(() => {
+		throw new RequestError(classifyFailure(null), 'Failed to delete course');
+	});
 
-	if (!response.ok) {
-		throw new Error('Failed to delete course');
+	if (isFailedResponse(response)) {
+		throw new RequestError(failureFromResponse(response), 'Failed to delete course');
 	}
 }
 
@@ -313,10 +334,12 @@ export async function invertSectionInCalendar(
 	const response = await fetch(
 		url,
 		buildRequest(HttpRequestType.PUT, null, { guid: guid, classSection: classSection })
-	);
+	).catch(() => {
+		throw new RequestError(classifyFailure(null), 'Failed to update section');
+	});
 
-	if (!response.ok) {
-		throw new Error('Failed to update section');
+	if (isFailedResponse(response)) {
+		throw new RequestError(failureFromResponse(response), 'Failed to update section');
 	}
 }
 

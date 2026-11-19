@@ -1,17 +1,178 @@
-import { type FC } from 'react';
-import { useMemo } from 'react';
+import { type FC, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Virtuoso } from 'react-virtuoso';
+import { TrashIcon, XMarkIcon } from '@heroicons/react/20/solid';
 
-import useCalendarStore from '@/store/calendarSlice';
+import useCalendarStore, {
+	useCourseSlots,
+	useTermConflicts,
+	useTermEvents,
+} from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
+import {
+	courseSectionSummary,
+	describeConflicts,
+	uniqueLabels,
+	unresolvedCourseGuids,
+} from '@/utils/calendarConflicts';
+import { courseCode, courseLevel, getCourseLook, preferredSlot } from '@/utils/courseColors';
 
 import styles from './SelectedCourses.module.css';
 
-export const SelectedCourses: FC = () => {
+// One row: a 46px bar plus 6px spacing (see SelectedCourses.module.css)
+const ROW_HEIGHT = 52;
+const MAX_ROWS = 5;
+const LIST_PADDING = 4;
+// By default the box takes at most this share of the sidebar
+const MAX_SHARE = 0.4;
+// The height the divider chose (px), remembered; null = default
+const HEIGHT_STORAGE_KEY = 'hoagieplan.selectedCoursesHeight';
+// The list keeps at least one row; the results below keep at least their sort row
+const LIST_MIN_PX = ROW_HEIGHT + LIST_PADDING;
+const RESULTS_MIN_PX = 40;
+// The box's top + bottom border, and the sidebar gap (keep in sync with the CSS gap and the
+// divider's -12px margin)
+const BOX_BORDER_PX = 2;
+const SIDEBAR_GAP_PX = 12;
+// Keyboard steps on the divider (Shift: bigger)
+const KEY_STEP_PX = 16;
+const KEY_STEP_LARGE_PX = 64;
+
+function readStoredHeight(): number | null {
+	try {
+		const value = Number(window.localStorage.getItem(HEIGHT_STORAGE_KEY));
+		return Number.isFinite(value) && value > 0 ? value : null;
+	} catch {
+		return null;
+	}
+}
+
+function storeHeight(height: number | null) {
+	try {
+		if (height === null) {
+			window.localStorage.removeItem(HEIGHT_STORAGE_KEY);
+		} else {
+			window.localStorage.setItem(HEIGHT_STORAGE_KEY, String(Math.round(height)));
+		}
+	} catch {
+		// Storage blocked: the split still works for this visit
+	}
+}
+
+interface SelectedCoursesProps {
+	// Shown at the right of the header (the Export button)
+	headerAction?: ReactNode;
+}
+
+// Selected courses as mini grid cards, with a resizable divider below (bars and divider adapted from PR #501, DEV-728, by Hannah Choi)
+export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const { termFilter } = useFilterStore((state) => state);
-	const selectedCourses = useCalendarStore((state) => state.getSelectedCourses(termFilter));
+	const selectedCourses = useTermEvents(termFilter);
+	const conflicts = useTermConflicts(termFilter);
+	const courseSlots = useCourseSlots(termFilter);
+	const unresolvedCourses = useMemo(
+		() => unresolvedCourseGuids(selectedCourses),
+		[selectedCourses]
+	);
 	const removeCourse = useCalendarStore((state) => state.removeCourse);
+	const highlightedCourseGuid = useCalendarStore((state) => state.highlightedCourseGuid);
+	const setHighlightedCourse = useCalendarStore((state) => state.setHighlightedCourse);
+	const clearHighlightedCourse = useCalendarStore((state) => state.clearHighlightedCourse);
+
+	// Default: whole rows within 40% of the sidebar (max five); a moved divider sets an exact height
+	const sectionRef = useRef<HTMLElement>(null);
+	const headerRef = useRef<HTMLDivElement>(null);
+	const listRef = useRef<HTMLUListElement>(null);
+	const [defaultRows, setDefaultRows] = useState(MAX_ROWS);
+	const [maxHeight, setMaxHeight] = useState(MAX_ROWS * ROW_HEIGHT + LIST_PADDING);
+	const [chosenHeight, setChosenHeight] = useState<number | null>(null);
+	useEffect(() => {
+		setChosenHeight(readStoredHeight());
+	}, []);
+	useEffect(() => {
+		const sidebar = sectionRef.current?.parentElement;
+		if (!sidebar || typeof ResizeObserver === 'undefined') {
+			return;
+		}
+		const update = () => {
+			const header = headerRef.current?.offsetHeight ?? 0;
+			const budget = sidebar.clientHeight * MAX_SHARE - header - LIST_PADDING;
+			setDefaultRows(Math.max(1, Math.min(MAX_ROWS, Math.floor(budget / ROW_HEIGHT))));
+			// Room from the list top to the sidebar bottom, leaving the results their sort row
+			const list = listRef.current;
+			const room = list
+				? sidebar.getBoundingClientRect().bottom -
+					list.getBoundingClientRect().top -
+					BOX_BORDER_PX -
+					SIDEBAR_GAP_PX -
+					RESULTS_MIN_PX
+				: MAX_ROWS * ROW_HEIGHT;
+			setMaxHeight(Math.max(LIST_MIN_PX, Math.floor(room)));
+		};
+		update();
+		const observer = new ResizeObserver(update);
+		observer.observe(sidebar);
+		// The search box above can grow too (filter chips, the recent searches dropdown)
+		const searchBox = sidebar.querySelector<HTMLElement>('.calendar-search--controls');
+		if (searchBox) {
+			observer.observe(searchBox);
+		}
+		return () => observer.disconnect();
+	}, []);
+
+	const clampHeight = useCallback(
+		(height: number) => Math.round(Math.max(LIST_MIN_PX, Math.min(maxHeight, height))),
+		[maxHeight]
+	);
+	const defaultHeight = defaultRows * ROW_HEIGHT + LIST_PADDING;
+	// What is shown: the chosen height (clamped to the room there is now), or the default
+	const listHeight = chosenHeight === null ? null : clampHeight(chosenHeight);
+	const shownHeight = listHeight ?? defaultHeight;
+	const valueNow = Math.min(shownHeight, maxHeight);
+
+	const chooseHeight = (height: number | null) => {
+		const next = height === null ? null : clampHeight(height);
+		setChosenHeight(next);
+		storeHeight(next);
+	};
+
+	// Dragging: the list's bottom edge follows the pointer, pixel by pixel
+	const dragRef = useRef(false);
+	useEffect(() => {
+		const move = (event: PointerEvent) => {
+			const list = listRef.current;
+			if (!dragRef.current || !list) {
+				return;
+			}
+			setChosenHeight(clampHeight(event.clientY - list.getBoundingClientRect().top));
+		};
+		const stop = () => {
+			if (!dragRef.current) {
+				return;
+			}
+			dragRef.current = false;
+			document.body.style.cursor = '';
+			document.body.style.userSelect = '';
+			setChosenHeight((height) => {
+				storeHeight(height);
+				return height;
+			});
+		};
+		window.addEventListener('pointermove', move);
+		window.addEventListener('pointerup', stop);
+		window.addEventListener('pointercancel', stop);
+		return () => {
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', stop);
+			window.removeEventListener('pointercancel', stop);
+			// Unmounted mid-drag: give the page its cursor back
+			if (dragRef.current) {
+				dragRef.current = false;
+				document.body.style.cursor = '';
+				document.body.style.userSelect = '';
+			}
+		};
+	}, [clampHeight]);
 
 	const uniqueCourses = useMemo(() => {
 		const seenGuids = new Set();
@@ -27,26 +188,160 @@ export const SelectedCourses: FC = () => {
 		});
 	}, [selectedCourses]);
 
+	// Course guid -> the sections it is taking, "L01 · P05" ("P?" while undecided)
+	const sectionsByCourse = useMemo(() => {
+		const eventsByCourse = new Map<string, typeof selectedCourses>();
+		for (const event of selectedCourses) {
+			const list = eventsByCourse.get(event.course.guid) ?? [];
+			list.push(event);
+			eventsByCourse.set(event.course.guid, list);
+		}
+		return new Map(
+			Array.from(eventsByCourse, ([guid, events]) => [
+				guid,
+				courseSectionSummary(events).join(' · '),
+			])
+		);
+	}, [selectedCourses]);
+
+	// Course guid -> labels of the other courses' sections it overlaps
+	const conflictsByCourse = useMemo(() => {
+		const byCourse = new Map<string, Set<string>>();
+		for (const event of selectedCourses) {
+			const clashes = conflicts.get(event.key);
+			if (!clashes) {
+				continue;
+			}
+			const labels = byCourse.get(event.course.guid) ?? new Set<string>();
+			uniqueLabels(clashes).forEach((label) => labels.add(label));
+			byCourse.set(event.course.guid, labels);
+		}
+		return new Map(Array.from(byCourse, ([guid, labels]) => [guid, Array.from(labels)]));
+	}, [selectedCourses, conflicts]);
+
 	return (
-		<div className={styles.container}>
-			<div className={styles.header}>
-				<h3>Selected Courses</h3>
-			</div>
-			<div className={styles.content}>
-				<Virtuoso
-					data={uniqueCourses}
-					itemContent={(_, course) => (
-						<div key={course.course.guid} className={styles.item}>
-							<div className={styles.textContainer}>
-								{`${course.course.department_code} ${course.course.catalog_number} - ${course.course.title}`}
-							</div>
-							<div className={styles.actions}>
-								<button onClick={() => removeCourse(course.key)}>Remove</button>
-							</div>
-						</div>
-					)}
-				/>
-			</div>
-		</div>
+		<>
+			<section
+				ref={sectionRef}
+				className={styles.container}
+				aria-labelledby='selected-courses-heading'
+			>
+				<div ref={headerRef} className={styles.header}>
+					<div className={styles.title}>
+						<h3 id='selected-courses-heading'>Selected Courses</h3>
+						<span className={styles.count} aria-hidden='true'>
+							{uniqueCourses.length}
+						</span>
+						<span className='sr-only'>
+							{uniqueCourses.length === 1 ? '1 course' : `${uniqueCourses.length} courses`}
+						</span>
+					</div>
+					{headerAction}
+				</div>
+				{uniqueCourses.length === 0 && <p className={styles.empty}>Courses you add appear here.</p>}
+				{/* Plain DOM (a handful of courses), so the box can be as tall as its rows */}
+				<ul
+					id='selected-courses-list'
+					ref={listRef}
+					className={`${styles.content} visible-scrollbar`}
+					// Default: as tall as its rows (up to the cap); moved divider: exactly that tall
+					style={listHeight === null ? { maxHeight: defaultHeight } : { height: listHeight }}
+				>
+					{uniqueCourses.map((course) => {
+						const guid = course.course.guid;
+						const code = `${course.course.department_code} ${course.course.catalog_number}`;
+						const clashes = conflictsByCourse.get(guid) ?? [];
+						const unresolved = unresolvedCourses.has(guid);
+						const highlighted = highlightedCourseGuid === guid;
+						const sections = sectionsByCourse.get(guid);
+						return (
+							// Hovering the row, or focusing its remove button (focus events bubble up to the
+							// row), highlights the course's blocks on the grid. The row is not a tab stop.
+							<li
+								key={guid}
+								className={`${styles.item} ${highlighted ? styles.itemHighlighted : ''}`}
+								onMouseEnter={() => setHighlightedCourse(guid)}
+								onMouseLeave={() => clearHighlightedCourse(guid)}
+								onFocus={() => setHighlightedCourse(guid)}
+								onBlur={() => clearHighlightedCourse(guid)}
+							>
+								{/* The grid card in miniature: same gradient, striped while a section type
+							    is still to pick (the stripes alone say so; the title stays) */}
+								<div
+									className={`${styles.bar} ${unresolved && !highlighted ? styles.barUnpicked : ''}`}
+									// Same color levels as its grid blocks
+									style={getCourseLook(
+										courseSlots.get(guid) ?? preferredSlot(courseCode(course.course)),
+										{
+											// Highlighted: the solid hover color, even when striped
+											level: highlighted ? 4 : courseLevel(unresolved, false),
+										}
+									)}
+								>
+									<div className={styles.barText}>
+										<span className={styles.barCode}>
+											{code}
+											{sections && <span className={styles.barSections}>{sections}</span>}
+										</span>
+										<span className={styles.barTitle} title={course.course.title}>
+											{course.course.title}
+										</span>
+										{unresolved && <span className='sr-only'>Pick a section</span>}
+									</div>
+									<button
+										type='button'
+										className={styles.removeButton}
+										onClick={() => removeCourse(course.key)}
+										aria-label={`Remove ${code}`}
+										title={`Remove ${code}`}
+									>
+										<XMarkIcon className={`${styles.removeX} h-4 w-4`} aria-hidden='true' />
+										<TrashIcon className={`${styles.removeTrash} h-4 w-4`} aria-hidden='true' />
+									</button>
+								</div>
+								{/* Overlaps show only by layout on the grid; screen readers still hear them */}
+								{clashes.length > 0 && (
+									<span className='sr-only'>{describeConflicts(clashes, clashes.length)}</span>
+								)}
+							</li>
+						);
+					})}
+				</ul>
+			</section>
+			{/* Divider (adapted from PR #501, DEV-728, by Hannah Choi) */}
+			<div
+				className={styles.divider}
+				role='separator'
+				aria-orientation='horizontal'
+				aria-controls='selected-courses-list'
+				aria-label='Resize Selected Courses and search results'
+				aria-valuemin={LIST_MIN_PX}
+				aria-valuemax={maxHeight}
+				aria-valuenow={valueNow}
+				aria-valuetext={`Selected Courses ${valueNow} pixels tall`}
+				tabIndex={0}
+				title='Drag to resize; double-click (or Enter) to reset'
+				onPointerDown={(event) => {
+					event.preventDefault();
+					dragRef.current = true;
+					document.body.style.cursor = 'row-resize';
+					document.body.style.userSelect = 'none';
+				}}
+				onDoubleClick={() => chooseHeight(null)}
+				onKeyDown={(event) => {
+					if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+						event.preventDefault();
+						const step = event.shiftKey ? KEY_STEP_LARGE_PX : KEY_STEP_PX;
+						chooseHeight(shownHeight + (event.key === 'ArrowUp' ? -step : step));
+					} else if (event.key === 'Home' || event.key === 'End') {
+						event.preventDefault();
+						chooseHeight(event.key === 'Home' ? LIST_MIN_PX : maxHeight);
+					} else if (event.key === 'Enter' || event.key === 'Escape') {
+						event.preventDefault();
+						chooseHeight(null);
+					}
+				}}
+			/>
+		</>
 	);
 };

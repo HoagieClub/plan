@@ -18,7 +18,7 @@ import { LRUCache } from 'typescript-lru-cache';
 
 import { FilterModal, Modal } from '@/components/Modal';
 import { RecentSearches } from '@/components/RecentSearches';
-import { ButtonWidget } from '@/components/Widgets/Widget';
+import { Button as SlateButton } from '@/components/ui/button';
 import {
 	getCalendars,
 	createCalendar,
@@ -26,6 +26,13 @@ import {
 	renameCalendar,
 	duplicateCalendar,
 } from '@/services/calendarService';
+import {
+	SESSION_EXPIRED_MESSAGE,
+	failureFromResponse,
+	failureMessage,
+	isFailedResponse,
+	takeLastFailure,
+} from '@/services/requestFailure';
 import useCalendarStore, { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import type { Course, Filter } from '@/types';
@@ -38,12 +45,19 @@ import {
 	limitCalendarName,
 } from '@/utils/calendarName';
 import { distributionAreas } from '@/utils/distributionAreas';
+import { calendarExportFilename } from '@/utils/exportFilename';
+import {
+	describeExport,
+	describeSkippedCourses,
+	selectConfirmedSections,
+} from '@/utils/exportSelection';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
 import { termsInverse } from '@/utils/terms';
 
 import CalendarSearchResults from './CalendarSearchResults';
 import { CalendarTabs } from './CalendarTabs';
+import { SelectedCourses } from './SelectedCourses';
 
 import './CalendarSearch.css';
 
@@ -147,8 +161,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setIsClient(true);
 	}, []);
 
-	const [openSuccessSnackBar, setOpenSuccessSnackBar] = useState(false);
-	const [openErrorSnackBar, setOpenErrorSnackBar] = useState(false);
+	// Result of the last export attempt: neutral guidance, success, or a real failure
+	const [exportNotice, setExportNotice] = useState<{
+		severity: 'info' | 'success' | 'error';
+		message: string;
+	} | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 	// Deleting a calendar asks first ("This can't be undone")
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -158,6 +175,19 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const closeDeleteConfirm = () => {
 		setConfirmingDelete(false);
 		requestAnimationFrame(() => deleteButtonRef.current?.focus());
+	};
+	// A failed calendar action: an expired login or no connection goes to the page's alert
+	// strip (with "Log in" when needed); other failures keep their specific message here
+	const reportActionFailure = (action: string, message: string) => {
+		const failure = takeLastFailure();
+		if (failure?.sessionExpired || failure?.status === null) {
+			useCalendarStore.getState().setSaveError({
+				message: failureMessage(action, failure),
+				sessionExpired: failure.sessionExpired,
+			});
+			return;
+		}
+		setActionError(message);
 	};
 	const [localDistributionFilters, setLocalDistributionFilters] = useState<string[]>([]);
 	const [localGradingFilter, setLocalGradingFilter] = useState<string[]>([]);
@@ -364,95 +394,102 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		}, 500);
 	};
 
-	const closeSuccessSnackBar = () => {
-		setOpenSuccessSnackBar(false);
-	};
-
-	const closeErrorSnackBar = () => {
-		setOpenErrorSnackBar(false);
-	};
-
 	const exportCalendar = async () => {
-		try {
-			const calendarData = generateCalendarData();
-			if (!calendarData) {
-				setOpenErrorSnackBar(true);
-				return;
-			}
+		// One message at a time: clear whatever an earlier attempt left on screen
+		setExportNotice(null);
+		setActionError(null);
 
+		const term = useFilterStore.getState().termFilter;
+		if (!term) {
+			setExportNotice({
+				severity: 'info',
+				message: 'Please select a term before exporting your calendar.',
+			});
+			return;
+		}
+
+		const {
+			eventsLoading,
+			activeCalendarName,
+			error: calendarError,
+			getSelectedCourses,
+		} = useCalendarStore.getState();
+
+		// No active calendar name means the calendars of a newly selected term are still
+		// being fetched; until then the stored events can belong to a calendar seen earlier.
+		// While events are loading the list is empty. Exporting in either window would be wrong.
+		if (eventsLoading || !activeCalendarName) {
+			setExportNotice({
+				severity: 'info',
+				message: 'Your calendar is still loading. Please try again in a moment.',
+			});
+			return;
+		}
+
+		const events = getSelectedCourses(term);
+		if (events.length === 0 && calendarError) {
+			setExportNotice({
+				severity: 'error',
+				message: 'Your calendar could not be loaded. Please refresh and try again.',
+			});
+			return;
+		}
+
+		// Only confirmed sections are exported; a course with a section still to pick is skipped
+		const selection = selectConfirmedSections(events);
+		if (selection.sections.length === 0) {
+			setExportNotice({
+				severity: 'info',
+				message:
+					selection.skipped.length > 0
+						? `There is nothing to export yet: ${describeSkippedCourses(selection.skipped)}.`
+						: 'There is nothing to export yet. Add a course with a meeting time to this calendar first.',
+			});
+			return;
+		}
+
+		try {
 			const response = await fetch(`/api/hoagie/export-calendar`, {
 				method: 'POST',
-				body: JSON.stringify(calendarData),
+				body: JSON.stringify({ term, class_sections: selection.sections }),
 			});
 
-			if (!response.ok) {
+			if (isFailedResponse(response)) {
+				const failure = failureFromResponse(response);
+				if (failure.sessionExpired) {
+					// An expired login: the alert strip offers "Log in"
+					useCalendarStore.getState().setSaveError({
+						message: SESSION_EXPIRED_MESSAGE,
+						sessionExpired: true,
+					});
+					return;
+				}
 				throw new Error(`Export failed: ${await response.text()}`);
 			}
-
-			// First get term name for file download
-			const term = termsInverse[calendarData.term];
 
 			const blob = await response.blob();
 			const url = window.URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;
-			a.download = `${term}_schedule.ics`;
+			a.download = calendarExportFilename(termsInverse[term], activeCalendarName);
 			document.body.appendChild(a);
 			a.click();
 			document.body.removeChild(a);
 			window.URL.revokeObjectURL(url);
 
-			setOpenSuccessSnackBar(true);
+			setExportNotice(
+				selection.skipped.length > 0
+					? { severity: 'info', message: describeExport(selection) }
+					: { severity: 'success', message: 'Successfully exported your calendar!' }
+			);
 		} catch (error) {
+			// Show the failure; rethrowing from a click handler would leave the user with nothing
 			console.error('Export failed:', error);
-			throw new Error(error instanceof Error ? error.message : 'Export failed');
+			setExportNotice({
+				severity: 'error',
+				message: 'Could not export your calendar. Please try again.',
+			});
 		}
-	};
-
-	const generateCalendarData = () => {
-		const { getSelectedCourses } = useCalendarStore.getState();
-		const termFilter = useFilterStore.getState().termFilter;
-
-		if (!termFilter) {
-			return null;
-		}
-
-		// All courses in the selected semester
-		const currentSemesterCourses = getSelectedCourses(termFilter);
-
-		const hasMeetingTime = (course: (typeof currentSemesterCourses)[number]) => {
-			const meetings = course.section?.class_meetings;
-			return meetings && meetings.length > 0 && meetings[0]?.days && meetings[0].days.trim() !== '';
-		};
-
-		// We need to make sure user doesn't have any unsettled courses that have an assigned time
-		const hasUnselectedRequired = currentSemesterCourses.some(
-			(course) =>
-				course.isActive && course.needsChoice && !course.isChosen && hasMeetingTime(course)
-		);
-
-		if (hasUnselectedRequired) {
-			return null;
-		}
-
-		// Filter out sections that are active and have an assigned meeting time
-		const class_sections = currentSemesterCourses.filter(
-			(course) => (course.isChosen || !course.needsChoice) && hasMeetingTime(course)
-		);
-
-		const seenSectionIds = new Set<number>();
-		const uniqueCourseSections = class_sections.filter((section) => {
-			if (seenSectionIds.has(section.section.id)) {
-				return false;
-			}
-			seenSectionIds.add(section.section.id);
-			return true;
-		});
-
-		return {
-			term: termFilter,
-			class_sections: uniqueCourseSections,
-		};
 	};
 
 	const handleSave = useCallback(() => {
@@ -553,7 +590,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		try {
 			const created = await createCalendar(name, Number(termFilter));
 			if (!created) {
-				setActionError(`Could not create "${name}". A schedule with that name may already exist.`);
+				reportActionFailure(
+					`create "${name}"`,
+					`Could not create "${name}". A schedule with that name may already exist.`
+				);
 				return;
 			}
 
@@ -578,7 +618,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		try {
 			const deleted = await deleteCalendar(schedule.name, Number(termFilter));
 			if (!deleted) {
-				setActionError(`Could not delete "${schedule.name}". Please try again.`);
+				reportActionFailure(
+					`delete "${schedule.name}"`,
+					`Could not delete "${schedule.name}". Please try again.`
+				);
 				return;
 			}
 
@@ -618,7 +661,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 			const duplicate = await duplicateCalendar(schedule.name, newCalendarName, Number(termFilter));
 			if (!duplicate) {
-				setActionError(`Could not duplicate "${schedule.name}". Please try again.`);
+				reportActionFailure(
+					`duplicate "${schedule.name}"`,
+					`Could not duplicate "${schedule.name}". Please try again.`
+				);
 				return;
 			}
 
@@ -653,7 +699,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		try {
 			const updated = await renameCalendar(schedule.name, newName, Number(termFilter));
 			if (!updated) {
-				setActionError(
+				reportActionFailure(
+					`rename to "${newName}"`,
 					`Could not rename to "${newName}". A calendar with that name may already exist.`
 				);
 				return;
@@ -801,15 +848,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					tabsTarget
 				)}
 
-			<div className='mt-2.1 mx-[0.5vw] my-[1vh] w-[24vw]'>
-				<ButtonWidget
-					onClick={exportCalendar}
-					text='Export Calendar'
-					icon={<ArrowUpTrayIcon className='h-5 w-5' />}
-				/>
-			</div>
-
-			<div className='calendar-search'>
+			<section className='calendar-search calendar-search--controls' aria-label='Search courses'>
 				<div className='search-header'>
 					<div className='search-input-container'>
 						<div className='search-icon'>
@@ -845,44 +884,50 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						onClear={clearRecentSearches}
 					/>
 				</div>
+			</section>
+
+			<SelectedCourses
+				headerAction={
+					// Small version of the original slate ButtonWidget
+					<SlateButton
+						type='button'
+						variant='outline'
+						size='sm'
+						onClick={() => void exportCalendar()}
+						aria-label='Export calendar (.ics)'
+						title='Export calendar (.ics)'
+						className='h-7 gap-1 rounded-lg border border-solid border-slate-300 bg-slate-200 pl-1.5 pr-2 font-normal text-slate-800 shadow-none hover:bg-slate-100'
+					>
+						<ArrowUpTrayIcon className='h-4 w-4' aria-hidden='true' />
+						Export
+					</SlateButton>
+				}
+			/>
+
+			<section
+				className='calendar-search calendar-search--results calendar-search--fill'
+				aria-label='Search results'
+			>
 				<div className='search-results'>
 					<CalendarSearchResults courses={calendarSearchResults} />
 				</div>
-			</div>
+			</section>
 			<Snackbar
-				open={openSuccessSnackBar}
-				onClose={closeSuccessSnackBar}
+				open={exportNotice !== null}
+				autoHideDuration={9000}
+				onClose={() => setExportNotice(null)}
 				sx={{
 					padding: 0, // Ensure no extra padding
 					boxShadow: 'none', // Remove potential shadow effects
 				}}
 			>
+				{/* Guidance is neutral; red is kept for real failures */}
 				<Alert
-					onClose={closeSuccessSnackBar}
-					severity='success'
+					onClose={() => setExportNotice(null)}
+					severity={exportNotice?.severity ?? 'info'}
 					variant='filled'
-					sx={{
-						'.MuiSnackbar-root': {
-							borderRadius: '16px', // Roundedness
-						},
-					}}
 				>
-					Successfully exported your calendar!
-				</Alert>
-			</Snackbar>
-
-			<Snackbar
-				open={openErrorSnackBar}
-				onClose={closeErrorSnackBar}
-				sx={{
-					padding: 0, // Ensure no extra padding
-					boxShadow: 'none', // Remove potential shadow effects
-				}}
-			>
-				<Alert onClose={closeErrorSnackBar} severity='error' variant='filled'>
-					{!termFilter
-						? 'Please select a term before exporting your calendar.'
-						: 'Please select course times before exporting your calendar.'}
+					{exportNotice?.message}
 				</Alert>
 			</Snackbar>
 
