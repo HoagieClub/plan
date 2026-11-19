@@ -23,6 +23,19 @@
 	}
 }
 
+/* The visible window height for inline heights (dashboard/constants.ts): the small viewport
+   height where supported, so a phone's toolbars don't push the page past the screen; 100vh
+   otherwise. On desktop the two are the same. */
+:root {
+	--viewport-height: 100vh;
+}
+
+@supports (height: 100svh) {
+	:root {
+		--viewport-height: 100svh;
+	}
+}
+
 @keyframes cascadeFadeIn {
 	0% {
 		opacity: 0;
