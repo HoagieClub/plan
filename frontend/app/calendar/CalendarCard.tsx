@@ -84,7 +84,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 		// The chosen section in a shared slot: solid next to the lighter (striped) options; it
 		// sits above them. No check mark; screen readers hear "Chosen section".
 		event.chosenInSharedSlot ? 'calendar-card--chosen' : '',
-		// Unpicked: white text on the softer striped tint, 600+ weight and a soft shadow
+		// Unpicked: white text on soft, low-contrast stripes (same weights as picked)
 		event.striped ? 'calendar-card--striped' : '',
 		isPreview ? 'calendar-card--preview' : '',
 		highlight === 'raised' ? 'calendar-card--raised' : '',

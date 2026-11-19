@@ -118,19 +118,8 @@ $course-color-transition: color 120ms ease;
 	font-weight: 700;
 }
 
-// Unpicked (striped) blocks: white text on the softer tint, so the time line is
-// 600 weight and the text has a soft shadow to carry it over the stripe's lighter band
-// (white >= 3:1 there, >= 4.5:1 on the rest of the stripe)
-.calendar-card--striped .calendar-card__line {
-	font-weight: 600;
-	text-shadow:
-		0 0 2px rgba(0, 0, 0, 0.35),
-		0 1px 1px rgba(0, 0, 0, 0.25);
-}
-
-.calendar-card--striped .calendar-card__line--bold {
-	font-weight: 700;
-}
+// Unpicked (striped) blocks use the same text as picked ones: the course line bold, the time
+// line regular, no shadow. White passes 4.5:1 on both stripe parts (see courseColors.ts).
 
 // Crowded slot: the chosen section stays solid while the options next to it are lighter
 // (striped); no check mark and no white line. It sits above its neighbours.
