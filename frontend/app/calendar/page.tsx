@@ -15,7 +15,7 @@ import {
 	createCalendar,
 	getCalendars,
 } from '@/services/calendarService';
-import { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
+import { DEFAULT_CALENDAR_NAME, hasPendingWrites } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import UserState from '@/store/userSlice';
 import type { CalendarEvent } from '@/types';
@@ -164,6 +164,18 @@ const CalendarUI: FC = () => {
 			setMigrationComplete(true); // Allow app to proceed even on error
 		});
 	}, [createUserCalendarData]);
+
+	// A save still queued or in flight would be lost if the page closed now: ask first
+	useEffect(() => {
+		const onBeforeUnload = (event: BeforeUnloadEvent) => {
+			if (hasPendingWrites()) {
+				event.preventDefault();
+				event.returnValue = '';
+			}
+		};
+		window.addEventListener('beforeunload', onBeforeUnload);
+		return () => window.removeEventListener('beforeunload', onBeforeUnload);
+	}, []);
 
 	const startIndex = (currentPage - 1) * semestersPerPage;
 	const endIndex = startIndex + semestersPerPage;

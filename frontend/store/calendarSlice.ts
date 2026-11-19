@@ -308,7 +308,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		set({ loading: true, error: null });
 
 		try {
-			const addCourseResponse = await addCourseToCalendar(name, Number(term), course.guid);
+			const addCourseResponse = await queueWrite(name, () =>
+				addCourseToCalendar(name, Number(term), course.guid)
+			);
 			if (!addCourseResponse) {
 				throw new Error('Failed to add course to calendar');
 			}
