@@ -952,10 +952,21 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			<Snackbar
 				key={undo?.message}
 				open={undo !== null}
-				autoHideDuration={5000}
+				// 10 seconds (the timer also pauses while the pointer or focus is on it)
+				autoHideDuration={10000}
 				onClose={(_, reason) => {
 					if (reason !== 'clickaway') {
+						// Focus was on Undo: hand it to the Selected Courses list, not the page body
+						const hadFocus = document.activeElement?.closest('.MuiSnackbar-root');
 						clearUndo();
+						if (hadFocus) {
+							requestAnimationFrame(() =>
+								(
+									document.querySelector<HTMLElement>('[aria-label^="Remove "]') ??
+									document.querySelector<HTMLElement>('input[placeholder="Search courses"]')
+								)?.focus()
+							);
+						}
 					}
 				}}
 				sx={{ padding: 0, boxShadow: 'none' }}
@@ -980,7 +991,17 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								) {
 									return;
 								}
+								const message = undo?.message ?? '';
 								undo?.run();
+								// The snackbar closes under the focus: go to the restored course's remove
+								// button (its row is back), else the first one
+								requestAnimationFrame(() => {
+									const code = message.replace(/^Removed /, '');
+									(
+										document.querySelector<HTMLElement>(`[aria-label="Remove ${code}"]`) ??
+										document.querySelector<HTMLElement>('[aria-label^="Remove "]')
+									)?.focus();
+								});
 							}}
 						>
 							Undo
