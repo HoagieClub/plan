@@ -45,6 +45,7 @@ import { coordinateGetter as multipleContainersCoordinateGetter } from './multip
 import { SortableItem } from './SortableItem';
 
 import type {
+	Announcements,
 	CollisionDetection,
 	DropAnimation,
 	KeyboardCoordinateGetter,
@@ -488,6 +489,28 @@ export function Canvas({
 		return Object.keys(items).find((key) => items[key].includes(id));
 	};
 
+	// What screen readers hear while dragging: course codes and semester names, not internal ids
+	const courseName = (id?: UniqueIdentifier) => {
+		const text = String(id ?? '').replace('|disabled', '');
+		return text.includes('|') ? text.split('|')[1] : text;
+	};
+	const placeName = (id?: UniqueIdentifier) => {
+		const container = findContainer(id);
+		return container === SEARCH_RESULTS_ID ? 'search results' : String(container ?? '');
+	};
+	const announcements: Announcements = {
+		onDragStart: ({ active }) => `Picked up ${courseName(active.id)} from ${placeName(active.id)}.`,
+		onDragOver: ({ active, over }) =>
+			over
+				? `${courseName(active.id)} is over ${placeName(over.id)}.`
+				: `${courseName(active.id)} is not over a semester.`,
+		onDragEnd: ({ active, over }) =>
+			over
+				? `${courseName(active.id)} was dropped in ${placeName(over.id)}.`
+				: `${courseName(active.id)} was dropped back where it was.`,
+		onDragCancel: ({ active }) => `Moving ${courseName(active.id)} was cancelled.`,
+	};
+
 	const onDragCancel = () => {
 		if (clonedItems) {
 			// Reset items to their original state in case items have been
@@ -547,6 +570,7 @@ export function Canvas({
 				{coursesLoadError ? liveText : ''}
 			</div>
 			<DndContext
+				accessibility={{ announcements }}
 				sensors={sensors}
 				collisionDetection={collisionDetectionStrategy}
 				measuring={{
