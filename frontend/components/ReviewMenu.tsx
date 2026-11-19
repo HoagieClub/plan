@@ -4,6 +4,30 @@ import { CircularProgress } from '@mui/material';
 
 import { AISummary } from '@/components/ui/AISummary';
 
+type ReviewsResponse = { reviews?: string[]; rating?: number | null; summary?: string } | null;
+
+// One request per course and term for the whole visit: reopening a popover (or React running
+// the effect twice in development) reuses it. A failed request is dropped so a later open retries
+const reviewsCache = new Map<string, Promise<ReviewsResponse>>();
+function fetchReviewsOnce(params: URLSearchParams): Promise<ReviewsResponse> {
+	const key = params.toString();
+	let request = reviewsCache.get(key);
+	if (!request) {
+		request = fetch(`/api/hoagie/course/comments?${key}`).then((response) => {
+			if (response.ok) {
+				return response.json() as Promise<ReviewsResponse>;
+			}
+			// A non-OK response (e.g. 404 for a term with no data) means no reviews this time;
+			// not kept, so a later open asks again
+			reviewsCache.delete(key);
+			return null;
+		});
+		request.catch(() => reviewsCache.delete(key));
+		reviewsCache.set(key, request);
+	}
+	return request;
+}
+
 interface ReviewMenuProps {
 	dept: string;
 	coursenum: string;
@@ -41,7 +65,7 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 			return;
 		}
 
-		const controller = new AbortController();
+		let cancelled = false;
 
 		const fetchReviews = async () => {
 			try {
@@ -58,11 +82,11 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 					params.append('term_code', term_code);
 				}
 
-				const response = await fetch(`/api/hoagie/course/comments?${params}`, {
-					signal: controller.signal,
-				});
-				// A non-OK response (e.g. 404 for a term with no data) means no reviews
-				const data = response.ok ? await response.json() : null;
+				const data = await fetchReviewsOnce(params);
+				// Closed, or another course or term asked since: this answer is not shown
+				if (cancelled) {
+					return;
+				}
 
 				if (data?.reviews) {
 					setReviews(data.reviews);
@@ -74,20 +98,22 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 					onSummaryLoadedRef.current?.(data.summary);
 				}
 			} catch (err) {
-				if ((err as Error).name !== 'AbortError') {
+				if (!cancelled) {
 					console.error('Error fetching course reviews:', err);
 					setReviews([]);
 				}
 			} finally {
 				// Only clear loading if this effect instance wasn't cancelled
-				if (!controller.signal.aborted) {
+				if (!cancelled) {
 					setLoading(false);
 				}
 			}
 		};
 
 		void fetchReviews();
-		return () => controller.abort();
+		return () => {
+			cancelled = true;
+		};
 
 		// Callbacks intentionally excluded — accessed via stable refs above
 	}, [dept, coursenum, course_id, term_code, onRatingLoaded, onSummaryLoaded]);
