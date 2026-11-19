@@ -14,12 +14,20 @@ export function useSettingsModal() {
 	const userProfile = useUserSlice((state) => state.profile);
 
 	const openSettingsModal = () => setIsModalOpen(true);
+	// Opened from the Account menu, which is gone by now: focus goes back to the Account
+	// button, not the page body
+	const closeSettingsModal = () => {
+		setIsModalOpen(false);
+		requestAnimationFrame(() =>
+			document.querySelector<HTMLElement>('button[aria-label="Account"]')?.focus()
+		);
+	};
 
 	const settingsModal = isModalOpen ? (
 		<Modal>
 			<UserSettings
 				profile={userProfile}
-				onClose={() => setIsModalOpen(false)}
+				onClose={closeSettingsModal}
 				onSave={(newProfileData) => {
 					// Update the Zustand store with new profile data
 					useUserSlice.setState((state) => ({
@@ -27,7 +35,7 @@ export function useSettingsModal() {
 					}));
 
 					// Close the modal
-					setIsModalOpen(false);
+					closeSettingsModal();
 				}}
 			/>
 		</Modal>
