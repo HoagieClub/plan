@@ -12,7 +12,7 @@ export const SectionTitle: FC<SectionTitleProps> = ({ label, iconSrc }) => (
 		<Image src={iconSrc} alt='' style={{ width: '16px', height: '16px', opacity: 0.55 }} />
 		<span
 			style={{
-				color: '#8b8b8b',
+				color: '#6b6b6b', // 5.3:1 on white (was #8b8b8b, 3.4:1)
 				fontSize: '0.95rem',
 				fontWeight: 500,
 			}}
