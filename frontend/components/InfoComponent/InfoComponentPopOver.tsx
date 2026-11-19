@@ -113,6 +113,10 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 
 	const instanceId = useRef(Math.random());
 	const triggerRef = useRef<HTMLDivElement | null>(null);
+	const panelRef = useRef<HTMLDivElement | null>(null);
+	// The focusable control inside the trigger (a button), which carries aria-expanded
+	const triggerControl = () =>
+		triggerRef.current?.querySelector<HTMLElement>('button, [href], [tabindex="0"]') ?? null;
 	const popoverScrollRef = useRef<HTMLDivElement>(null);
 
 	const distShort = String(courseDetails?.['Distribution Area'] ?? '')
@@ -314,7 +318,8 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 			setIsVisible(false);
 			setTimeout(() => {
 				setShowPopover(false);
-				triggerRef.current?.focus();
+				// Back to the control that opened it (the wrapper only if it holds none)
+				(triggerControl() ?? triggerRef.current)?.focus();
 			}, 150);
 		};
 		const onWindowChange = () => updatePopoverPosition();
@@ -337,10 +342,26 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		};
 	}, [showPopover]);
 
+	// The trigger says whether the details are open; once open, focus moves into them (Esc and
+	// a click outside close them and return focus to the trigger)
+	useEffect(() => {
+		const control = triggerControl();
+		control?.setAttribute('aria-haspopup', 'dialog');
+		control?.setAttribute('aria-expanded', String(showPopover));
+		if (showPopover) {
+			requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
+		}
+	}, [showPopover]);
+
 	const popoverContent = showPopover ? (
 		<div
+			ref={panelRef}
+			role='dialog'
+			aria-label={`Details for ${value}`}
+			tabIndex={-1}
 			onClick={(e) => e.stopPropagation()}
 			style={{
+				outline: 'none',
 				position: 'fixed',
 				top: `${popoverPosition.top}px`,
 				left: `${popoverPosition.left}px`,
