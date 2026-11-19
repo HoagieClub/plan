@@ -176,6 +176,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setConfirmingDelete(false);
 		requestAnimationFrame(() => deleteButtonRef.current?.focus());
 	};
+	const undo = useCalendarStore((state) => state.undo);
+	const clearUndo = useCalendarStore((state) => state.clearUndo);
 	// A failed calendar action: an expired login or no connection goes to the page's alert
 	// strip (with "Log in" when needed); other failures keep their specific message here
 	const reportActionFailure = (action: string, message: string) => {
@@ -942,6 +944,36 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			>
 				<Alert onClose={() => setActionError(null)} severity='error' variant='filled'>
 					{actionError}
+				</Alert>
+			</Snackbar>
+			{/* "Removed COS 226 · Undo" for 5 seconds after a remove or a section change */}
+			<Snackbar
+				key={undo?.message}
+				open={undo !== null}
+				autoHideDuration={5000}
+				onClose={(_, reason) => {
+					if (reason !== 'clickaway') {
+						clearUndo();
+					}
+				}}
+				sx={{ padding: 0, boxShadow: 'none' }}
+			>
+				<Alert
+					severity='info'
+					variant='filled'
+					icon={false}
+					sx={{ backgroundColor: '#1e293b', alignItems: 'center' }}
+					action={
+						<button
+							type='button'
+							className='rounded px-2 py-0.5 text-sm font-semibold text-sky-200 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
+							onClick={() => undo?.run()}
+						>
+							Undo
+						</button>
+					}
+				>
+					{undo?.message}
 				</Alert>
 			</Snackbar>
 			{modalContent}

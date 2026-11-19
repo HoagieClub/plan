@@ -4,6 +4,7 @@ import { create } from 'zustand';
 
 import {
 	addCourseToCalendar,
+	bulkAddCalendarEventsToCalendar,
 	deleteCourseFromCalendar,
 	getCalendarEvents,
 	invertSectionInCalendar,
@@ -60,12 +61,16 @@ interface CalendarStore extends RecentSearchesSlice {
 	saveError: SaveError | null;
 	loading: boolean;
 	eventsLoading: boolean;
+	// The last remove or section change, undoable for a few seconds ("Removed COS 226 · Undo")
+	undo: { message: string; run: () => void } | null;
+	clearUndo: () => void;
 
 	loadCourses: (semester: string) => Promise<void>; // Loads courses for a given semester
 	setCalendarSearchResults: (results: Course[]) => void; // Sets search results
 	addCourse: (course: Course) => Promise<void>; // Fetches course details and adds all candidate sections to selectedCourses
 	removeCourse: (sectionKey: string) => void; // Removes all instances of a course from selectedCourses and selectedSections
-	activateSection: (event: OldCalendarEvent) => void; // Activates a selected section
+	// Activates a selected section (`undoable: false` for the undo itself)
+	activateSection: (event: OldCalendarEvent, options?: { undoable?: boolean }) => void;
 	setError: (error: string | null) => void;
 	setSaveError: (saveError: SaveError | null) => void;
 	setLoading: (loading: boolean) => void;
@@ -139,6 +144,74 @@ function blockedByExpiredLogin(
 	return true;
 }
 
+// Writes to one calendar run one after another, in the order they were made, so an undo (or a
+// quick remove and re-add) can never reach the server before the change it follows
+const writeQueues = new Map<string, Promise<unknown>>();
+export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Promise<T> {
+	const previous = writeQueues.get(calendarName) ?? Promise.resolve();
+	pendingWrites += 1;
+	const next = previous
+		.catch(() => undefined)
+		.then(write)
+		.finally(() => {
+			pendingWrites -= 1;
+		});
+	writeQueues.set(
+		calendarName,
+		next.catch(() => undefined)
+	);
+	return next;
+}
+
+/** Writes still queued or in flight, for any calendar (the page warns before unload). */
+export function hasPendingWrites(): boolean {
+	return pendingWrites > 0;
+}
+let pendingWrites = 0;
+
+// Undo a remove: put the course's events back exactly (sections, picks, hidden options)
+function restoreCourse(
+	get: () => CalendarStore,
+	set: (
+		partial: Partial<CalendarStore> | ((state: CalendarStore) => Partial<CalendarStore>)
+	) => void,
+	name: string,
+	term: string,
+	events: Record<string, OldCalendarEvent>
+) {
+	set((state) => ({
+		undo: null,
+		selectedCourses: {
+			...state.selectedCourses,
+			[term]: { ...(state.selectedCourses[term] ?? {}), ...events },
+		},
+	}));
+	queueWrite(name, () => bulkAddCalendarEventsToCalendar(name, Number(term), Object.values(events)))
+		.then((saved) => {
+			if (!saved) {
+				throw new Error('restore failed');
+			}
+			if (get().activeCalendarName !== name) {
+				return;
+			}
+			// The server gives the events new ids: swap them in
+			const restored: Record<string, OldCalendarEvent> = {};
+			for (const event of saved) {
+				const transformed = transformToOldCalendarEvent(event);
+				restored[transformed.key] = transformed;
+			}
+			set((state) => ({
+				selectedCourses: {
+					...state.selectedCourses,
+					[term]: { ...(state.selectedCourses[term] ?? {}), ...restored },
+				},
+			}));
+		})
+		.catch(() => {
+			set({ saveError: saveErrorFor('undo the removal', takeLastFailure()) });
+		});
+}
+
 const useCalendarStore = create<CalendarStore>()((set, get) => ({
 	activeCalendarId: '',
 	activeCalendarName: '',
@@ -152,6 +225,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 	saveError: null,
 	loading: false,
 	eventsLoading: false,
+	undo: null,
+	clearUndo: () => set({ undo: null }),
 	clearRecentSearches: () => set({ recentSearches: [] }),
 	addRecentSearch: (query) =>
 		set((state) => ({ recentSearches: computeAddRecentSearch(state.recentSearches, query) })),
@@ -289,7 +364,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 	},
 
-	activateSection: (clickedSection) => {
+	activateSection: (clickedSection, { undoable = true } = {}) => {
 		const name = get().activeCalendarName;
 		if (!name) {
 			return;
@@ -346,6 +421,34 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			rollback[key] = termCourses[key];
 		}
 
+		// Undo restores the type's previous choice: picking the section that was chosen before,
+		// or clicking the same section again when none was (each is one more invert on the server)
+		const type = clickedSection.section.class_type;
+		const previousChoice = sections.find(
+			(section) =>
+				section.course.guid === clickedSection.course.guid &&
+				section.section.class_type === type &&
+				section.isChosen
+		);
+		if (undoable) {
+			const target = previousChoice ?? clickedSection;
+			set({
+				undo: {
+					message: `Changed ${courseCode(clickedSection.course)} ${type || 'section'}`,
+					run: () => {
+						const current = Object.values(get().selectedCourses[term] ?? {}).find(
+							(section) =>
+								section.course.guid === target.course.guid &&
+								section.section.id === target.section.id
+						);
+						if (current) {
+							get().activateSection(current, { undoable: false });
+						}
+					},
+				},
+			});
+		}
+
 		// Update UI immediately
 		set((state) => ({
 			selectedCourses: {
@@ -354,29 +457,31 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			},
 		}));
 
-		// Persist to DB in background
+		// Persist to DB in background, in order with this calendar's other writes
 		const guid = clickedSection.course.guid;
 		const classSection = clickedSection.section.class_section;
 
-		invertSectionInCalendar(name, Number(term), guid, classSection).catch((reason: unknown) => {
-			const saveError = saveErrorFor(
-				`save the ${courseCode(clickedSection.course)} section change`,
-				failureOf(reason)
-			);
-			// Only roll back if the user is still on the same calendar
-			if (get().activeCalendarName !== name) {
-				set({ saveError });
-				return;
+		queueWrite(name, () => invertSectionInCalendar(name, Number(term), guid, classSection)).catch(
+			(reason: unknown) => {
+				const saveError = saveErrorFor(
+					`save the ${courseCode(clickedSection.course)} section change`,
+					failureOf(reason)
+				);
+				// Only roll back if the user is still on the same calendar
+				if (get().activeCalendarName !== name) {
+					set({ saveError });
+					return;
+				}
+				set((state) => ({
+					selectedCourses: {
+						...state.selectedCourses,
+						[term]: { ...(state.selectedCourses[term] ?? {}), ...rollback },
+					},
+					error: 'Failed to save section change',
+					saveError,
+				}));
 			}
-			set((state) => ({
-				selectedCourses: {
-					...state.selectedCourses,
-					[term]: { ...(state.selectedCourses[term] ?? {}), ...rollback },
-				},
-				error: 'Failed to save section change',
-				saveError,
-			}));
-		});
+		);
 	},
 
 	removeCourse: (sectionKey) => {
@@ -433,23 +538,32 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			};
 		});
 
-		// Persist to DB in background
-		deleteCourseFromCalendar(name, Number(term), courseToRemove).catch((reason: unknown) => {
-			const saveError = saveErrorFor(`remove ${removedCode}`, failureOf(reason));
-			// Only roll back if the user is still on the same calendar
-			if (get().activeCalendarName !== name) {
-				set({ saveError });
-				return;
-			}
-			set((state) => ({
-				selectedCourses: {
-					...state.selectedCourses,
-					[term]: { ...(state.selectedCourses[term] ?? {}), ...removedEvents },
-				},
-				error: 'Failed to remove course',
-				saveError,
-			}));
+		set({
+			undo: {
+				message: `Removed ${removedCode}`,
+				run: () => restoreCourse(get, set, name, term, removedEvents),
+			},
 		});
+
+		// Persist to DB in background, in order with this calendar's other writes
+		queueWrite(name, () => deleteCourseFromCalendar(name, Number(term), courseToRemove)).catch(
+			(reason: unknown) => {
+				const saveError = saveErrorFor(`remove ${removedCode}`, failureOf(reason));
+				// Only roll back if the user is still on the same calendar
+				if (get().activeCalendarName !== name) {
+					set({ saveError });
+					return;
+				}
+				set((state) => ({
+					selectedCourses: {
+						...state.selectedCourses,
+						[term]: { ...(state.selectedCourses[term] ?? {}), ...removedEvents },
+					},
+					error: 'Failed to remove course',
+					saveError,
+				}));
+			}
+		);
 	},
 
 	// Getters
