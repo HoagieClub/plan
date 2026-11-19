@@ -19,3 +19,12 @@ export function withoutAddedCourses<T extends ResultCourse>(
 		return !addedGuids.has(course.guid) && !(id && addedIds.has(id));
 	});
 }
+
+// The result count under the search box: "12 courses", or for a capped text-free search
+// (the backend returns the first 500) "First 500 of 1,234"
+export function resultCountText(count: number, total?: number, truncated?: boolean): string {
+	if (truncated && total) {
+		return `First ${count.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`;
+	}
+	return `${count} ${count === 1 ? 'course' : 'courses'}`;
+}

@@ -3,6 +3,7 @@ import { type FC } from 'react';
 import { ScheduleFilterChips } from '@/components/TimeDayFilter/TimeDayFilter';
 import useCalendarStore from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
+import { resultCountText } from '@/utils/searchResults';
 
 export interface SearchResultMeta {
 	count: number;
@@ -30,14 +31,11 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 	const activeCalendarName = useCalendarStore((state) => state.activeCalendarName);
 	const loading = useCalendarStore((state) => state.loading);
 
-	let countText: string | null = null;
-	if (meta && (hasQuery || meta.count > 0)) {
-		const noun = meta.count === 1 ? 'course' : 'courses';
-		countText =
-			meta.truncated && meta.total
-				? `Showing ${meta.count} of ${meta.total} courses`
-				: `${meta.count} ${noun}`;
-	}
+	const countText =
+		meta && (hasQuery || meta.count > 0)
+			? resultCountText(meta.count, meta.total, meta.truncated)
+			: null;
+	const capped = Boolean(meta?.truncated && meta.total);
 
 	return (
 		<div className='mt-2 flex flex-col gap-1.5'>
@@ -55,7 +53,11 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 					}
 				/>
 				{/* The count gives way (truncates) before the chip ever wraps */}
-				<span className='min-w-0 truncate text-xs text-gray-500' aria-live='polite'>
+				<span
+					className='min-w-0 truncate whitespace-nowrap text-xs text-gray-500'
+					aria-live='polite'
+					title={capped ? 'Add search text or a filter to see the rest' : undefined}
+				>
 					{loading ? 'Searching…' : countText}
 				</span>
 			</div>
