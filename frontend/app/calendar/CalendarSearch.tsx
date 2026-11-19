@@ -73,7 +73,7 @@ import {
 	timeRangeError,
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
-import { addedCourseCodes, totalWithoutAdded, withoutAddedCourses } from '@/utils/searchResults';
+import { totalWithoutAdded, withoutAddedCourses } from '@/utils/searchResults';
 import { type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { termsInverse } from '@/utils/terms';
 
@@ -347,11 +347,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setShowPopup,
 	} = useFilterStore();
 
-	// "Fits my week" asks the server to filter only text-free searches (time/day chips only), so
-	// the 500 cap isn't filled with clashing courses. A text search comes back with its sections
-	// and the list groups it by fit itself, so it doesn't need to re-run when the calendar changes.
-	const serverFitCheck = fitsScheduleFilter && !query.trim();
-	const scheduleSignature = useCommittedScheduleSignature(termFilter, serverFitCheck);
+	const scheduleSignature = useCommittedScheduleSignature(termFilter, fitsScheduleFilter);
 	const sortOrder = useSortStore((state) => state.sortOrder);
 
 	const areFiltersActive = () => {
@@ -461,7 +457,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 	useEffect(() => {
 		const calendarReady =
-			serverFitCheck &&
+			fitsScheduleFilter &&
 			Boolean(scheduleSignature) &&
 			activeScheduleId !== null &&
 			activeScheduleTerm === termFilter;
@@ -488,7 +484,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		levelFilter,
 		gradingFilter,
 		timeDayFilter,
-		serverFitCheck,
+		fitsScheduleFilter,
 		scheduleSignature,
 		activeScheduleId,
 		activeScheduleTerm,
@@ -604,11 +600,6 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		[calendarSearchResults, termEvents]
 	);
 	const hiddenCount = calendarSearchResults.length - shownResults.length;
-	// "Fits my week" names them in one line above the results
-	const alreadyOn = useMemo(
-		() => (hiddenCount > 0 ? addedCourseCodes(calendarSearchResults, shownResults) : []),
-		[hiddenCount, calendarSearchResults, shownResults]
-	);
 	const coursesOnCalendar = useMemo(
 		() => new Set(termEvents.map((event) => event.course.guid)).size,
 		[termEvents]
@@ -1251,11 +1242,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				aria-label='Search results'
 			>
 				<div className='search-results'>
-					<CalendarSearchResults
-						courses={shownResults}
-						fitMode={fitsScheduleFilter}
-						alreadyOn={alreadyOn}
-					/>
+					<CalendarSearchResults courses={shownResults} />
 				</div>
 			</section>
 			<Snackbar

@@ -55,38 +55,3 @@ export function totalWithoutAdded(
 	}
 	return Math.max(shownCount, total - Math.max(hiddenCount, coursesOnCalendar));
 }
-
-// "Fits my week": the results in their sorted order, split into the ones that fit the week and
-// the ones that clash. Courses with no times to check (TBA) go last among the fitting ones.
-export function groupByFit<T>(
-	items: readonly T[],
-	statusOf: (item: T) => 'unknown' | 'tba' | 'fits' | 'partial' | 'conflicts'
-): { fitting: T[]; clashing: T[] } {
-	const fits: T[] = [];
-	const unchecked: T[] = [];
-	const clashing: T[] = [];
-	for (const item of items) {
-		const status = statusOf(item);
-		if (status === 'conflicts') {
-			clashing.push(item);
-		} else if (status === 'tba' || status === 'unknown') {
-			unchecked.push(item);
-		} else {
-			fits.push(item);
-		}
-	}
-	return { fitting: [...fits, ...unchecked], clashing };
-}
-
-// "COS 226, ORF 245": the codes of the matches left out because they are already on the
-// calendar, once each, in result order
-export function addedCourseCodes(
-	results: readonly { guid: string; department_code: string; catalog_number: string | number }[],
-	shown: readonly { guid: string }[]
-): string[] {
-	const shownGuids = new Set(shown.map((course) => course.guid));
-	const codes = results
-		.filter((course) => !shownGuids.has(course.guid))
-		.map((course) => `${course.department_code} ${course.catalog_number}`);
-	return Array.from(new Set(codes));
-}

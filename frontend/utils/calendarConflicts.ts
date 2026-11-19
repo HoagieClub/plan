@@ -485,20 +485,15 @@ export function searchCourseMeetings(
 	return meetings;
 }
 
-export type CourseFitStatus = 'unknown' | 'tba' | 'fits' | 'partial' | 'conflicts';
+export type CourseFitStatus = 'unknown' | 'fits' | 'partial' | 'conflicts';
 
 export type CourseFit = {
-	// unknown: no section data. tba: sections, but none has a meeting time yet (nothing to
-	// check). partial: some sections clash but every class type still has one that fits.
-	// conflicts: some class type (e.g. the only lecture) has none that fits.
+	// unknown: no section data. partial: some sections clash but every class type still has
+	// one that fits. conflicts: some class type (e.g. the only lecture) has none that fits.
 	status: CourseFitStatus;
 	conflictsWith: string[]; // labels of the committed meetings that some section overlaps
 	blockedTypes: string[]; // class types where every section clashes
 	fittingSections: string[]; // partial: the sections that fit in types with clashes
-	// partial: those sections by class type ("Precept": ["P02", "P04"])
-	fittingByType?: { type: string; sections: string[] }[];
-	// conflicts: labels of the committed meetings that the blocked types' sections overlap
-	blockedBy?: string[];
 };
 
 /** A search result against the committed schedule, per class type (unscheduled sections fit). */
@@ -515,11 +510,8 @@ export function evaluateCourseFit(
 
 	const others = committed.filter((meeting) => meeting.courseGuid !== course.guid);
 	const meetings = searchCourseMeetings(course);
-	if (meetings.length === 0) {
-		return { status: 'tba', conflictsWith: [], blockedTypes: [], fittingSections: [] };
-	}
 	const conflictsWith: Meeting[] = [];
-	const byType = new Map<string, { fits: string[]; clashes: string[]; clashWith: Meeting[] }>();
+	const byType = new Map<string, { fits: string[]; clashes: string[] }>();
 
 	for (const section of sections) {
 		// A cancelled section will not meet, so it neither fits nor clashes
@@ -532,10 +524,9 @@ export function evaluateCourseFit(
 		);
 		conflictsWith.push(...clashes);
 		const type = section.class_type || 'Other';
-		const entry = byType.get(type) ?? { fits: [], clashes: [], clashWith: [] };
+		const entry = byType.get(type) ?? { fits: [], clashes: [] };
 		if (clashes.length > 0) {
 			entry.clashes.push(section.class_section);
-			entry.clashWith.push(...clashes);
 		} else {
 			entry.fits.push(section.class_section);
 		}
@@ -543,9 +534,7 @@ export function evaluateCourseFit(
 	}
 
 	const blockedTypes: string[] = [];
-	const blockedBy: Meeting[] = [];
 	const fittingSections: string[] = [];
-	const fittingByType: { type: string; sections: string[] }[] = [];
 	let anyClash = false;
 	for (const [type, entry] of byType) {
 		if (entry.clashes.length === 0) {
@@ -554,11 +543,8 @@ export function evaluateCourseFit(
 		anyClash = true;
 		if (entry.fits.length === 0) {
 			blockedTypes.push(type);
-			blockedBy.push(...entry.clashWith);
 		} else {
-			const fits = Array.from(new Set(entry.fits));
-			fittingSections.push(...fits);
-			fittingByType.push({ type, sections: fits });
+			fittingSections.push(...Array.from(new Set(entry.fits)));
 		}
 	}
 
@@ -568,49 +554,7 @@ export function evaluateCourseFit(
 	} else if (anyClash) {
 		status = 'partial';
 	}
-	return {
-		status,
-		conflictsWith: uniqueLabels(conflictsWith),
-		blockedTypes,
-		fittingSections,
-		fittingByType,
-		blockedBy: uniqueLabels(blockedBy),
-	};
-}
-
-/** "P02", "P02 or P04", "P01, P02 or P04" */
-function orList(items: string[]): string {
-	if (items.length <= 1) {
-		return items[0] ?? '';
-	}
-	return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
-}
-
-export type FitNoteKind = 'fits' | 'partial' | 'tba' | 'clash';
-
-/**
- * The short line a search card shows while "Fits my week" is on: "Fits", "Fits with precept
- * P02 or P04", "Time TBA, can't check" or "Clashes with ORF 245 L01".
- */
-export function fitNote(fit: CourseFit): { kind: FitNoteKind; text: string } {
-	if (fit.status === 'conflicts') {
-		const labels = fit.blockedBy?.length ? fit.blockedBy : fit.conflictsWith;
-		return { kind: 'clash', text: describeConflicts(labels, 2, 'Clashes with') };
-	}
-	if (fit.status === 'partial') {
-		const byType = fit.fittingByType?.length
-			? fit.fittingByType
-			: [{ type: 'Other', sections: fit.fittingSections }];
-		const parts = byType.map(({ type, sections }) => {
-			const name = type === 'Other' ? 'section' : type.toLowerCase();
-			return `${name} ${orList(sections)}`;
-		});
-		return { kind: 'partial', text: `Fits with ${parts.join(' and ')}` };
-	}
-	if (fit.status === 'tba' || fit.status === 'unknown') {
-		return { kind: 'tba', text: "Time TBA, can't check" };
-	}
-	return { kind: 'fits', text: 'Fits' };
+	return { status, conflictsWith: uniqueLabels(conflictsWith), blockedTypes, fittingSections };
 }
 
 /** An item to lay out in one day column, in grid rows (end exclusive). */

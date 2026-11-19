@@ -37,7 +37,7 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ 
 
 	return (
 		<div className='mt-2 flex flex-col gap-1.5'>
-			{/* "Fits my week" groups the results (the badge toggles sit on the results' sort row) */}
+			{/* "Fits my week" filters the results (the badge toggles sit on the results' sort row) */}
 			<div className='flex items-center justify-between gap-2'>
 				<ToggleChip
 					label='Fits my week'
@@ -46,7 +46,7 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ 
 					disabled={!activeCalendarName}
 					title={
 						activeCalendarName
-							? `Show first the courses that fit around the classes on "${activeCalendarName}", and what the others clash with`
+							? `Only show courses that fit around the classes on "${activeCalendarName}"`
 							: 'Loading your calendar'
 					}
 				/>

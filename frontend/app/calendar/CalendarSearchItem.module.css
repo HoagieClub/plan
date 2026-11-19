@@ -1,7 +1,6 @@
 /* Calendar search result card. Layout adapted from PR #501 (DEV-728) by Hannah Choi:
    a header in the course's color with the code, a thin title line and a
-   "+" button. Conflicts show on the grid (and to screen readers); with "Fits my week" on, the
-   card also gets one line saying how it fits. */
+   "+" button. Conflicts show only on the grid (and to screen readers), not on the card. */
 .card {
 	box-sizing: border-box;
 	/* The same 8px inset as the Selected Courses bars, so the two lists' text lines up */
@@ -205,64 +204,4 @@
 	margin-left: 0.3em;
 	font-weight: 400;
 	opacity: 0.75;
-}
-
-/* "Fits my week": one line under the header ("Fits", "Clashes with ORF 245 L01"). The text
-   colors are 4.5:1 or more on white. */
-.fitNote {
-	display: flex;
-	align-items: center;
-	gap: 0.4em;
-	margin: 0;
-	padding: 3px 12px 4px;
-	font-size: 11px;
-	font-weight: 500;
-	line-height: 1.35;
-}
-
-.fitText {
-	min-width: 0;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-
-.fitIcon {
-	flex-shrink: 0;
-	font-size: 10px;
-}
-
-.fit_fits {
-	color: #166534;
-}
-
-.fit_partial {
-	color: #92400e;
-}
-
-.fit_tba {
-	color: #4b5563;
-}
-
-.fit_clash {
-	color: #b91c1c;
-}
-
-/* Clashing courses stay in the list, faded to grey below the ones that fit; the full color
-   comes back on hover or keyboard focus. Faded by color only, not opacity: a desaturated header
-   keeps about the same lightness, so its text keeps its contrast. The note line is not faded. */
-.cardClash .header {
-	filter: saturate(0.15);
-	transition: filter 150ms ease;
-}
-
-.cardClash:hover .header,
-.cardClash:focus-within .header {
-	filter: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.cardClash .header {
-		transition: none;
-	}
 }
