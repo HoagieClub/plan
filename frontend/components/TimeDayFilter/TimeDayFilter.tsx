@@ -222,7 +222,21 @@ export const ScheduleFilterChips: FC<ScheduleFilterChipsProps> = ({ value, onCha
 					{chip.label}
 					<button
 						type='button'
-						onClick={chip.onRemove}
+						onClick={(event) => {
+							// The chip goes away under the focus: on to the next chip, else the search box
+							const list = event.currentTarget.closest('ul');
+							const index = chips.indexOf(chip);
+							chip.onRemove();
+							requestAnimationFrame(() => {
+								const left = list?.isConnected
+									? [...list.querySelectorAll<HTMLElement>('button[aria-label^="Remove filter"]')]
+									: [];
+								(
+									left[Math.min(index, left.length - 1)] ??
+									document.querySelector<HTMLElement>('input[placeholder="Search courses"]')
+								)?.focus();
+							});
+						}}
 						aria-label={`Remove filter: ${chip.label}`}
 						className={`rounded-full p-0.5 hover:bg-[#dce5ff] ${focusRing}`}
 					>
