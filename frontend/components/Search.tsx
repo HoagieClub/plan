@@ -330,7 +330,7 @@ export const Search: FC = () => {
 					<Autocomplete
 						multiple={true}
 						autoHighlight
-						options={Object.keys(distributionAreas)}
+						options={Object.keys(distributionAreas).filter(Boolean)}
 						placeholder='Distribution area'
 						variant='soft'
 						slotProps={{
