@@ -190,3 +190,10 @@
 		@apply bg-background text-foreground;
 	}
 }
+
+/* Dialog buttons (Modal.tsx): a 2px #2952cc ring outside the button (6.6:1 on the white
+   dialog), clear of dark fills; the browser's default ring was a faint 1px gray */
+.hp-dialog button:focus-visible {
+	outline: 2px solid #2952cc;
+	outline-offset: 2px;
+}
