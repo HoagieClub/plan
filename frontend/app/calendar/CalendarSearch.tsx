@@ -18,6 +18,7 @@ import {
 import Alert from '@mui/material/Alert';
 import { createPortal } from 'react-dom';
 import { LRUCache } from 'typescript-lru-cache';
+import { useShallow } from 'zustand/react/shallow';
 
 import { FilterModal, Modal } from '@/components/Modal';
 import { TimeDayFilter } from '@/components/TimeDayFilter/TimeDayFilter';
@@ -308,6 +309,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	// tick, before React has re-rendered the buttons as disabled, is still blocked
 	const scheduleActionPendingRef = useRef(false);
 	const timerRef = useRef<number>(undefined);
+	// useShallow: a new object each call would re-render the search panel on every store
+	// change (e.g. each hover of a calendar block)
 	const {
 		setActiveCalendarName,
 		setCalendarSearchResults,
@@ -317,16 +320,18 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setLoading,
 		loadCourses,
 		clearRecentSearches,
-	} = useCalendarStore((state) => ({
-		setActiveCalendarName: state.setActiveCalendarName,
-		setCalendarSearchResults: state.setCalendarSearchResults,
-		calendarSearchResults: state.calendarSearchResults,
-		addRecentSearch: state.addRecentSearch,
-		clearRecentSearches: state.clearRecentSearches,
-		recentSearches: state.recentSearches,
-		setLoading: state.setLoading,
-		loadCourses: state.loadCourses,
-	}));
+	} = useCalendarStore(
+		useShallow((state) => ({
+			setActiveCalendarName: state.setActiveCalendarName,
+			setCalendarSearchResults: state.setCalendarSearchResults,
+			calendarSearchResults: state.calendarSearchResults,
+			addRecentSearch: state.addRecentSearch,
+			clearRecentSearches: state.clearRecentSearches,
+			recentSearches: state.recentSearches,
+			setLoading: state.setLoading,
+			loadCourses: state.loadCourses,
+		}))
+	);
 	// The recent searches saved in this browser, read after mount (none in the server render)
 	useEffect(() => {
 		useCalendarStore.getState().loadRecentSearches();
