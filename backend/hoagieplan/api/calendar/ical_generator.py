@@ -129,10 +129,17 @@ def generate_class_meeting_ical(
 	if not days_of_week:
 		print(f"Skipping section with no meetings: {course_name}")
 		return cal
+	# One odd meeting (a weekend day, no times of its own) is skipped, not a 500 for the whole
+	# export; the event's own times belong to another meeting, so they are not borrowed
+	if any(day.strip() not in DAY_INDEX for day in days_of_week.split(",")):
+		print(f"Skipping meeting on unsupported days: {course_name}")
+		return cal
+	if not class_meeting.get("start_time") or not class_meeting.get("end_time"):
+		print(f"Skipping meeting with no times: {course_name}")
+		return cal
 
-	# Each meeting has its own times; calendar_event only carries the times of one of them
-	start_time = parse_time(class_meeting.get("start_time") or calendar_event.get("startTime"))
-	end_time = parse_time(class_meeting.get("end_time") or calendar_event.get("endTime"))
+	start_time = parse_time(class_meeting.get("start_time"))
+	end_time = parse_time(class_meeting.get("end_time"))
 
 	instructor = ", ".join(course.get("instructors", [])) or ""
 
@@ -167,7 +174,8 @@ def generate_class_meeting_ical(
 	# Add location
 	location = class_meeting.get("building_name")
 	room = class_meeting.get("room")
-	full_location = location + " " + room
+	# Either may be missing (both columns are nullable)
+	full_location = " ".join(filter(None, [location, room]))
 	if full_location and "Canceled" not in full_location:
 		event.add("location", full_location)
 
