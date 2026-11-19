@@ -464,27 +464,31 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	// them); the time/day and fits-schedule filters start empty on each page load, as decided
 	// for PLAN-12, because filterSlice does not persist them.
 
+	// The fit filter's calendar, by id (names are only unique per term), once this term's calendar
+	// is active; with its committed sections, so a change to them searches again. Strings, so the
+	// search below runs once per real change, not on every id or term update in between.
+	const calendarActive = activeScheduleId !== null && activeScheduleTerm === termFilter;
+	const noConflictWith =
+		fitsScheduleFilter && calendarActive && scheduleSignature ? `id:${activeScheduleId}` : null;
+	const fitKey = noConflictWith ? `${noConflictWith}|${scheduleSignature}` : null;
+	// With the fit filter on, wait for the calendar to be active (a term or calendar switch)
+	// rather than send an unfiltered search in between
+	const waitForCalendar = fitsScheduleFilter && !calendarActive;
+
 	useEffect(() => {
-		const calendarReady =
-			fitsScheduleFilter &&
-			Boolean(scheduleSignature) &&
-			activeScheduleId !== null &&
-			activeScheduleTerm === termFilter;
+		if (waitForCalendar) {
+			return;
+		}
 		const filters: Filter = {
 			termFilter: useFilterStore.getState().termFilter,
 			distributionFilters,
 			levelFilter,
 			gradingFilter,
 			timeDayFilter,
-			// scheduleSignature changes when the active calendar or its committed sections do
-			// Sent by id (names are only unique per term), and only once this term's calendar is active
-			noConflictWith: calendarReady ? `id:${activeScheduleId}` : null,
+			noConflictWith,
 		};
-		if (query) {
-			void search(query, filters, sortOrder);
-		} else {
-			void search('', filters, sortOrder);
-		}
+		void search(query, filters, sortOrder);
+		// fitKey: the calendar's committed sections changed
 	}, [
 		query,
 		searchAttempt,
@@ -493,10 +497,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		levelFilter,
 		gradingFilter,
 		timeDayFilter,
-		fitsScheduleFilter,
-		scheduleSignature,
-		activeScheduleId,
-		activeScheduleTerm,
+		noConflictWith,
+		fitKey,
+		waitForCalendar,
 		search,
 		termFilter,
 	]);
