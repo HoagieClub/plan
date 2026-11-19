@@ -5,6 +5,8 @@ import { CloudArrowUpIcon } from '@heroicons/react/24/outline';
 import { Button as JoyButton } from '@mui/joy';
 import { createPortal } from 'react-dom';
 
+import { uploadErrorMessage } from '@/utils/uploadError';
+
 import { LoadingComponent } from '../LoadingComponent';
 import { TutorialModal } from '../Modal';
 
@@ -66,7 +68,7 @@ const Upload: React.FC<Upload> = ({ isOpen, onClose, onSuccess, onError }) => {
 			}
 
 			if (!response.ok) {
-				throw new Error(responseData.error || 'Upload failed');
+				throw new Error(uploadErrorMessage(responseData));
 			}
 
 			setSelectedFiles([]);
