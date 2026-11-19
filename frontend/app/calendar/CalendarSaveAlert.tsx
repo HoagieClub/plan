@@ -57,7 +57,7 @@ export const CalendarSaveAlert: FC = () => {
 						}}
 						className='rounded-md bg-red-800 px-3 py-1 text-sm font-semibold text-white hover:bg-red-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#093e70]'
 					>
-						Reload calendar
+						{saveError.fromSearch ? 'Try again' : 'Reload calendar'}
 					</button>
 					<button
 						type='button'

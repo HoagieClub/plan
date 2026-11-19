@@ -1,4 +1,4 @@
-import type { ChangeEvent, FC } from 'react';
+import type { ChangeEvent, FC, KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -275,6 +275,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const [resultMeta, setResultMeta] = useState<SearchResultMeta | null>(null);
 	// Only the newest search may write results, so slow responses can't overwrite fresh ones
 	const searchSeqRef = useRef(0);
+	// Bumped by Enter or "Try again" to re-run the same search (an unchanged query never would)
+	const [searchAttempt, setSearchAttempt] = useState(0);
+	const retrySearch = useCallback(() => setSearchAttempt((attempt) => attempt + 1), []);
 	// The filters of the latest search, for the cache key of a recent-search click
 	const lastFilterRef = useRef<Filter | null>(null);
 
@@ -439,6 +442,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							message: failureMessage('search', failure),
 							sessionExpired: failure.sessionExpired,
 							fromSearch: true,
+							retry: retrySearch,
 						});
 					} else {
 						setActionError(SEARCH_FAILED);
@@ -450,7 +454,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				}
 			}
 		},
-		[setLoading, setCalendarSearchResults, addRecentSearch]
+		[setLoading, setCalendarSearchResults, addRecentSearch, retrySearch]
 	);
 
 	// Distribution, level and grading filters are kept across reloads (filterSlice persists
@@ -480,6 +484,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		}
 	}, [
 		query,
+		searchAttempt,
 		sortOrder,
 		distributionFilters,
 		levelFilter,
@@ -633,6 +638,20 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		timerRef.current = window.setTimeout(() => {
 			setQuery(value);
 		}, 500);
+	};
+
+	// Enter searches now, and runs the same text again (a retry after a failed search)
+	const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+		recentMenu.inputProps.onKeyDown(event);
+		if (event.key !== 'Enter' || event.defaultPrevented) {
+			return;
+		}
+		clearTimeout(timerRef.current);
+		if (inputValue === query) {
+			retrySearch();
+		} else {
+			setQuery(inputValue);
+		}
 	};
 
 	const exportCalendar = async () => {
@@ -1172,6 +1191,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							value={inputValue}
 							onChange={handleInputChange}
 							{...recentMenu.inputProps}
+							onKeyDown={handleInputKeyDown}
 						/>
 						{/* Right after the input, so Tab reaches Clear before the settings button */}
 						<RecentSearchesMenu
@@ -1273,6 +1293,18 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			>
 				<Alert onClose={() => setActionError(null)} severity='error' variant='filled'>
 					{actionError}
+					{actionError === SEARCH_FAILED && (
+						<button
+							type='button'
+							className='ml-2 rounded px-1 font-semibold text-white underline hover:bg-white/10'
+							onClick={() => {
+								setActionError(null);
+								retrySearch();
+							}}
+						>
+							Try again
+						</button>
+					)}
 				</Alert>
 			</Snackbar>
 			{/* "Removed COS 226 · Undo" for 10 seconds after a remove or a section change */}
