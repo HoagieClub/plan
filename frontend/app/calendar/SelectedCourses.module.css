@@ -236,17 +236,8 @@
 	background-color: #093e70;
 }
 
-/* Unpicked (striped) bar: bolder weight and a soft shadow for white text on the lighter band (>= 3:1) */
-.barUnpicked {
-	text-shadow:
-		0 0 2px rgba(0, 0, 0, 0.35),
-		0 1px 1px rgba(0, 0, 0, 0.25);
-}
-
-.barUnpicked .barTitle,
-.barUnpicked .barSections {
-	font-weight: 600;
-}
+/* Unpicked (striped) bars use the same text weights as picked ones: white passes 4.5:1 on
+   both stripe parts, so no bolder weight or shadow is needed */
 
 @media (prefers-reduced-motion: reduce) {
 	.bar,

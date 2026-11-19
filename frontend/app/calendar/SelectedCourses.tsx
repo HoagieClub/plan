@@ -268,7 +268,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 								{/* The grid card in miniature: same gradient, striped while a section type
 							    is still to pick (the stripes alone say so; the title stays) */}
 								<div
-									className={`${styles.bar} ${unresolved && !highlighted ? styles.barUnpicked : ''}`}
+									className={styles.bar}
 									// Same color levels as its grid blocks
 									style={getCourseLook(
 										courseSlots.get(guid) ?? preferredSlot(courseCode(course.course)),
