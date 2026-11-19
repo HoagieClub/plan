@@ -206,6 +206,7 @@ const CalendarUI: FC = () => {
 	return (
 		<>
 			<main className='calendar-page flex flex-grow flex-col pt-2'>
+				<h1 className='sr-only'>Course Planner</h1>
 				{!migrationComplete && (
 					<div className='flex w-full items-center justify-center pt-24'>
 						<CircularProgress size={35} sx={{ color: '#9e9e9e' }} />
