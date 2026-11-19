@@ -8,7 +8,12 @@ import useCalendarStore, { useTermCommittedMeetings } from '@/store/calendarSlic
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import type { Course } from '@/types';
 import { announce } from '@/utils/announce';
-import { describeCourseFit, evaluateCourseFit } from '@/utils/calendarConflicts';
+import {
+	type CourseFit,
+	describeCourseFit,
+	evaluateCourseFit,
+	fitNote,
+} from '@/utils/calendarConflicts';
 import { courseCode, getCourseLook, getLevelColors, preferredSlot } from '@/utils/courseColors';
 import { courseRating } from '@/utils/courseRating';
 import {
@@ -23,11 +28,21 @@ import styles from './CalendarSearchItem.module.css';
 // Wait this long on hover before drawing ghosts, so scrolling the list doesn't flicker
 const PREVIEW_HOVER_DELAY_MS = 150;
 
+// Shape as well as color tells the fit notes apart (decorative; the text says it)
+const FIT_ICONS = { fits: '●', partial: '◐', tba: '○', clash: '✕' } as const;
+
 interface CalendarSearchItemProps {
 	course: Course;
+	// "Fits my week" is on: the card shows its fit as one visible line (computed by the list)
+	fit?: CourseFit;
+	showFitNote?: boolean;
 }
 
-const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
+const CalendarSearchItem: FC<CalendarSearchItemProps> = ({
+	course,
+	fit: listFit,
+	showFitNote = false,
+}) => {
 	const addCourse = useCalendarStore((state) => state.addCourse);
 	const showRating = useSearchCardPrefs((state) => state.showRating);
 	const showDistribution = useSearchCardPrefs((state) => state.showDistribution);
@@ -43,10 +58,15 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 
 	// Pre-add check against the active calendar's committed classes (results never include
 	// courses already on the calendar)
-	const fit = useMemo(() => evaluateCourseFit(course, committed), [course, committed]);
+	const fit = useMemo(
+		() => listFit ?? evaluateCourseFit(course, committed),
+		[listFit, course, committed]
+	);
 
-	// Not shown on the card: read out with the "+" button (aria-describedby)
-	const conflictText = describeCourseFit(fit);
+	// "Fits my week" on: one visible line ("Fits", "Clashes with ORF 245 L01"), also read out
+	// with the "+" button. Off: no line; clashes are read out only (aria-describedby)
+	const note = showFitNote ? fitNote(fit) : null;
+	const conflictText = note ? note.text : describeCourseFit(fit);
 
 	const cancelHover = () => {
 		window.clearTimeout(hoverTimer.current);
@@ -91,7 +111,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 		// preview on the grid; focus events from the button bubble up to the card.
 		// Layout adapted from PR #501 (DEV-728) by Hannah Choi.
 		<div
-			className={styles.card}
+			className={`${styles.card} ${note?.kind === 'clash' ? styles.cardClash : ''}`}
 			onKeyDown={handleKeyDown}
 			onMouseEnter={() => {
 				cancelHover();
@@ -215,7 +235,17 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 					<PlusIcon className='h-4 w-4' aria-hidden='true' />
 				</button>
 			</div>
-			{conflictText && (
+			{note && (
+				<p className={`${styles.fitNote} ${styles[`fit_${note.kind}`]}`}>
+					<span aria-hidden='true' className={styles.fitIcon}>
+						{FIT_ICONS[note.kind]}
+					</span>
+					<span id={conflictId} className={styles.fitText} title={note.text}>
+						{note.text}
+					</span>
+				</p>
+			)}
+			{!note && conflictText && (
 				<span id={conflictId} className='sr-only'>
 					{conflictText}
 				</span>
