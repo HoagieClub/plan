@@ -75,6 +75,15 @@
 	overflow: hidden;
 }
 
+.LabelButton {
+	display: block;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+
 .Item:focus-visible {
 	box-shadow:
 		0 0px 4px 1px #4c9ffe,

@@ -574,12 +574,27 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 								width: '100%',
 							}}
 						>
-							<div
+							{/* The row is already a button (it expands and collapses), so the title is a
+							    focusable role=button span: Enter or Space opens the requirement's details */}
+							<span
+								role='button'
+								tabIndex={0}
 								className={cn(styles.Action)}
+								aria-label={`Details for ${key}`}
 								onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
+								onKeyDown={(event) => {
+									event.stopPropagation();
+									if (event.key === 'Enter' || event.key === ' ') {
+										event.preventDefault();
+										handleExplanationClick(event, academicPlan[key]['req_id']);
+									}
+								}}
+								onKeyUp={(event) => event.stopPropagation()}
 							>
-								<Typography style={{ fontWeight: 500 }}>{key}</Typography>
-							</div>
+								<Typography component='span' style={{ fontWeight: 500 }}>
+									{key}
+								</Typography>
+							</span>
 							{satisfactionElement}
 						</div>
 					</AccordionSummary>

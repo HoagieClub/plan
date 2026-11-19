@@ -135,8 +135,11 @@ export const Item = memo(
 									coursenum={course ? String(course.catalog_number) : undefined}
 									courseId={course ? String(course.course_id) : idCourseId}
 								>
-									<div
-										className={cn(infoStyles.Action, styles.Label)}
+									{/* A button, so the course details open from the keyboard too */}
+									<button
+										type='button'
+										className={cn(infoStyles.Action, styles.Label, styles.LabelButton)}
+										aria-label={`Details for ${value.toString().split('|')[1] ?? ''}`}
 										style={{
 											cursor: 'pointer',
 											maxWidth: '100%',
@@ -146,7 +149,7 @@ export const Item = memo(
 										}}
 									>
 										{value.toString().split('|')[1] ?? ''}
-									</div>
+									</button>
 								</InfoComponentPopOver>
 							) : (
 								(value.toString().split('|')[1] ?? '')
