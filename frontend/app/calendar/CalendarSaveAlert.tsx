@@ -58,5 +58,3 @@ export const CalendarSaveAlert: FC = () => {
 		</div>
 	);
 };
-
-export default CalendarSaveAlert;
