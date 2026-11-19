@@ -30,6 +30,7 @@ import {
 import type { Meeting } from '@/utils/calendarConflicts';
 import { assignCourseSlots, courseCode, type ColorableCourse } from '@/utils/courseColors';
 
+import { useFilterStore } from './filterSlice';
 import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
 
 // fromLoad: the failure was loading the calendar (cleared once a load of it succeeds)
@@ -341,6 +342,12 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 
 		const term = course.guid.substring(0, 4);
+		// A result left from another term (the list outlives a term switch for a moment) would
+		// land in that term's calendar of the same name, silently
+		const shownTerm = useFilterStore.getState().termFilter;
+		if (shownTerm && term !== shownTerm) {
+			return;
+		}
 		const termCourses = get().selectedCourses[term] ?? {};
 
 		if (Object.values(termCourses).some((event) => event.course.guid === course.guid)) {
