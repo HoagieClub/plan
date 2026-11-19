@@ -176,7 +176,30 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 				<button
 					type='button'
 					className={styles.addButton}
-					onClick={() => void addCourse(course)}
+					onClick={(event) => {
+						// From the keyboard, the card leaves the list once added: keep focus in the
+						// results (the card now in its place, else the search box), not on the page body
+						const fromKeyboard = event.detail === 0;
+						const list = event.currentTarget.closest('.calendar-search');
+						const addButtons = () =>
+							list ? [...list.querySelectorAll<HTMLElement>('button[aria-label^="Add "]')] : [];
+						const index = addButtons().indexOf(event.currentTarget);
+						void addCourse(course).then(() => {
+							if (!fromKeyboard) {
+								return;
+							}
+							requestAnimationFrame(() => {
+								if (document.activeElement && document.activeElement !== document.body) {
+									return;
+								}
+								const remaining = addButtons();
+								const next =
+									remaining[Math.min(Math.max(index, 0), remaining.length - 1)] ??
+									document.querySelector<HTMLElement>('input[placeholder="Search courses"]');
+								next?.focus();
+							});
+						});
+					}}
 					aria-label={`Add ${code}, ${course.title}, to your calendar`}
 					aria-describedby={conflictText ? conflictId : undefined}
 					title={`Add ${code}`}
