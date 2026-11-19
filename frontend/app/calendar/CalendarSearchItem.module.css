@@ -15,7 +15,7 @@
 	font: inherit;
 }
 
-/* Course color from getCourseLook at L3, like a picked block at rest; white text */
+/* Course color from getCourseLook at L3, like a picked block at rest; ink and outline inline */
 .header {
 	display: flex;
 	align-items: center;
@@ -24,7 +24,7 @@
 	/* Same as the Selected Courses bars; no right padding, the add segment runs to the edge */
 	min-height: 46px;
 	padding: 6px 0 6px 12px;
-	color: #ffffff;
+	box-shadow: inset 0 0 0 1px var(--course-border, transparent);
 }
 
 /* The code + title area: one button that opens the course details popover */
@@ -182,7 +182,7 @@
 .addButton:hover,
 .addButton:active {
 	background-color: var(--course-next);
-	color: #ffffff;
+	color: inherit;
 }
 
 .addButton:active {
