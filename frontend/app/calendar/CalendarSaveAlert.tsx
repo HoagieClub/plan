@@ -20,7 +20,9 @@ export const CalendarSaveAlert: FC = () => {
 	return (
 		<div
 			role='alert'
-			className='mx-[0.5vw] mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900'
+			// Over the page, not in its flow: a failed save never pushes the calendar down
+			// (which made the page scroll and moved the grid under the pointer)
+			className='fixed left-1/2 top-2 z-50 flex w-[min(92vw,48rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900 shadow-md'
 		>
 			<span className='min-w-0 flex-1'>{saveError.message}</span>
 			{saveError.sessionExpired ? (
