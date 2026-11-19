@@ -99,7 +99,7 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 					</div>
 				</>
 			) : (
-				<div style={{ color: '#999', fontStyle: 'italic', padding: '8px 0' }}>
+				<div style={{ color: '#6b6b6b', fontStyle: 'italic', padding: '8px 0' }}>
 					No section information available
 				</div>
 			)}

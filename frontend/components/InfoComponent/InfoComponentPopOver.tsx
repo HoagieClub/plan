@@ -721,13 +721,14 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 								<SectionTitle label='Student Feedback' iconSrc='/icons/feedback.svg' />
 								{selectedQuality !== null && selectedQuality > 0 ? (
 									<div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-										<span style={{ fontSize: '0.75rem', color: '#8b8b8b', fontWeight: 600 }}>
+										{/* #6b6b6b: 5.3:1 on white (#8b8b8b and #999 were below 4.5:1) */}
+										<span style={{ fontSize: '0.75rem', color: '#6b6b6b', fontWeight: 600 }}>
 											{selectedQuality.toFixed(2)}
 										</span>
 										<Rating value={selectedQuality} precision={0.1} readOnly size='small' />
 									</div>
 								) : (
-									<span style={{ fontSize: '0.75rem', color: '#999' }}>
+									<span style={{ fontSize: '0.75rem', color: '#6b6b6b' }}>
 										No rating for this term
 									</span>
 								)}

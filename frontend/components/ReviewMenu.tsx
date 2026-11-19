@@ -103,7 +103,7 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 	}
 
 	if (reviews.length === 0) {
-		return <div style={{ fontSize: '0.85rem', color: '#999' }}>No reviews yet.</div>;
+		return <div style={{ fontSize: '0.85rem', color: '#6b6b6b' }}>No reviews yet.</div>;
 	}
 
 	return (
