@@ -3,6 +3,7 @@ import copy
 import json
 
 import orjson as oj
+from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.http import JsonResponse
 from rest_framework.decorators import api_view
@@ -838,43 +839,45 @@ def update_transcript_courses(request):
 
 def update_transcript_courses_helper(user_inst, data):
 	try:
-		# Clean up old UserCourses records for this user
-		UserCourses.objects.filter(user=user_inst).delete()
-
 		missing_courses = []
 		semester_mapping = assign_sequential_semesters(data)
 
-		for semester, courses in data.items():
-			semester_number = semester_mapping[semester]
+		# All or nothing: a failure part-way leaves the old plan in place, not a half-written one
+		with transaction.atomic():
+			# Clean up old UserCourses records for this user
+			UserCourses.objects.filter(user=user_inst).delete()
 
-			for course_name in courses:
-				# Try finding course by GUID first
-				course_inst = (
-					Course.objects.select_related("department").filter(guid=course_name).order_by("-guid").first()
-				)
+			for semester, courses in data.items():
+				semester_number = semester_mapping[semester]
 
-				# If not found by GUID, try finding by course_id
-				if not course_inst and len(course_name) >= 6:
-					course_id = course_name[-6:]
+				for course_name in courses:
+					# Try finding course by GUID first
 					course_inst = (
-						Course.objects.select_related("department")
-						.filter(course_id=course_id)
-						.order_by("-guid")  # Get the most recent version
-						.first()
+						Course.objects.select_related("department").filter(guid=course_name).order_by("-guid").first()
 					)
 
-				if not course_inst:
-					missing_courses.append(
-						{
-							"guid": course_name,
-							"course_id": course_name[-6:] if len(course_name) >= 6 else course_name,
-							"semester": semester,
-						}
-					)
-					continue
+					# If not found by GUID, try finding by course_id
+					if not course_inst and len(course_name) >= 6:
+						course_id = course_name[-6:]
+						course_inst = (
+							Course.objects.select_related("department")
+							.filter(course_id=course_id)
+							.order_by("-guid")  # Get the most recent version
+							.first()
+						)
 
-				# Create new UserCourses record
-				UserCourses.objects.create(user=user_inst, course=course_inst, semester=semester_number)
+					if not course_inst:
+						missing_courses.append(
+							{
+								"guid": course_name,
+								"course_id": course_name[-6:] if len(course_name) >= 6 else course_name,
+								"semester": semester,
+							}
+						)
+						continue
+
+					# Create new UserCourses record
+					UserCourses.objects.create(user=user_inst, course=course_inst, semester=semester_number)
 
 		response_data = {
 			"status": "success",
