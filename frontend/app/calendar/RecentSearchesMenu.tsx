@@ -6,6 +6,7 @@ import {
 	type FocusEvent,
 	type KeyboardEvent,
 	type RefObject,
+	useEffect,
 	useRef,
 	useState,
 } from 'react';
@@ -34,6 +35,14 @@ export function useRecentSearchesMenu(options: {
 	};
 
 	// Close only when focus leaves both the input and the menu (Clear is a tab stop)
+	// The box emptied while focused (after picking a recent search, say): the list comes back
+	// without a refocus
+	useEffect(() => {
+		if (inputValue === '' && inputRef.current && document.activeElement === inputRef.current) {
+			setOpen(true);
+		}
+	}, [inputValue]);
+
 	const onBlur = (event: FocusEvent) => {
 		const next = event.relatedTarget as Node | null;
 		if (next && (containerRef.current?.contains(next) || next === inputRef.current)) {
