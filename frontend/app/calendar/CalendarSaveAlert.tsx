@@ -38,7 +38,9 @@ export const CalendarSaveAlert: FC = () => {
 						type='button'
 						onClick={() => {
 							setSaveError(null);
-							if (termFilter) {
+							if (saveError.retry) {
+								saveError.retry();
+							} else if (termFilter) {
 								void loadCourses(termFilter);
 							}
 						}}

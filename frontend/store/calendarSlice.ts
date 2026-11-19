@@ -34,7 +34,13 @@ import { useFilterStore } from './filterSlice';
 import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
 
 // fromLoad: the failure was loading the calendar (cleared once a load of it succeeds)
-export type SaveError = { message: string; sessionExpired: boolean; fromLoad?: boolean };
+// retry: what the alert's retry button runs instead of reloading the calendar's events
+export type SaveError = {
+	message: string;
+	sessionExpired: boolean;
+	fromLoad?: boolean;
+	retry?: () => void;
+};
 
 /** The alert for a failed save: what failed, or "log in again" for an expired session. */
 function saveErrorFor(action: string, failure: RequestFailure | null): SaveError {

@@ -182,6 +182,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setConfirmingDelete(false);
 		requestAnimationFrame(() => deleteButtonRef.current?.focus());
 	};
+	// Bumped by the alert's retry after the calendar list failed to load
+	const [calendarsAttempt, setCalendarsAttempt] = useState(0);
 	const undo = useCalendarStore((state) => state.undo);
 	const clearUndo = useCalendarStore((state) => state.clearUndo);
 	// A failed calendar action: an expired login or no connection goes to the page's alert
@@ -362,7 +364,16 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			}
 
 			if (!calendars || calendars.length === 0) {
-				setError('Could not load your calendars. Please refresh and try again.');
+				// Said in the page's alert (with Retry, or Log in for an expired session), and
+				// the grid stops showing a spinner
+				const failure = takeLastFailure();
+				useCalendarStore.setState({ loading: false, eventsLoading: false });
+				useCalendarStore.getState().setSaveError({
+					message: failureMessage('load your calendars', failure),
+					sessionExpired: Boolean(failure?.sessionExpired),
+					fromLoad: true,
+					retry: () => setCalendarsAttempt((attempt) => attempt + 1),
+				});
 				return;
 			}
 
@@ -378,7 +389,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		return () => {
 			cancelled = true;
 		};
-	}, [termFilter, selectCalendar, setActiveCalendarName, setError]);
+	}, [termFilter, calendarsAttempt, selectCalendar, setActiveCalendarName, setError]);
 
 	function retrieveCachedSearch(search: string) {
 		setInputValue(search);
