@@ -263,8 +263,13 @@
 	overflow-x: auto;
 	overflow-y: hidden;
 	white-space: nowrap;
+	/* No scrollbar to catch clicks on the tabs (the wheel, trackpad and fades still work) */
 	scrollbar-width: none;
 	scroll-padding: 0 16px;
+}
+
+.cal-tabs__scroller::-webkit-scrollbar {
+	display: none;
 }
 
 /* Soft fade edges where more tabs are scrolled out of view */

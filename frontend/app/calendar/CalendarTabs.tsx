@@ -30,10 +30,10 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 	// Fade the edges where tabs are scrolled out of view
 	const [fade, setFade] = useState({ start: false, end: false });
 
-	// The strip starts scrolled to the very left (the first calendar left-aligned), whichever
-	// tab is selected. It only scrolls to the selected tab when the user picks or
-	// creates one that is out of view. Fades show where tabs are scrolled away.
-	const shownActiveId = useRef<string | null>(null);
+	// The strip starts at the very left (the first calendar left-aligned). It scrolls only as
+	// far as needed to keep the selected tab in view: after a pick or a new calendar, and also
+	// after a reload, a term switch, Back or a resize that would hide it. Fades show where
+	// tabs are scrolled away.
 	useEffect(() => {
 		const scroller = scrollerRef.current;
 		if (!scroller) {
@@ -43,10 +43,7 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 			const max = scroller.scrollWidth - scroller.clientWidth;
 			setFade({ start: scroller.scrollLeft > 1, end: scroller.scrollLeft < max - 1 });
 		};
-		// A change of the selected tab after the first one shown is the user's doing
-		const userSwitched = shownActiveId.current !== null && shownActiveId.current !== activeId;
-		shownActiveId.current = activeId;
-		if (userSwitched) {
+		const revealSelected = () => {
 			const selected = scroller.querySelector<HTMLElement>('.cal-tabs__item--selected');
 			if (selected) {
 				// Measured against the scroller (position: relative, so it is the offset parent)
@@ -58,10 +55,12 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 					scroller.scrollLeft = right - scroller.clientWidth;
 				}
 			}
-		}
-		updateFade();
+			updateFade();
+		};
+		revealSelected();
 		scroller.addEventListener('scroll', updateFade, { passive: true });
-		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateFade);
+		const observer =
+			typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealSelected);
 		observer?.observe(scroller);
 		return () => {
 			scroller.removeEventListener('scroll', updateFade);
