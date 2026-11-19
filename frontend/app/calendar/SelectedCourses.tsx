@@ -28,11 +28,12 @@ const MAX_SHARE = 0.4;
 // The height the divider chose (px), remembered; null = default
 const HEIGHT_STORAGE_KEY = 'hoagieplan.selectedCoursesHeight';
 // The list always shows at least two rows, by default and after a drag (also a height saved
-// earlier, which is clamped up), so it never hides almost every course; the results below
-// keep at least their sort row
+// earlier, which is clamped up), so it never hides almost every course. Dragged down, it may
+// take all the room to the calendar's bottom edge: the results below can shrink to nothing
+// (their box keeps only its padding and border, 19px), any split the user wants
 const MIN_ROWS = 2;
 const LIST_MIN_PX = MIN_ROWS * ROW_HEIGHT + LIST_PADDING;
-const RESULTS_MIN_PX = 40;
+const RESULTS_MIN_PX = 19;
 // The box's top + bottom border, and the sidebar gap (keep in sync with the CSS gap and the
 // divider's -12px margin)
 const BOX_BORDER_PX = 2;
@@ -114,7 +115,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 			const header = headerRef.current?.offsetHeight ?? 0;
 			const budget = sidebar.clientHeight * MAX_SHARE - header - LIST_PADDING;
 			setDefaultRows(Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.floor(budget / ROW_HEIGHT))));
-			// Room from the list top to the sidebar bottom, leaving the results their sort row
+			// Room from the list top to the sidebar bottom (level with the calendar's bottom)
 			const list = listRef.current;
 			const room = list
 				? sidebar.getBoundingClientRect().bottom -
