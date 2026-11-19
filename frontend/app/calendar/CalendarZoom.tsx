@@ -112,13 +112,16 @@ export function useCalendarZoom(
 			scroller.scrollTop = 0;
 			return;
 		}
-		// First time it scrolls: open just before the first class
+		// First time it scrolls: open just before the first class. The anchor is kept only once
+		// the classes are known (or the user scrolled), so a reload that sizes the grid before
+		// the events arrive still opens at the first class; after that, adding a class keeps
+		// the view where it is (the anchor wins)
 		const minutes = anchorMinutes.current ?? initialScrollMinutes(firstClassMinutes);
 		scroller.scrollTop = Math.max(0, minutesToGridPx(minutes, gridHeight) - DAY_HEADER_PX);
-		anchorMinutes.current = minutes;
-		// firstClassMinutes only matters the first time; adding a class must not jump the view
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [scrollRef, gridHeight, scrollsInside]);
+		if (anchorMinutes.current !== null || firstClassMinutes !== null) {
+			anchorMinutes.current = minutes;
+		}
+	}, [scrollRef, gridHeight, scrollsInside, firstClassMinutes]);
 
 	// The sidebar sits outside the calendar, so share the height through the page root
 	useEffect(() => {
