@@ -311,7 +311,9 @@ export const Search: FC = () => {
 								disablePortal: true,
 							},
 						}}
-						value={termsInverse[localTermFilter]}
+						// null, never undefined: undefined made the Autocomplete switch from
+						// uncontrolled to controlled (stress #56)
+						value={termsInverse[localTermFilter] ?? null}
 						isOptionEqualToValue={(option, value) => value === '' || option === value}
 						onChange={(event, newTermName: string | null) => {
 							event.stopPropagation();
@@ -437,6 +439,8 @@ export const Search: FC = () => {
 						id='search'
 						className='block w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-10 pr-9 text-sm text-gray-900 shadow-sm focus:border-indigo-600 focus:ring-indigo-600'
 						placeholder='Search courses'
+						// The same cap the recent searches and the server use
+						maxLength={120}
 						autoComplete='off'
 						value={inputValue}
 						onChange={handleInputChange}
