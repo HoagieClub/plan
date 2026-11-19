@@ -1,6 +1,3 @@
-// Distribution badge (and its Dist toggle) on search cards is hidden for now; set true to restore it. The backend distribution filter is unaffected.
-export const SHOW_DISTRIBUTION_BADGE = false;
-
 export const distributionAreas: { [key: string]: string } = {
 	'Social Analysis': 'SA',
 	'Science & Engineering - Lab': 'SEL',
@@ -26,23 +23,3 @@ export const distributionAreasInverse: { [key: string]: string } = {
 	CD: 'Culture & Difference',
 	'': '',
 };
-
-// "CD or EC" -> ["CD", "EC"] (also splits on "/" or ","); "" -> []
-export function parseDistributionAreas(short: string | null | undefined): string[] {
-	return (short ?? '')
-		.split(/\s+or\s+|\s*[/,]\s*/i)
-		.map((area) => area.trim())
-		.filter(Boolean);
-}
-
-/** "Counts as CD or EC (choose one)" for a split area; "Distribution: QCR" otherwise. */
-export function distributionLabel(areas: readonly string[]): string {
-	if (areas.length > 1) {
-		const list =
-			areas.length === 2
-				? areas.join(' or ')
-				: `${areas.slice(0, -1).join(', ')} or ${areas[areas.length - 1]}`;
-		return `Counts as ${list} (choose one)`;
-	}
-	return `Distribution: ${areas[0] ?? ''}`;
-}

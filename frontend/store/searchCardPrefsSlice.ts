@@ -1,21 +1,17 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-// Which badges calendar search cards show (the toggles on the results' sort row); remembered
+// Whether calendar search cards show the rating badge (the toggle on the results' sort row); remembered
 interface SearchCardPrefs {
 	showRating: boolean;
-	showDistribution: boolean;
 	setShowRating: (show: boolean) => void;
-	setShowDistribution: (show: boolean) => void;
 }
 
 export const useSearchCardPrefs = create<SearchCardPrefs>()(
 	persist(
 		(set) => ({
 			showRating: true,
-			showDistribution: true,
 			setShowRating: (show) => set({ showRating: show }),
-			setShowDistribution: (show) => set({ showDistribution: show }),
 		}),
 		{
 			name: 'hoagieplan.searchCardBadges',
@@ -24,22 +20,22 @@ export const useSearchCardPrefs = create<SearchCardPrefs>()(
 			version: 1,
 			partialize: (state) => ({
 				showRating: state.showRating,
-				showDistribution: state.showDistribution,
 			}),
-			// Only real booleans are taken from storage (old or broken values are ignored)
+			// Only a real boolean showRating is taken from storage; anything else stored (broken
+			// values, or showDistribution from the removed distribution badge) is ignored
 			migrate: (persisted) => persisted as SearchCardPrefs,
-			merge: (persisted, current) => {
-				const stored = (persisted ?? {}) as Partial<
-					Record<'showRating' | 'showDistribution', unknown>
-				>;
-				return {
-					...current,
-					...(typeof stored.showRating === 'boolean' ? { showRating: stored.showRating } : {}),
-					...(typeof stored.showDistribution === 'boolean'
-						? { showDistribution: stored.showDistribution }
-						: {}),
-				};
-			},
+			merge: (persisted, current) => mergeSearchCardPrefs(persisted, current),
 		}
 	)
 );
+
+export function mergeSearchCardPrefs(
+	persisted: unknown,
+	current: SearchCardPrefs
+): SearchCardPrefs {
+	const stored = (persisted ?? {}) as Partial<Record<'showRating', unknown>>;
+	return {
+		...current,
+		...(typeof stored.showRating === 'boolean' ? { showRating: stored.showRating } : {}),
+	};
+}

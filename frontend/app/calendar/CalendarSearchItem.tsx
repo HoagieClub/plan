@@ -11,11 +11,6 @@ import { announce } from '@/utils/announce';
 import { describeCourseFit, evaluateCourseFit } from '@/utils/calendarConflicts';
 import { courseCode, getCourseLook, getLevelColors, preferredSlot } from '@/utils/courseColors';
 import { courseRating } from '@/utils/courseRating';
-import {
-	SHOW_DISTRIBUTION_BADGE,
-	distributionLabel,
-	parseDistributionAreas,
-} from '@/utils/distributionAreas';
 import { getRatingColor } from '@/utils/ratingColors';
 
 import styles from './CalendarSearchItem.module.css';
@@ -30,7 +25,6 @@ interface CalendarSearchItemProps {
 const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 	const addCourse = useCalendarStore((state) => state.addCourse);
 	const showRating = useSearchCardPrefs((state) => state.showRating);
-	const showDistribution = useSearchCardPrefs((state) => state.showDistribution);
 	const setPreviewCourse = useCalendarStore((state) => state.setPreviewCourse);
 	const clearPreviewCourse = useCalendarStore((state) => state.clearPreviewCourse);
 	const hoverTimer = useRef<number | undefined>(undefined);
@@ -82,9 +76,6 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 	// Its own rating, or the latest earlier same-title rating ("F25"); no pill when none
 	const rated = courseRating(course);
 	const rating = rated?.value ?? null;
-	// One area ("QCR") or options ("CD or EC": one compact split badge, "CD | EC")
-	const distributionOptions = parseDistributionAreas(course.distribution_area_short);
-	const distribution = distributionOptions.join(' | ');
 
 	return (
 		// Hovering the card (after a short delay) or focusing its "+" button shows the ghost
@@ -128,7 +119,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 								<span className={styles.code} title={code}>
 									{code}
 								</span>
-								{/* Rating first, then distribution; turning one off slides the other in */}
+								{/* Rating badge; turning it off slides it away */}
 								{rating !== null && (
 									<span
 										className={`${styles.badge} ${showRating ? '' : styles.badgeHidden}`}
@@ -150,21 +141,6 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 												<span aria-hidden='true'>{rated.termShort}</span>
 											</span>
 										)}
-									</span>
-								)}
-								{SHOW_DISTRIBUTION_BADGE && distribution && (
-									<span
-										className={`${styles.badge} ${distributionOptions.length > 1 ? styles.badgeSplit : ''} ${showDistribution ? '' : styles.badgeHidden}`}
-										aria-hidden={!showDistribution}
-										title={distributionLabel(distributionOptions)}
-									>
-										<span className='sr-only'>{distributionLabel(distributionOptions)}</span>
-										{distributionOptions.map((area, index) => (
-											<span key={area} aria-hidden='true' className={styles.badgePart}>
-												{index > 0 && <span className={styles.badgeDivider} />}
-												{area}
-											</span>
-										))}
 									</span>
 								)}
 							</span>

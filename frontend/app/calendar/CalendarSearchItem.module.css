@@ -73,7 +73,7 @@
 	text-overflow: ellipsis;
 }
 
-/* Rating and distribution badges: white pills; turning one off fades and collapses it */
+/* Rating badge: a white pill; turning it off fades and collapses it */
 .badge {
 	display: inline-flex;
 	font-variant-numeric: tabular-nums;
@@ -97,23 +97,6 @@
 		margin-left 150ms ease,
 		padding 150ms ease,
 		opacity 150ms ease;
-}
-
-/* Options ("CD or EC"): one pill, two halves split by a thin rule, "CD | EC" */
-.badge.badgeSplit:not(.badgeHidden) {
-	max-width: 96px;
-}
-
-.badgePart {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-}
-
-.badgeDivider {
-	width: 1px;
-	height: 10px;
-	background-color: #64748b;
 }
 
 .badgeHidden {

@@ -6,7 +6,6 @@ import { SortSelect } from '@/components/SortSelect';
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import { useSortStore } from '@/store/sortSlice';
 import type { Course, SearchResults } from '@/types';
-import { SHOW_DISTRIBUTION_BADGE } from '@/utils/distributionAreas';
 import { effectiveSortOrder, hasAnyRating, sortCourses } from '@/utils/sortCourses';
 
 import CalendarSearchItem from './CalendarSearchItem';
@@ -46,9 +45,7 @@ const BadgeToggle: FC<{
 // Which badges the result cards show (remembered)
 const SearchCardBadgeToggles: FC = () => {
 	const showRating = useSearchCardPrefs((state) => state.showRating);
-	const showDistribution = useSearchCardPrefs((state) => state.showDistribution);
 	const setShowRating = useSearchCardPrefs((state) => state.setShowRating);
-	const setShowDistribution = useSearchCardPrefs((state) => state.setShowDistribution);
 
 	useEffect(() => {
 		void useSearchCardPrefs.persist.rehydrate();
@@ -62,14 +59,6 @@ const SearchCardBadgeToggles: FC = () => {
 				pressed={showRating}
 				onChange={setShowRating}
 			/>
-			{SHOW_DISTRIBUTION_BADGE && (
-				<BadgeToggle
-					label='Dist'
-					title='Show distribution areas on the result cards'
-					pressed={showDistribution}
-					onChange={setShowDistribution}
-				/>
-			)}
 		</div>
 	);
 };
