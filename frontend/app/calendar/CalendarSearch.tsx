@@ -139,6 +139,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const [actionError, setActionError] = useState<string | null>(null);
 	// Deleting a calendar asks first ("This can't be undone")
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
+	const deleteButtonRef = useRef<HTMLButtonElement>(null);
+	// Keep it, Esc or a failed delete: focus back on Delete, not the page body (it is inert
+	// until the confirm has gone)
+	const closeDeleteConfirm = () => {
+		setConfirmingDelete(false);
+		requestAnimationFrame(() => deleteButtonRef.current?.focus());
+	};
 	const [localDistributionFilters, setLocalDistributionFilters] = useState<string[]>([]);
 	const [localGradingFilter, setLocalGradingFilter] = useState<string[]>([]);
 	const [localLevelFilter, setLocalLevelFilter] = useState<string[]>([]);
@@ -959,6 +966,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							onChange={(e) => {
 								setNewScheduleName(e.target.value);
 							}}
+							// Not editable while the delete confirm asks (Tab stays in the confirm)
+							inert={confirmingDelete || undefined}
 							onKeyDown={(e) => {
 								// Enter saves the new name, as the Save button would
 								if (e.key === 'Enter' && !scheduleActionPending && nameCheck.ok) {
@@ -984,7 +993,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									if (event.key === 'Escape') {
 										event.preventDefault();
 										event.stopPropagation();
-										setConfirmingDelete(false);
+										closeDeleteConfirm();
 									}
 								}}
 								aria-labelledby='confirm-delete-title'
@@ -998,7 +1007,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 										type='button'
 										autoFocus
 										className='rounded-lg bg-gray-500 px-6 py-2 font-bold text-white'
-										onClick={() => setConfirmingDelete(false)}
+										onClick={closeDeleteConfirm}
 									>
 										Keep it
 									</button>
@@ -1008,7 +1017,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 										disabled={scheduleActionPending}
 										onClick={async () => {
 											await handleDeleteSchedule(editingSchedule);
-											setConfirmingDelete(false);
+											closeDeleteConfirm();
 										}}
 									>
 										Delete
@@ -1032,6 +1041,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								Cancel
 							</button>
 							<button
+								ref={deleteButtonRef}
 								style={{
 									backgroundColor: '#b91c1c', // red-700: 6.5:1 (was #fa3e3e, 3.6:1)
 									color: 'white',
