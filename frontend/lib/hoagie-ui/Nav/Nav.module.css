@@ -29,6 +29,12 @@
 	white-space: nowrap;
 }
 
+/* The current page's link: app blue on the light-blue fill, 5.8:1 (Evergreen's #3366ff was 4.1:1) */
+.tabs [aria-selected='true'],
+.tabs [aria-current='page'] {
+	color: #2952cc !important;
+}
+
 .menu {
 	position: relative;
 	display: none;
