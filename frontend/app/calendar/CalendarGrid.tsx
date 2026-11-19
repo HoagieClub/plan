@@ -1,5 +1,5 @@
 import { type FC } from 'react';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { CalendarEvent } from '@/types';
 import { GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
@@ -167,108 +167,119 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 
 		const headerRows = 2; // Rows taken up by the header
 
-		return (
-			<div className='calendar-container grid' style={{ gridTemplateColumns, gridTemplateRows }}>
-				{/* Filled-in top left cell */}
-				<div
-					style={{
-						gridColumn: 1,
-						gridRow: 1,
-						borderBottom: `1px solid ${calendarColors.gridBorder}`,
-						borderRight: `1px solid ${calendarColors.gridBorder}`,
-						borderTop: `1px solid ${calendarColors.gridBorder}`,
-						borderLeft: `1px solid ${calendarColors.gridBorder}`,
-						borderTopLeftRadius: '10px',
-						...STICKY_HEADER,
-					}}
-				/>
-
-				{/* Day labels */}
-				{/* TODO: Add the colored circle back to denote the current day. */}
-				{days.map((day, index) => (
+		// The grid's background (corner, day names, hour labels, row lines, day lines) depends only
+		// on the days and hours: built once, not again on every hover (the label or highlight)
+		const dayKey = days.join('|');
+		const background = useMemo(() => {
+			const days = dayKey.split('|');
+			return (
+				<>
+					{/* Filled-in top left cell */}
 					<div
-						key={`day-label-${index}`}
-						ref={index === 0 ? firstDayRef : undefined}
-						className='border-b border-r border-t text-center'
 						style={{
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'center',
-							gridColumn: index + 2,
+							gridColumn: 1,
 							gridRow: 1,
-							backgroundColor: calendarColors.dayLabelBg,
-							borderColor: calendarColors.gridBorder,
+							borderBottom: `1px solid ${calendarColors.gridBorder}`,
+							borderRight: `1px solid ${calendarColors.gridBorder}`,
 							borderTop: `1px solid ${calendarColors.gridBorder}`,
-							borderTopRightRadius: index === days.length - 1 ? '10px' : '0',
-							// Compact: 13px names, so the hours get the room
-							fontSize: '13px',
-							lineHeight: '16px',
+							borderLeft: `1px solid ${calendarColors.gridBorder}`,
+							borderTopLeftRadius: '10px',
 							...STICKY_HEADER,
 						}}
-					>
-						{day}
-					</div>
-				))}
-
-				{/* Time labels */}
-				{Array.from({ length: endHour - startHour + 1 }, (_, rowIndex) => (
-					<div
-						key={`time-${rowIndex}`}
-						className='calendar-time flex items-center justify-end border-l border-r bg-white pr-2'
-						style={{
-							fontSize: '0.75rem',
-							fontWeight: 'normal',
-							fontVariantNumeric: 'tabular-nums',
-							gridRow: `${rowIndex * 6 + headerRows} / span 6`,
-							gridColumn: '1',
-							borderColor: calendarColors.gridBorder,
-							borderBottom: `1px solid ${calendarColors.gridBorder}`,
-							color: calendarColors.timeLabelText,
-							borderBottomLeftRadius: rowIndex === endHour - startHour ? '10px' : '0',
-							height: '100%',
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'flex-start',
-						}}
-					>
-						{formatHour(rowIndex + startHour - 1)}
-					</div>
-				))}
-
-				{/* Grid rows */}
-				{Array.from({ length: totalRows }, (_, rowIndex) => (
-					<div
-						key={`grid-row-${rowIndex}`}
-						className='border-b'
-						style={{
-							gridRow: `${rowIndex + headerRows}`,
-							gridColumn: '2 / -1',
-							borderColor: calendarColors.gridBorder,
-							visibility: (rowIndex + 1) % 6 !== 0 ? 'hidden' : 'visible',
-							borderBottomRightRadius: rowIndex === totalRows - 1 ? '10px' : '0',
-						}}
 					/>
-				))}
 
-				{/* Vertical separators for days */}
-				{[...Array(days.length + 1)].map((_, colIndex) => (
-					<div
-						key={`grid-col-${colIndex}`}
-						className='border-r'
-						style={{
-							gridRow: '2 / -1',
-							gridColumn: colIndex + 1,
-							borderColor: calendarColors.gridBorder,
-						}}
-					/>
-				))}
+					{/* Day labels */}
+					{/* TODO: Add the colored circle back to denote the current day. */}
+					{days.map((day, index) => (
+						<div
+							key={`day-label-${index}`}
+							ref={index === 0 ? firstDayRef : undefined}
+							className='border-b border-r border-t text-center'
+							style={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'center',
+								gridColumn: index + 2,
+								gridRow: 1,
+								backgroundColor: calendarColors.dayLabelBg,
+								borderColor: calendarColors.gridBorder,
+								borderTop: `1px solid ${calendarColors.gridBorder}`,
+								borderTopRightRadius: index === days.length - 1 ? '10px' : '0',
+								// Compact: 13px names, so the hours get the room
+								fontSize: '13px',
+								lineHeight: '16px',
+								...STICKY_HEADER,
+							}}
+						>
+							{day}
+						</div>
+					))}
 
+					{/* Time labels */}
+					{Array.from({ length: endHour - startHour + 1 }, (_, rowIndex) => (
+						<div
+							key={`time-${rowIndex}`}
+							className='calendar-time flex items-center justify-end border-l border-r bg-white pr-2'
+							style={{
+								fontSize: '0.75rem',
+								fontWeight: 'normal',
+								fontVariantNumeric: 'tabular-nums',
+								gridRow: `${rowIndex * 6 + headerRows} / span 6`,
+								gridColumn: '1',
+								borderColor: calendarColors.gridBorder,
+								borderBottom: `1px solid ${calendarColors.gridBorder}`,
+								color: calendarColors.timeLabelText,
+								borderBottomLeftRadius: rowIndex === endHour - startHour ? '10px' : '0',
+								height: '100%',
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'flex-start',
+							}}
+						>
+							{formatHour(rowIndex + startHour - 1)}
+						</div>
+					))}
+
+					{/* Grid rows */}
+					{Array.from({ length: totalRows }, (_, rowIndex) => (
+						<div
+							key={`grid-row-${rowIndex}`}
+							className='border-b'
+							style={{
+								gridRow: `${rowIndex + headerRows}`,
+								gridColumn: '2 / -1',
+								borderColor: calendarColors.gridBorder,
+								visibility: (rowIndex + 1) % 6 !== 0 ? 'hidden' : 'visible',
+								borderBottomRightRadius: rowIndex === totalRows - 1 ? '10px' : '0',
+							}}
+						/>
+					))}
+
+					{/* Vertical separators for days */}
+					{[...Array(days.length + 1)].map((_, colIndex) => (
+						<div
+							key={`grid-col-${colIndex}`}
+							className='border-r'
+							style={{
+								gridRow: '2 / -1',
+								gridColumn: colIndex + 1,
+								borderColor: calendarColors.gridBorder,
+							}}
+						/>
+					))}
+				</>
+			);
+		}, [dayKey, startHour, endHour, totalRows]);
+
+		return (
+			<div className='calendar-container grid' style={{ gridTemplateColumns, gridTemplateRows }}>
+				{background}
 				{/* Events */}
 				{events.map((event) => (
 					<CalendarCard
 						key={event.key}
 						event={event}
-						onSectionClick={() => onEventClick(event)}
+						onEventClick={onEventClick}
 						onHoverChange={onHoverChange}
 						hourPx={hourPx}
 						columnPx={columnPx}

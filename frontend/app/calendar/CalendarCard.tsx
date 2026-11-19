@@ -1,4 +1,4 @@
-import type { FC, CSSProperties } from 'react';
+import { memo, type FC, type CSSProperties } from 'react';
 
 import useCalendarStore from '@/store/calendarSlice';
 import type { CalendarEvent } from '@/types';
@@ -19,7 +19,9 @@ export type CalendarCardHighlight = 'raised' | null;
 
 interface CalendarCardProps {
 	event: CalendarEvent;
-	onSectionClick?: () => void;
+	// Called with this card's event (one stable function for every card, so a hover re-renders
+	// only the cards whose props change)
+	onEventClick?: (event: CalendarEvent) => void;
 	width?: number;
 	offsetLeft?: number;
 	startIndex: number;
@@ -52,7 +54,7 @@ const shortTime = (time: string) => time.split(' ')[0];
  */
 const CalendarCard: FC<CalendarCardProps> = ({
 	event,
-	onSectionClick,
+	onEventClick,
 	width = 1,
 	offsetLeft = 0,
 	startIndex,
@@ -181,7 +183,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 			style={style}
 			// Fixed sections are tab stops too (their detail label shows on focus), but a click
 			// changes nothing
-			onClick={isChoosable ? onSectionClick : undefined}
+			onClick={isChoosable && onEventClick ? () => onEventClick(event) : undefined}
 			aria-pressed={isChoosable ? event.isChosen : undefined}
 			aria-label={description}
 			// No native tooltip: the grid shows the detail label on hover/focus instead
@@ -195,4 +197,5 @@ const CalendarCard: FC<CalendarCardProps> = ({
 	);
 };
 
-export default CalendarCard;
+// Memoized: hovering a block changes the highlight of one course's blocks, not every block
+export default memo(CalendarCard);

@@ -49,6 +49,11 @@ interface CalendarProps {
 	zoomTarget?: HTMLElement | null;
 }
 
+// Picks or un-picks a block's section (stable, so the memoized cards don't re-render)
+const activateSection = (event: CalendarEvent): void => {
+	useCalendarStore.getState().activateSection(event);
+};
+
 /** "Friend 101", from the section's first meeting with a place (empty when unknown). */
 export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 	const calendarElementRef = useRef<HTMLDivElement>(null);
@@ -216,10 +221,6 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 		return { events: laidOut, previewEvents: ghostEvents.map(place) };
 	}, [termEvents, conflicts, ghostEvents, courseSlots]);
 
-	const handleClick = (event: CalendarEvent): void => {
-		useCalendarStore.getState().activateSection(event);
-	};
-
 	useEffect(() => {
 		useModalStore.getState().setCurrentPage('calendar');
 	}, []);
@@ -251,7 +252,7 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 							? highlightedCourseGuid
 							: null
 					}
-					onEventClick={handleClick}
+					onEventClick={activateSection}
 				/>
 				{showLoading && (
 					<div className='absolute inset-0 z-20 flex items-center justify-center bg-white/70'>
