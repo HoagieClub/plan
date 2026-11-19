@@ -309,7 +309,6 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		calendarSearchResults,
 		addRecentSearch,
 		recentSearches,
-		setError,
 		setLoading,
 		loadCourses,
 		clearRecentSearches,
@@ -320,7 +319,6 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		addRecentSearch: state.addRecentSearch,
 		clearRecentSearches: state.clearRecentSearches,
 		recentSearches: state.recentSearches,
-		setError: state.setError,
 		setLoading: state.setLoading,
 		loadCourses: state.loadCourses,
 	}));
@@ -503,8 +501,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 		let cancelled = false;
 
-		// Drop the previous term's calendars right away so nothing can act on them
+		// Drop the previous term's calendars and search results right away so nothing can act
+		// on them (a result's + would add to the old term's calendar)
 		setSchedules([]);
+		setCalendarSearchResults([]);
+		setResultMeta(null);
 		setActiveScheduleId(null);
 		setActiveScheduleTerm(null);
 		useCalendarStore.getState().setActiveCalendarId('');
@@ -555,7 +556,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		return () => {
 			cancelled = true;
 		};
-	}, [termFilter, calendarsAttempt, selectCalendar, setActiveCalendarName, setError]);
+	}, [
+		termFilter,
+		calendarsAttempt,
+		selectCalendar,
+		setActiveCalendarName,
+		setCalendarSearchResults,
+	]);
 
 	function retrieveCachedSearch(search: string) {
 		// The debounce from clearing the box would otherwise fire after this and empty it again
