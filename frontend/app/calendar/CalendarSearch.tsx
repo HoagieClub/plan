@@ -612,6 +612,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				return;
 			}
 
+			announce(`Duplicated calendar ${schedule.name} as ${duplicate.name}`);
 			const newSchedule = { id: String(duplicate.id), name: duplicate.name };
 			setSchedules((prev) => [...prev, newSchedule]);
 			setShowEditModal(false);
