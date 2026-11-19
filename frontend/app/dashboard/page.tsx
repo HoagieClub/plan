@@ -17,6 +17,7 @@ const Dashboard: FC = () => {
 	return (
 		<>
 			<main className='z-10 flex flex-grow rounded pb-0.5vh pl-0.5vw pr-0.5vw pt-0.5vh'>
+				<h1 className='sr-only'>Graduation Requirements</h1>
 				{profile && profile.netId !== '' ? ( // prob don't need to verify netId too
 					<Canvas profile={profile} columns={2} />
 				) : (

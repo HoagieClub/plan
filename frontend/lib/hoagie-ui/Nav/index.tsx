@@ -170,16 +170,28 @@ export const Nav: FC<NavProps> = ({
 				}}
 			>
 				<div className={styles.row}>
-					<Link href='/' className={styles.logo}>
+					<Link href='/' className={styles.logo} aria-label={`hoagie${name} home`}>
 						<Pane cursor='pointer' position='relative'>
 							{LogoComponent ? (
 								<LogoComponent />
 							) : (
 								<Pane>
-									<Text is='h2' display='inline-block' className='hoagie logo' color='gray900'>
+									<Text
+										is='h2'
+										role='none'
+										display='inline-block'
+										className='hoagie logo'
+										color='gray900'
+									>
 										hoagie
 									</Text>
-									<Text is='h2' display='inline-block' className='hoagie logo' color='slate400'>
+									<Text
+										is='h2'
+										role='none'
+										display='inline-block'
+										className='hoagie logo'
+										color='slate400'
+									>
 										{name}
 									</Text>
 									{beta && (

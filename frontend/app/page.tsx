@@ -73,7 +73,7 @@ export default function Index() {
 	}
 
 	return (
-		<div
+		<main
 			style={{
 				display: 'flex',
 				justifyContent: 'center',
@@ -101,7 +101,7 @@ export default function Index() {
 					boxSizing: 'border-box',
 				}}
 			>
-				<Heading size={900} className='hoagie'>
+				<Heading is='h1' size={900} className='hoagie'>
 					Welcome to HoagiePlan
 				</Heading>
 				<br />
@@ -137,6 +137,6 @@ export default function Index() {
 					<br />
 				</div>
 			</div>
-		</div>
+		</main>
 	);
 }

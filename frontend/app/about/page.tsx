@@ -235,7 +235,7 @@ const TeamMemberCard = ({ member }: { member: HoagieChef }) => (
 					target='_blank'
 					rel='noopener noreferrer'
 				>
-					<span className='sr-only'>LinkedIn</span>
+					<span className='sr-only'>{member.name} on LinkedIn</span>
 					<LinkedInIcon className='h-6 w-6' aria-hidden='true' />
 				</a>
 			)}
@@ -250,7 +250,7 @@ const About = () => {
 
 	return (
 		<>
-			<div className='flex min-h-screen flex-col overflow-x-hidden rounded-xl pt-10'>
+			<main className='flex min-h-screen flex-col overflow-x-hidden rounded-xl pt-10'>
 				<div className='relative isolate pt-14'>
 					<div className='py-12 sm:py-16 lg:pb-20'>
 						<div className='mx-auto max-w-7xl px-6 lg:px-8'>
@@ -311,6 +311,7 @@ const About = () => {
 														target='_blank'
 														rel='noopener noreferrer'
 														className='ml-2 text-gray-400 hover:text-blue-500'
+														aria-label={`${contributor.name} on LinkedIn`}
 													>
 														<LinkedInIcon className='h-5 w-5' aria-hidden='true' />
 													</a>
@@ -326,7 +327,7 @@ const About = () => {
 									This project was inspired by{' '}
 									<a
 										href='https://www.tigerpath.io/'
-										target='blank'
+										target='_blank'
 										rel='noopener noreferrer'
 										className='text-blue-500 underline hover:text-blue-700'
 									>
@@ -353,7 +354,7 @@ const About = () => {
 						</div>
 					</div>
 				</div>
-			</div>
+			</main>
 		</>
 	);
 };
