@@ -490,4 +490,9 @@
 	.calendar-body .calendar-search--fill {
 		height: 70svh;
 	}
+
+	/* Days never squeeze below readable: under 360px the grid scrolls sideways in its box */
+	.calendar-zoom .calendar-main .calendar-container {
+		min-width: 360px;
+	}
 }
