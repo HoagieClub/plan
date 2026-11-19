@@ -70,6 +70,7 @@ import {
 	EMPTY_TIME_DAY_FILTER,
 	isTimeDayFilterActive,
 	scheduleFilterQuery,
+	timeRangeError,
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
 import { withoutAddedCourses } from '@/utils/searchResults';
@@ -707,6 +708,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	};
 
 	const handleSave = useCallback(() => {
+		// Same rule as the disabled Save button (Enter goes through here too)
+		if (timeRangeError(localTimeDayFilter)) {
+			return;
+		}
 		setDistributionFilters(localDistributionFilters);
 		setLevelFilter(localLevelFilter);
 		setGradingFilter(localGradingFilter);
@@ -1071,7 +1076,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				</div>
 				<footer className='sticky bottom-0 -mx-6 mt-5 border-t border-gray-200 bg-white px-6 py-3 text-right'>
 					<div className='text-right'>
-						<Button variant='soft' color='primary' onClick={handleSave} size='md'>
+						<Button
+							variant='soft'
+							color='primary'
+							onClick={handleSave}
+							size='md'
+							// An empty or backwards time window can't be saved (it would filter nothing)
+							disabled={Boolean(timeRangeError(localTimeDayFilter))}
+						>
 							Save
 						</Button>
 						<Button variant='soft' color='danger' onClick={handleReset} sx={{ ml: 2 }} size='md'>
