@@ -369,6 +369,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const scheduleSignature = useCommittedScheduleSignature(termFilter, fitsScheduleFilter);
 	const sortOrder = useSortStore((state) => state.sortOrder);
 
+	// How many of the settings dialog's filters are on (said on its button, not by color only)
+	const settingsFilterCount = [
+		distributionFilters.length > 0,
+		levelFilter.length > 0,
+		gradingFilter.length > 0,
+		isTimeDayFilterActive(timeDayFilter),
+	].filter(Boolean).length;
+
 	const areFiltersActive = () => {
 		return (
 			distributionFilters.length > 0 ||
@@ -1227,13 +1235,22 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							type='button'
 							className='search-settings-button'
 							onClick={handleSettingsChange}
-							aria-label='Adjust search settings'
+							aria-label={
+								settingsFilterCount > 0
+									? `Adjust search settings, ${settingsFilterCount} filter${settingsFilterCount === 1 ? '' : 's'} on`
+									: 'Adjust search settings'
+							}
 						>
 							<AdjustmentsHorizontalIcon
 								className={`h-4 w-4 ${areFiltersActive() ? 'text-blue-500' : 'text-gray-500 group-hover:text-gray-600'}`}
 								strokeWidth={1.5}
 								aria-hidden='true'
 							/>
+							{settingsFilterCount > 0 && (
+								<span className='search-settings-count' aria-hidden='true'>
+									{settingsFilterCount}
+								</span>
+							)}
 						</button>
 					</div>
 
