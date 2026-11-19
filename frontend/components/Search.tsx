@@ -333,7 +333,7 @@ export const Search: FC = () => {
 						multiple={true}
 						autoHighlight
 						options={Object.keys(distributionAreas).filter(Boolean)}
-						placeholder='Distribution area'
+						placeholder='Distribution'
 						variant='soft'
 						slotProps={{
 							listbox: {
