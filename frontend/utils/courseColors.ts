@@ -4,8 +4,8 @@
 // share a color.
 //
 // Two themes share the 12 slots, as plain tables. 'light' (in use): Google Calendar's event
-// colors as mid-tones with a dark same-hue ink. 'dark': the heavier colors with white text,
-// kept for a future night mode. The tables were generated in OKLCH and frozen; edit a slot by
+// colors as deep solids with white text, and light stripes with a near-black same-hue ink for
+// unpicked sections. 'dark': Tailwind 500s with white text, kept for a future night mode. The tables were generated in OKLCH and frozen; edit a slot by
 // hand if needed: courseColors.test.ts checks every rule (contrast, APCA, stripes, hover step,
 // level order, distinct slots).
 
@@ -40,7 +40,7 @@ export type CourseLevel = 1 | 2 | 3 | 4;
 // and light stripes with a near-black same-hue ink (APCA Lc 75). Slots are in a color-blind-safe
 // order: neighbouring slots stay >= 0.06 apart in OKLab under
 // protanopia, deuteranopia and tritanopia. Graphite is last. Stripes 1.25-1.4:1; L4 >= 1.27:1
-// below L3; the ring is L3 0.18 darker (OKLCH L). Source: .handoff/design/palette-M1-accessibility.md
+// below L3; the ring is L3 0.18 darker (OKLCH L).
 const LIGHT_ROWS = [
 	'fcdcd1 fffbf9 ebc3b5 fcdcd1 81412b 884730 70311b 763721 140704 62250e 481200 ffffff', // Tomato
 	'fad8f1 fffafd e2c1d9 fad8f1 834c77 89517c 723c66 78416c 12070f 65305a 4e1b44 ffffff', // Grape
@@ -210,7 +210,7 @@ export function getSecondaryColor(id: string | number, code?: string) {
 	return getLevelColors(preferredSlot(chipCode(id, code)), 3).c2;
 }
 
-// The chip's text color (dark ink in the light theme, white in the dark theme)
+// The chip's text color (white on the picked solids, in both themes)
 export function getChipInk(id: string | number, code?: string) {
 	return getLevelColors(preferredSlot(chipCode(id, code)), 3).ink;
 }
