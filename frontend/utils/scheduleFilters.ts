@@ -117,7 +117,9 @@ export function sliderRange(value: TimeDayFilterValue): [number, number] {
 // The filter's times for slider thumbs: a thumb at the end of the scale means no bound
 /**
  * The slider's two handles at least one step apart (a zero-length window is never offered).
- * The handle being moved gives way at the other one; at an end of the scale both shift.
+ * The handle being moved pushes the other one along (MUI's "minimum distance" pattern), so a
+ * handle one step from the other can still be dragged toward it; at an end of the scale both
+ * stop.
  */
 export function keepSliderGap(
 	[start, end]: readonly number[],
@@ -126,7 +128,7 @@ export function keepSliderGap(
 	if (end - start >= SLIDER_STEP) {
 		return [start, end];
 	}
-	let [a, b] = movedThumb === 0 ? [end - SLIDER_STEP, end] : [start, start + SLIDER_STEP];
+	let [a, b] = movedThumb === 0 ? [start, start + SLIDER_STEP] : [end - SLIDER_STEP, end];
 	if (a < SLIDER_MIN) {
 		[a, b] = [SLIDER_MIN, SLIDER_MIN + SLIDER_STEP];
 	} else if (b > SLIDER_MAX) {
