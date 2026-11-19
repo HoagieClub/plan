@@ -1008,8 +1008,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							)}
 						/>
 					</div>
-					<div>
-						<FormLabel>Course level</FormLabel>
+					<div role='group' aria-labelledby='level-filter-label'>
+						<FormLabel id='level-filter-label' component='div'>
+							Course level
+						</FormLabel>
 						<div className='grid grid-cols-3'>
 							{Object.keys(levels).map((level) => (
 								<div key={level} className='mb-2 flex items-center'>
@@ -1024,13 +1026,20 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 											}
 										}}
 									/>
-									<span className='ml-2 text-sm font-medium text-gray-800'>{level}</span>
+									<label
+										htmlFor={`level-${level}`}
+										className='ml-2 text-sm font-medium text-gray-800'
+									>
+										{level}
+									</label>
 								</div>
 							))}
 						</div>
 					</div>
-					<div>
-						<FormLabel>Allowed grading</FormLabel>
+					<div role='group' aria-labelledby='grading-filter-label'>
+						<FormLabel id='grading-filter-label' component='div'>
+							Allowed grading
+						</FormLabel>
 						<div className='grid grid-cols-3'>
 							{grading.map((grading) => (
 								<div key={grading} className='mb-2 flex items-center'>
@@ -1041,7 +1050,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 										checked={localGradingFilter.includes(grading)}
 										onChange={() => handleLocalGradingFilterChange(grading)}
 									/>
-									<span className='ml-2 text-sm font-medium text-gray-800'>{grading}</span>
+									<label
+										htmlFor={`grading-${grading}`}
+										className='ml-2 text-sm font-medium text-gray-800'
+									>
+										{grading}
+									</label>
 								</div>
 							))}
 						</div>
