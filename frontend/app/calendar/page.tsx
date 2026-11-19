@@ -43,13 +43,11 @@ const CalendarUI: FC = () => {
 		setTermFilter(Object.values(terms)[0] ?? '');
 	}, [setTermFilter]);
 
+	// The ‹ › arrows only scroll the row of terms; the selected term changes on a click (or the
+	// arrow keys inside the row), never from the arrows
 	const handlePageChange = (page: number) => {
 		if (page >= 1 && page <= totalPages) {
 			setCurrentPage(page);
-			const selectedSemester = semesterList[(page - 1) * semestersPerPage];
-			if (selectedSemester && terms[selectedSemester]) {
-				setTermFilter(terms[selectedSemester]);
-			}
 		}
 	};
 
@@ -139,8 +137,9 @@ const CalendarUI: FC = () => {
 	const endIndex = startIndex + semestersPerPage;
 	const displayedSemesters = semesterList.slice(startIndex, endIndex);
 
-	// Semesters: a segmented control (one radio per term, abbreviated: "S27"); the arrows page
-	// through the terms. Arrow keys move the selection, as in any radio group.
+	// Semesters: a segmented control (one radio per term, abbreviated: "S27"); the ‹ › buttons
+	// show earlier or later terms without selecting one. Arrow keys move the selection, as in
+	// any radio group.
 	const selectedIndex = displayedSemesters.findIndex((semester) => termFilter === terms[semester]);
 	const onSemesterKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
