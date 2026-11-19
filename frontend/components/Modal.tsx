@@ -1,19 +1,113 @@
-import { type FC } from 'react';
+import { type FC, type RefObject, useEffect, useRef } from 'react';
 
 import { createPortal } from 'react-dom';
 
 import { type ModalProps } from '@/types';
 
-export const Modal: FC<ModalProps> = ({ children, className = '', onClose }) => {
+const FOCUSABLE =
+	'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focusables(root: HTMLElement): HTMLElement[] {
+	return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+		(element) => element.getClientRects().length > 0
+	);
+}
+
+/**
+ * What every dialog here does with the keyboard: focus moves into it when it opens (to an
+ * autoFocus element or the first text field, else the first control), Tab and Shift+Tab stay
+ * inside it, Esc closes it when it can be closed, and focus goes back to where it was when it
+ * closes.
+ */
+export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose?: () => void) {
+	// The latest onClose, without re-running the effect (that would move focus again)
+	const onCloseRef = useRef(onClose);
+	useEffect(() => {
+		onCloseRef.current = onClose;
+	}, [onClose]);
+
+	useEffect(() => {
+		const dialog = ref.current;
+		if (!dialog) {
+			return;
+		}
+		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		if (!dialog.contains(document.activeElement)) {
+			const first =
+				dialog.querySelector<HTMLElement>('[autofocus]') ??
+				dialog.querySelector<HTMLElement>('input:not([type="hidden"]):not([disabled]), textarea') ??
+				focusables(dialog)[0];
+			(first ?? dialog).focus({ preventScroll: true });
+		}
+
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && onCloseRef.current && !event.defaultPrevented) {
+				event.preventDefault();
+				onCloseRef.current();
+				return;
+			}
+			if (event.key !== 'Tab') {
+				return;
+			}
+			const items = focusables(dialog);
+			if (items.length === 0) {
+				event.preventDefault();
+				dialog.focus();
+				return;
+			}
+			const first = items[0];
+			const last = items[items.length - 1];
+			const active = document.activeElement;
+			const inside = dialog.contains(active);
+			if (!inside) {
+				// A popup portaled out of the dialog (an Autocomplete list) keeps its own focus
+				if (active && active !== document.body && active.closest('[role="presentation"]')) {
+					return;
+				}
+				event.preventDefault();
+				first.focus();
+			} else if (event.shiftKey && (active === first || active === dialog)) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && active === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		};
+		document.addEventListener('keydown', onKeyDown);
+		return () => {
+			document.removeEventListener('keydown', onKeyDown);
+			if (opener?.isConnected) {
+				opener.focus({ preventScroll: true });
+			}
+		};
+	}, [ref]);
+}
+
+// The page behind every dialog
+const Backdrop: FC = () => (
+	<div className='modal-backdrop fixed inset-0 z-50 bg-black bg-opacity-30 backdrop-blur-sm' />
+);
+
+// Centered while the dialog fits; when it is taller than the window it starts at the top and
+// the overlay scrolls, so its title is never off screen (m-auto inside a flex box, not
+// items-center, which would push the top out of reach)
+const OVERLAY = 'modal-entrance fixed inset-0 z-50 flex overflow-y-auto p-4';
+
+export const Modal: FC<ModalProps> = ({ children, className = '', onClose, label }) => {
+	const dialogRef = useRef<HTMLDivElement>(null);
+	useDialogFocus(dialogRef, onClose);
 	return createPortal(
 		<>
-			<div className='modal-backdrop fixed inset-0 z-50 bg-black bg-opacity-30 backdrop-blur-sm' />
-			<div
-				className='modal-entrance fixed inset-0 z-50 flex items-center justify-center'
-				onClick={onClose}
-			>
+			<Backdrop />
+			<div className={OVERLAY} onClick={onClose}>
 				<div
-					className={`w-2/3 max-w-2xl rounded-xl border border-gray-400 bg-white p-8 shadow-2xl ${className}`}
+					ref={dialogRef}
+					role='dialog'
+					aria-modal
+					aria-label={label}
+					tabIndex={-1}
+					className={`m-auto w-2/3 max-w-2xl rounded-xl border border-gray-400 bg-white p-8 shadow-2xl outline-none ${className}`}
 					onClick={(e) => e.stopPropagation()}
 				>
 					{children}
@@ -24,23 +118,28 @@ export const Modal: FC<ModalProps> = ({ children, className = '', onClose }) => 
 	);
 };
 
-// fitScreen: at most 90vh, scrolls inside (calendar filters)
+// fitScreen: at most 90vh, scrolls inside (calendar filters). Esc and Enter are handled by the
+// search that opens it (cancel and save).
 export const FilterModal: FC<ModalProps & { fitScreen?: boolean }> = ({
 	children,
 	fitScreen = false,
 }) => {
+	const dialogRef = useRef<HTMLDivElement>(null);
+	useDialogFocus(dialogRef);
 	return createPortal(
 		<>
-			<div className='modal-backdrop fixed inset-0 z-50 bg-black bg-opacity-30 backdrop-blur-sm' />
-			<div className='modal-entrance fixed inset-0 z-50 flex items-center justify-center'>
+			<Backdrop />
+			<div className={OVERLAY}>
 				<div
-					role={fitScreen ? 'dialog' : undefined}
-					aria-modal={fitScreen ? true : undefined}
-					aria-label={fitScreen ? 'Search filters' : undefined}
+					ref={dialogRef}
+					role='dialog'
+					aria-modal
+					aria-label='Search filters'
+					tabIndex={-1}
 					className={
 						fitScreen
-							? 'relative max-h-[90vh] w-[min(92vw,760px)] overflow-y-auto rounded-xl border border-gray-400 bg-white px-6 pt-6 shadow-2xl'
-							: 'w-1/3 rounded-xl border border-gray-400 bg-white p-8 shadow-2xl'
+							? 'relative m-auto max-h-[90vh] w-[min(92vw,760px)] overflow-y-auto rounded-xl border border-gray-400 bg-white px-6 pt-6 shadow-2xl outline-none'
+							: 'm-auto w-1/3 rounded-xl border border-gray-400 bg-white p-8 shadow-2xl outline-none'
 					}
 				>
 					{children}
@@ -55,7 +154,7 @@ export const TutorialModal: FC<ModalProps> = ({ children, onClose }) => {
 	return createPortal(
 		<>
 			{/* TODO: Need an equivalent fade out animation when 'Close' is pressed */}
-			<div className='modal-backdrop fixed inset-0 z-50 bg-black bg-opacity-30 backdrop-blur-sm' />
+			<Backdrop />
 			<div
 				className='modal-entrance fixed inset-0 z-50 flex items-center justify-center'
 				onClick={onClose}

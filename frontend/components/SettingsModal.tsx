@@ -24,7 +24,7 @@ export function useSettingsModal() {
 	};
 
 	const settingsModal = isModalOpen ? (
-		<Modal>
+		<Modal label='Settings'>
 			<UserSettings
 				profile={userProfile}
 				onClose={closeSettingsModal}
