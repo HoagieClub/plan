@@ -7,6 +7,7 @@ import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPo
 import useCalendarStore, { useTermCommittedMeetings } from '@/store/calendarSlice';
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import type { Course } from '@/types';
+import { announce } from '@/utils/announce';
 import { describeCourseFit, evaluateCourseFit } from '@/utils/calendarConflicts';
 import { courseCode, getCourseLook, getLevelColors, preferredSlot } from '@/utils/courseColors';
 import { courseRating } from '@/utils/courseRating';
@@ -185,6 +186,13 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 							list ? [...list.querySelectorAll<HTMLElement>('button[aria-label^="Add "]')] : [];
 						const index = addButtons().indexOf(event.currentTarget);
 						void addCourse(course).then(() => {
+							const term = course.guid.substring(0, 4);
+							const added = Object.values(
+								useCalendarStore.getState().selectedCourses[term] ?? {}
+							).some((event) => event.course.guid === course.guid);
+							if (added) {
+								announce(`Added ${code}`);
+							}
 							if (!fromKeyboard) {
 								return;
 							}
