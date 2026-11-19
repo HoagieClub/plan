@@ -210,10 +210,12 @@ type SectionEvent = ChoiceEvent & {
 /** One token per section type for one course's events, e.g. ["L01", "P05"]; "P?" while still to pick. */
 export function courseSectionSummary(courseEvents: readonly SectionEvent[]): string[] {
 	const { singleOption, unresolved } = categoryChoiceState(courseEvents);
-	const byType = new Map<string, { chosen: Set<string>; pending: boolean }>();
+	const byType = new Map<string, { chosen: Set<string>; pending: boolean; letter: string }>();
 	for (const event of courseEvents) {
 		const type = event.section.class_type ?? '';
-		const entry = byType.get(type) ?? { chosen: new Set<string>(), pending: false };
+		// The letter the section codes use (labs are B01, not L01)
+		const letter = event.section.class_section?.charAt(0).toUpperCase() || type.charAt(0) || '?';
+		const entry = byType.get(type) ?? { chosen: new Set<string>(), pending: false, letter };
 		if (unresolved.has(categoryKey(event))) {
 			entry.pending = true;
 		} else if (isCommittedEvent(event, singleOption)) {
@@ -223,9 +225,9 @@ export function courseSectionSummary(courseEvents: readonly SectionEvent[]): str
 	}
 	return Array.from(byType)
 		.sort(([a], [b]) => typeRank(a) - typeRank(b) || (a < b ? -1 : 1))
-		.flatMap(([type, entry]) => {
+		.flatMap(([, entry]) => {
 			if (entry.pending) {
-				return [`${(type || '?').charAt(0).toUpperCase()}?`];
+				return [`${entry.letter.toUpperCase()}?`];
 			}
 			return Array.from(entry.chosen).sort();
 		});
