@@ -1,24 +1,8 @@
-/**
- * Fit-based card text: for each block, measure the room it has (height =
- * duration × px per hour at the current zoom; width = its lane's width) and choose the
- * richest text that fits with the current font. Order (from a real-render matrix):
- *   A   "COS 226 P01" / "10:40–12:00"
- *   A3  "COS 226" / "P01" / "10:40–12:00"            (the class wraps; the full range stays)
- *   AW  "COS 226" / "P01" / "10:40–" / "12:00"       (range wrapped: judgment call)
- *   NW  "COS" / "226" / "P01" / "10:40–" / "12:00"   (stacked class, range wrapped: judgment)
- *   B   "COS 226 P01" / "10:40"
- *   B3  "COS 226" / "P01" / "10:40"
- *   N4  "COS" / "226" / "P01" / "10:40"
- *   C   "COS 226 P01"
- *   D   "COS 226" / "P01"
- *   N3  "COS" / "226" / "P01"
- *   E   "COS 226"
- *   F   "COS" / "226"
- *   none: no text (a lane too narrow even for "COS"; the colour and the hover label carry it)
- * The full range comes before a start-only time whenever any wrapping fits it. The section
- * never shows without the class. No location (the hover label has it). Padding: 3px/6px,
- * or 1px top/bottom and/or 2px sides when that is what lets a variant fit.
- */
+// Fit-based card text: from the room a block has (duration x px per hour, lane width), the
+// richest variant that fits with the current font, in this order (from a real-render matrix):
+// A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, B/B3/N4
+// with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226", or no text.
+// The section never shows without the class. Padding 3px/6px, tighter only when it helps.
 
 export type CardVariant =
 	| 'A'

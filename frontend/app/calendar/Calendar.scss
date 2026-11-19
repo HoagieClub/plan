@@ -8,19 +8,13 @@ $card-shadow-raised:
 	0 6px 12px rgba(0, 0, 0, 0.2),
 	0 12px 24px rgba(0, 0, 0, 0.2);
 
-// Course colors (getCourseLook) go through two custom properties, --course-c1/--course-c2,
-// set inline. They are deliberately NOT transitioned: a transition on them (as
-// registered <color> properties) left the computed colour stuck at the rest value in
-// Chromium when the course was highlighted, so hover showed no colour change. The colour
-// now switches at once; the raise, shadow and text colour still animate.
+// Course colors (--course-c1/c2, set inline) are deliberately not transitioned: in Chromium
+// that left the colour stuck at rest on hover. The raise, shadow and text colour animate.
 $course-color-transition: color 120ms ease;
 
 // ---------------------------------------------------------------------------
-// Calendar card (CalendarCard.tsx): the original HoagiePlan card, kept in this one
-// section so the visual direction can be changed in one place. Colors come inline from
-// getCourseLook (utils/courseColors.ts), at one of four levels: L1 unpicked / L3 picked at
-// rest, L2 / L4 while the course is highlighted. Light theme: mid-tones with a dark same-hue
-// ink. Text passes WCAG AA (4.5:1) on every level.
+// Calendar card (CalendarCard.tsx), the original HoagiePlan card. Colors come inline from
+// getCourseLook (utils/courseColors.ts) at one of four levels (L1/L3 at rest, L2/L4 highlighted).
 // ---------------------------------------------------------------------------
 .calendar-card {
 	position: relative;
@@ -56,12 +50,8 @@ $course-color-transition: color 120ms ease;
 		box-shadow: $card-shadow-raised;
 	}
 
-	// Highlighted course (its Selected Courses bar or one of its blocks is hovered/focused):
-	// every block moves up one level (L1 -> L2; L3 -> L4, a deeper mid-tone),
-	// raises 3px with the bigger shadow and gets a 1.5px outline in the course color at
-	// L3 - 0.15 L (--ring-color, set inline).
-	// No white lines anywhere. One shadow list: the outline first, the raise
-	// shadow outside it.
+	// Highlighted course (its bar or a block hovered/focused): every block moves up a level,
+	// raises 3px and gets a 1.5px ring (--ring-color, set inline) inside the raise shadow
 	&.calendar-card--raised {
 		z-index: 2;
 		transform: translateY(-3px);
@@ -87,11 +77,8 @@ $course-color-transition: color 120ms ease;
 	}
 }
 
-// Card text: CalendarCard picks the richest text that FITS the block, from its
-// height (duration x px per hour) and lane width, measured with the card font
-// (utils/cardFit.ts has the order, from a real-render matrix): the full range before a
-// start-only time, the class before the section. 11px lines; the course line 11px bold,
-// times 10px.
+// Card text: the richest variant that fits the block (utils/cardFit.ts). 11px lines; the
+// course line 11px bold, times 10px.
 .calendar-card__body {
 	box-sizing: border-box;
 	display: flex;
