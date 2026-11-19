@@ -223,7 +223,14 @@ const getImagePath = (name: string) => {
 const TeamMemberCard = ({ member }: { member: HoagieChef }) => (
 	<div className='rounded-lg bg-white p-6 shadow-sm'>
 		<div className='h-[180px] w-[180px] overflow-hidden rounded-lg'>
-			<Image src={getImagePath(member.name)} alt={member.name} width={180} height={180} />
+			{/* Both sizes set (cropped to the square box), so Next.js sees no one-sided resize */}
+			<Image
+				src={getImagePath(member.name)}
+				alt={member.name}
+				width={180}
+				height={180}
+				style={{ width: 180, height: 180, objectFit: 'cover' }}
+			/>
 		</div>
 		<h3 className='mt-6 text-xl font-semibold'>{member.name}</h3>
 		<div className='flow-root'>
