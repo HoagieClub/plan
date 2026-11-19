@@ -73,6 +73,14 @@ function buildQuery(searchQuery: string, filter: Filter): string {
 	return queryString;
 }
 
+// After a calendar is deleted or duplicated, keyboard focus goes to the selected tab (after the
+// dialog has closed and handed focus back), not to the page body
+function focusSelectedTab() {
+	requestAnimationFrame(() =>
+		document.querySelector<HTMLElement>('.cal-tabs [role="tab"][aria-selected="true"]')?.focus()
+	);
+}
+
 const searchCache = new LRUCache<string, Course[]>({
 	maxSize: 50,
 	entryExpirationTimeInMS: 1000 * 60 * 60 * 24,
@@ -562,6 +570,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			if (activeScheduleId === schedule.id && remaining.length > 0) {
 				await selectCalendar(remaining[0], termFilter);
 			}
+			// The deleted tab's pencil opened the dialog and is gone: focus the selected tab
+			focusSelectedTab();
 		} finally {
 			endScheduleAction();
 		}
@@ -592,6 +602,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			setSchedules((prev) => [...prev, newSchedule]);
 			setShowEditModal(false);
 			await selectCalendar(newSchedule, termFilter);
+			focusSelectedTab();
 		} finally {
 			endScheduleAction();
 		}
