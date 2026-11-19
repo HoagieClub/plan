@@ -164,6 +164,9 @@ export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Pr
 	return next;
 }
 
+// Courses being added, as `${calendar}:${guid}` (see addCourse)
+const addsInFlight = new Set<string>();
+
 // Failed section saves per calendar: a section click queued before a failure is not sent
 const sectionSaveFailures = new Map<string, number>();
 class SkippedWrite extends Error {}
@@ -200,6 +203,10 @@ function restoreCourse(
 	term: string,
 	events: Record<string, OldCalendarEvent>
 ) {
+	// Once only: a second press (a double-click on Undo) would re-add the course again
+	if (!get().undo) {
+		return;
+	}
 	set((state) => ({
 		undo: null,
 		selectedCourses: {
@@ -335,6 +342,13 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		if (blockedByExpiredLogin(get, set)) {
 			return;
 		}
+		// One add per course at a time: a double-click sent two or three POSTs, and a later
+		// answer (all sections unpicked) could overwrite a pick made in between
+		const addKey = `${name}:${course.guid}`;
+		if (addsInFlight.has(addKey)) {
+			return;
+		}
+		addsInFlight.add(addKey);
 		// An undo from before this add would act on a calendar that has changed since
 		set({ loading: true, error: null, undo: null });
 
@@ -371,6 +385,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				saveError: saveErrorFor(`add ${courseCode(course)}`, takeLastFailure()),
 				loading: false,
 			});
+		} finally {
+			addsInFlight.delete(addKey);
 		}
 	},
 
@@ -465,6 +481,11 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			undo = {
 				message: `Changed ${courseCode(clickedSection.course)} ${type || 'section'}`,
 				run: () => {
+					// Once only (a double-click on Undo would toggle the section back again)
+					if (get().undo !== undo) {
+						return;
+					}
+					set({ undo: null });
 					const current = Object.values(get().selectedCourses[term] ?? {}).find(
 						(section) =>
 							section.course.guid === target.course.guid && section.section.id === target.section.id
