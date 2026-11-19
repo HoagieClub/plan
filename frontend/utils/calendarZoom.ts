@@ -7,8 +7,8 @@ export type CalendarZoom = 'fit' | 'comfortable';
 export const HOURS_SHOWN = 15;
 /** First hour on the grid, in minutes since midnight. */
 export const GRID_START_MINUTES = GRID_START_HOUR * 60;
-/** The day header row above the hours (CalendarGrid). */
-export const DAY_HEADER_PX = 28;
+/** The day header row above the hours (CalendarGrid): 13px day names in a 22px row. */
+export const DAY_HEADER_PX = 22;
 /** Comfortable, and Fit day on short windows: this tall per hour, scrolling inside. */
 export const COMFORTABLE_HOUR_PX = 44;
 /** Fit day keeps fitting the whole day while hours are at least this tall. */

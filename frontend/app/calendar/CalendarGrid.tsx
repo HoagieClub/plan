@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 
 import type { CalendarEvent } from '@/types';
 import { GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
+import { DAY_HEADER_PX } from '@/utils/calendarZoom';
 import { createCanvasMeasure, estimateTextWidth, type MeasureText } from '@/utils/cardFit';
 
 import CalendarCard, { type CalendarCardHighlight } from './CalendarCard';
@@ -116,7 +117,8 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 		// the hour column is as wide as its labels and grows a little on wide screens
 		const gridTemplateColumns: string = `minmax(max-content, 7%) repeat(${days.length}, minmax(0, 1fr))`;
 		// minmax(0, 1fr): every 10-minute row is the same height whatever the blocks contain
-		const gridTemplateRows: string = `auto repeat(${totalRows}, minmax(0, 1fr))`;
+		// The day header is a fixed DAY_HEADER_PX (the zoom math uses the same number)
+		const gridTemplateRows: string = `${DAY_HEADER_PX}px repeat(${totalRows}, minmax(0, 1fr))`;
 
 		const headerRows = 2; // Rows taken up by the header
 
@@ -153,6 +155,9 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 							borderColor: calendarColors.gridBorder,
 							borderTop: `1px solid ${calendarColors.gridBorder}`,
 							borderTopRightRadius: index === days.length - 1 ? '10px' : '0',
+							// Compact: 13px names, so the hours get the room
+							fontSize: '13px',
+							lineHeight: '16px',
 							...STICKY_HEADER,
 						}}
 					>
