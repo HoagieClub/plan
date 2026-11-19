@@ -21,13 +21,16 @@ def clean_comment(comment):
 	return comment
 
 
-def get_course_comments(dept, num, term_code=None):
-	"""Retrieve and process course comments, optionally filtered by term_code."""
-	department = Department.objects.filter(code=dept).first()
-	if not department:
-		return None
+def get_course_comments(dept, num, term_code=None, course_id=None):
+	"""Retrieve and process course comments, optionally filtered by term_code; course_id is preferred over dept/num."""
+	if course_id and Course.objects.filter(course_id=course_id).exists():
+		course_qs = Course.objects.filter(course_id=course_id)
+	else:
+		department = Department.objects.filter(code=dept).first()
+		if not department:
+			return None
+		course_qs = Course.objects.filter(department=department, catalog_number=str(num))
 
-	course_qs = Course.objects.filter(department=department, catalog_number=str(num))
 	if term_code:
 		course_qs = course_qs.filter(guid__startswith=term_code)
 	course = course_qs.first()
@@ -62,11 +65,12 @@ def course_comments_view(request):
 	dept = request.GET.get("dept")
 	num = request.GET.get("coursenum")
 	term_code = request.GET.get("term_code")
+	course_id = request.GET.get("course_id")
 
-	if not (dept and num):
+	if not (dept and num) and not course_id:
 		return JsonResponse({"error": "Missing department or course number"}, status=400)
 
-	comments = get_course_comments(dept, num, term_code)
+	comments = get_course_comments(dept, num, term_code, course_id=course_id)
 	if comments is None:
 		return JsonResponse({"error": "Course not found"}, status=404)
 

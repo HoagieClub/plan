@@ -75,6 +75,11 @@ export const Item = memo(
 				};
 			}, [dragOverlay]);
 
+			// `value` is `${course_id}|${crosslistings}`; the course id pins the info
+			// popover to this exact course even when another course shares the code text.
+			const idText = value.toString();
+			const idCourseId = idText.includes('|') ? idText.split('|')[0] : undefined;
+
 			let tabIndex: number | undefined;
 			if (disabled) {
 				tabIndex = -1;
@@ -128,6 +133,7 @@ export const Item = memo(
 									value={value.toString().split('|')[1] ?? ''}
 									dept={course?.department_code}
 									coursenum={course ? String(course.catalog_number) : undefined}
+									courseId={course ? String(course.course_id) : idCourseId}
 								>
 									<div
 										className={infoStyles.Action}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FC } from 'react';
+import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 
 import AddCircleOutlineOutlinedIcon from '@mui/icons-material/AddCircleOutlineOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
@@ -10,6 +10,7 @@ import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 
 import styles from '@/components/InfoComponent/InfoComponent.module.css';
@@ -131,7 +132,10 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	const [showPopup, setShowPopup] = useState<boolean>(false);
 	const [markedSatisfied, setMarkedSatisfied] = useState<boolean>(false);
 	const [explanation, setExplanation] = useState<RequirementExplanation | null>(null);
+	const [explanationError, setExplanationError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
+	// Counts popup requests so a slow response for a popup that was since closed is ignored.
+	const explanationRequest = useRef(0);
 	const [expanded, setExpanded] = useState(new Set());
 
 	const handleChange = (event, key) => {
@@ -152,26 +156,47 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	};
 
 	const handleExplanationClick = (event, reqId) => {
+		const requestId = ++explanationRequest.current;
 		setIsLoading(true);
+		setExplanation(null);
+		setExplanationError(null);
 		const params = new URLSearchParams({ reqId });
 		fetch(`/api/hoagie/requirement_info?${params}`)
-			.then((response) => response.json())
+			.then((response) => {
+				if (!response.ok) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+				return response.json();
+			})
 			.then((academicPlan) => {
+				if (requestId !== explanationRequest.current) {
+					return;
+				}
 				setExplanation(academicPlan);
 				if (academicPlan) {
 					setMarkedSatisfied(academicPlan.marked_satisfied);
 				}
 			})
-			.finally(() => setIsLoading(false))
 			.catch((error) => {
 				console.error(error);
+				if (requestId === explanationRequest.current) {
+					setExplanationError('Could not load this requirement. Please close this and try again.');
+				}
+			})
+			.finally(() => {
+				if (requestId === explanationRequest.current) {
+					setIsLoading(false);
+				}
 			});
 		event.stopPropagation();
 		setShowPopup(true);
 	};
 
 	const handleCancel = useCallback(() => {
+		explanationRequest.current += 1;
 		setExplanation(null);
+		setExplanationError(null);
+		setIsLoading(false);
 		setMarkedSatisfied(false);
 		setShowPopup(false);
 	}, [setExplanation, setShowPopup]); // Dependencies
@@ -265,6 +290,37 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 		};
 	}, [showPopup, handleCancel, handleSearch]);
 
+	// True when the requirement has nothing to show: no explanation, deadline, areas or courses.
+	const explanationIsEmpty =
+		explanation !== null &&
+		!explanation.explanation &&
+		explanation.completed_by_semester === 8 &&
+		!explanation.dist_req?.[0] &&
+		!explanation.sorted_dept_list?.[0] &&
+		!explanation.sorted_course_list?.[0] &&
+		!explanation.sorted_dept_sample_list?.[0];
+
+	// Shown in the popup instead of the requirement details: loading, failed, or nothing to show.
+	let popupPlaceholder = (
+		<div className='flex flex-col items-center justify-center gap-3 py-6'>
+			<CircularProgress size={35} sx={{ color: '#9e9e9e' }} />
+			<div className='text-sm text-gray-500'>Loading requirement...</div>
+		</div>
+	);
+	if (explanationError) {
+		popupPlaceholder = (
+			<div className='rounded-lg border border-red-300 bg-red-50 p-6 text-center text-sm text-red-700'>
+				{explanationError}
+			</div>
+		);
+	} else if (explanationIsEmpty) {
+		popupPlaceholder = (
+			<div className={styles.section}>
+				No explanation or course list is available for this requirement yet.
+			</div>
+		);
+	}
+
 	const modalContent = showPopup ? (
 		<Modal>
 			<div
@@ -276,7 +332,7 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 				}}
 			>
 				<div className={styles.detailRow}>
-					{explanation ? (
+					{explanation && !explanationIsEmpty ? (
 						<>
 							{/* Explanation section */}
 							{explanation.explanation ? (
@@ -339,7 +395,7 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 								) : null)}
 						</>
 					) : (
-						<LoadingComponent />
+						popupPlaceholder
 					)}
 				</div>
 			</div>
@@ -352,7 +408,8 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 							Search Courses
 						</JoyButton>
 					)}
-				{!isLoading &&
+				{explanation &&
+					!isLoading &&
 					(markedSatisfied ? (
 						<JoyButton
 							variant='soft'

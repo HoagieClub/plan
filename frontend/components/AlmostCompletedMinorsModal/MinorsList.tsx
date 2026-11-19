@@ -99,6 +99,16 @@ export function MinorsList({
 								/>
 							</svg>
 							<h3 className='mb-2 text-lg font-semibold text-red-900'>Error Loading Programs</h3>
+							<p className='text-sm text-red-900'>{errorMessage}</p>
+						</div>
+					</div>
+				)}
+
+				{/* Empty state */}
+				{!loadingPrograms && !errorMessage && filteredMinors.length === 0 && (
+					<div className='flex h-full items-center justify-center'>
+						<div className='text-sm text-gray-500'>
+							{query.trim() ? 'No programs match your search.' : 'No programs to show.'}
 						</div>
 					</div>
 				)}

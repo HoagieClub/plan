@@ -47,6 +47,7 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 	const [minors, setMinors] = useState<MajorMinorType[]>(profile.minors || []);
 	const [certificates, setCertificates] = useState<MajorMinorType[]>(profile.certificates || []);
 	const [openSnackbar, setOpenSnackbar] = useState(false);
+	const [openSaveErrorSnackbar, setOpenSaveErrorSnackbar] = useState(false);
 	// const [timeFormat24h, setTimeFormat24h] = useState<boolean>(profile.timeFormat24h);
 	// const [themeDarkMode, setThemeDarkMode] = useState<boolean>(profile.themeDarkMode);
 
@@ -95,7 +96,9 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 			onSave(profile);
 			await updateRequirements();
 		} catch (error) {
+			// Keep the dialog open with the user's edits so they can retry.
 			console.error('Error updating profile:', error);
+			setOpenSaveErrorSnackbar(true);
 		}
 	}, [
 		updateProfile,
@@ -305,6 +308,15 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 					<div className='text-center'>
 						You can only minor in two programs and plan up to three.
 					</div>
+				</Snackbar>
+				<Snackbar
+					open={openSaveErrorSnackbar}
+					color='danger'
+					variant='soft'
+					onClose={() => setOpenSaveErrorSnackbar(false)}
+					autoHideDuration={6000}
+				>
+					<div className='text-center'>Your changes could not be saved. Please try again.</div>
 				</Snackbar>
 				{/* <div>
             <FormLabel>Certificate(s)</FormLabel>

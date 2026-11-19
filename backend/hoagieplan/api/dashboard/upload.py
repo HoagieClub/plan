@@ -30,6 +30,15 @@ def upload_file(request):
 			return JsonResponse({"error": "No valid courses found in transcript"}, status=400)
 
 		transcript_output, missing_courses = convert_to_guids(json_data)
+		# Nothing matched: keep the plan instead of replacing it with nothing
+		if not any(transcript_output.values()):
+			return JsonResponse(
+				{
+					"error": "None of the courses in this transcript could be matched.",
+					"missing_courses": missing_courses,
+				},
+				status=400,
+			)
 
 		if missing_courses:
 			print(f"⚠️ Could not find: {', '.join(missing_courses)}")

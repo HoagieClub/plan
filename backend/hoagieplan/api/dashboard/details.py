@@ -54,19 +54,32 @@ GRADING_FIELD_LABELS = {
 
 @api_view(["GET"])
 def course_details(request):
-	"""Return course detail JSON for a ``crosslistings`` query param."""
+	"""Return course detail JSON for a ``course_id`` and/or ``crosslistings`` query param (course_id preferred)."""
 	crosslistings = request.GET.get("crosslistings")
-	if not crosslistings:
-		return JsonResponse({"error": "Missing crosslistings parameter"}, status=400)
+	course_id = request.GET.get("course_id")
+	if not crosslistings and not course_id:
+		return JsonResponse({"error": "Missing course_id or crosslistings parameter"}, status=400)
 
-	course_info = get_course_info(crosslistings)
+	course_info = get_course_info(crosslistings, course_id=course_id)
 	if course_info is None:
 		return JsonResponse({"error": "Course not found"}, status=404)
 
 	return JsonResponse(course_info)
 
 
-def get_course_info(crosslistings):
+def _offerings_filter(crosslistings, course_id=None) -> dict | None:
+	"""Course filter kwargs for every offering: exact course_id if known, else crosslistings substring.
+
+	The substring can over-match (FRE 102 in FRE 1027). None if neither is usable.
+	"""
+	if course_id and Course.objects.filter(course_id=course_id).exists():
+		return {"course_id": course_id}
+	if crosslistings:
+		return {"crosslistings__icontains": crosslistings}
+	return None
+
+
+def get_course_info(crosslistings, course_id=None):
 	"""Assemble the detail payload for a course's latest offering.
 
 	Collects title, instructors, description, distribution area, grading
@@ -74,17 +87,23 @@ def get_course_info(crosslistings):
 	availability, latest-term course setup, and per-term history.
 
 	Args:
-	    crosslistings: Crosslistings string used to locate the course.
+	    crosslistings: Crosslistings string used to locate the course when
+	        ``course_id`` is absent or unknown.
+	    course_id: Registrar course id; identifies the course exactly.
 
 	Returns:
 	    Dict of course detail fields, or ``None`` if no course matches.
 
 	"""
+	offerings_filter = _offerings_filter(crosslistings, course_id)
+	if offerings_filter is None:
+		return None
+
 	try:
 		course = (
 			Course.objects.select_related("department")
 			.prefetch_related("instructors")
-			.filter(crosslistings__icontains=crosslistings)
+			.filter(**offerings_filter)
 			.latest("guid")
 		)
 	except Course.DoesNotExist:
@@ -120,7 +139,7 @@ def get_course_info(crosslistings):
 		course_dict["Grading"] = grading_breakdown
 
 	# Add semester offered (Both, Fall, Spring)
-	semester_offered = _get_semester_offered(crosslistings)
+	semester_offered = _get_semester_offered(offerings_filter)
 	if semester_offered:
 		course_dict["Semester Availability"] = semester_offered
 
@@ -136,7 +155,7 @@ def get_course_info(crosslistings):
 			course_dict["course_setup"] = course_setup
 
 	# Per-term history
-	course_dict["terms"] = _build_terms_list(crosslistings)
+	course_dict["terms"] = _build_terms_list(offerings_filter)
 
 	return course_dict
 
@@ -164,9 +183,9 @@ def _build_grading_breakdown(course) -> list:
 	return breakdown
 
 
-def _get_semester_offered(crosslistings: str) -> SemesterOffered | None:
+def _get_semester_offered(offerings_filter: dict) -> SemesterOffered | None:
 	"""Return a SemesterOffered value based on historical offerings, or None if unknown."""
-	all_guids = Course.objects.filter(crosslistings__icontains=crosslistings).values_list("guid", flat=True)
+	all_guids = Course.objects.filter(**offerings_filter).values_list("guid", flat=True)
 	valid_guids = [guid for guid in all_guids if guid and len(guid) >= 4]
 	has_fall = any(is_fall_course(guid) for guid in valid_guids)
 	has_spring = any(is_spring_course(guid) for guid in valid_guids)
@@ -203,14 +222,14 @@ def _build_course_setup(sections_queryset) -> list:
 	return _build_course_setup_from_data(list(sections_queryset), meetings_by_section)
 
 
-def _build_terms_list(crosslistings: str) -> list:
+def _build_terms_list(offerings_filter: dict) -> list:
 	"""Return per-term dicts for every historical offering of a course.
 
 	Uses four bulk queries (courses, sections, meetings, term labels) so
 	the total cost is independent of the number of historical terms.
 
 	Args:
-	    crosslistings: Crosslistings string used to match course offerings.
+	    offerings_filter: Course filter kwargs from :func:`_offerings_filter`.
 
 	Returns:
 	    List of dicts with ``term_code``, ``label``, ``instructors``,
@@ -218,7 +237,7 @@ def _build_terms_list(crosslistings: str) -> list:
 
 	"""
 	all_term_courses = (
-		Course.objects.filter(crosslistings__icontains=crosslistings)
+		Course.objects.filter(**offerings_filter)
 		.select_related("grading_info")
 		.prefetch_related("instructors")
 		.order_by("-guid")

@@ -55,11 +55,14 @@ export function SortableItem({
 	if (containerId === SEARCH_RESULTS_ID) {
 		const cleanId = id.toString().replace('|disabled', '');
 		const crosslisting = cleanId.split('|')[1] ?? cleanId;
+		// Ids are `${course_id}|${crosslistings}`; the course id pins the popover to this exact course
+		const idCourseId = cleanId.includes('|') ? cleanId.split('|')[0] : undefined;
 		return (
 			<InfoComponentPopOver
 				value={crosslisting}
 				dept={course?.department_code}
 				coursenum={course ? String(course.catalog_number) : undefined}
+				courseId={course ? String(course.course_id) : idCourseId}
 			>
 				<DashboardSearchItem course={course}>
 					<Item

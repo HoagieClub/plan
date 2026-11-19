@@ -28,19 +28,15 @@ export async function fetchCustomUser(): Promise<Profile | null> {
 	}
 }
 
-// Update user profile
+// Update user profile. Throws if the request fails so callers do not treat a failed save as saved.
 export async function updateUserProfile(updatedProfile: Profile): Promise<Profile | null> {
-	try {
-		const response = await fetch(UPDATE_PROFILE_URL, {
-			method: 'POST',
-			body: JSON.stringify(updatedProfile),
-		});
+	const response = await fetch(UPDATE_PROFILE_URL, {
+		method: 'POST',
+		body: JSON.stringify(updatedProfile),
+	});
 
-		if (!response.ok) {
-			throw new Error('Failed to update profile');
-		}
-		return null;
-	} catch (error) {
-		console.error('Error updating profile:', error);
+	if (!response.ok) {
+		throw new Error(`Failed to update profile: ${response.status}`);
 	}
+	return null;
 }

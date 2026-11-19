@@ -75,7 +75,8 @@ class Requirement:
 		else:
 			self.req_id = int(require("req_id"))
 			self.manually_satisfied = require("manually_satisfied")
-			self.satisfied = bool(require("satisfied"))
+			# check_user emits this as the string "True"/"False"; bool("False") would be True
+			self.satisfied = str(require("satisfied")) == "True"
 			self.count = int(require("count"))
 			self.min_needed = int(require("min_needed"))
 			self.max_counted = require("max_counted")

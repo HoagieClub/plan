@@ -85,20 +85,32 @@ def get_current_term(year_and_semester_string: str) -> str:
 	return current_term
 
 
-# Queries the DB for course_id given course
+# Queries the DB for course_id given course, and optionally the term code it was taken in
 # Ex: get_course_id("COS 126") --> 002051
-def get_course_id(course):
-	response = search_courses_helper(course, None, None, None, None, None, None)
+def get_course_id(course, term=None):
+	response = search_courses_helper(course, term, None, None, None, None, None)
 	string_data = response.content.decode("utf-8")
 
 	# Parse JSON string to dictionary
 	courses = json.loads(string_data)["courses"]
+
+	if term:
+		# A course code can be reused by a different course in another term, so
+		# prefer the course that was listed under this code in the term it was taken
+		for course_match in courses:
+			listings = [listing.strip() for listing in (course_match["crosslistings"] or "").split("/")]
+			if course.strip() in listings:
+				return course_match["course_id"]
+
+		# Not offered under this code in that term, so search all terms instead
+		return get_course_id(course)
+
 	if not courses:  # Only fail if no courses found
 		return None
 
 	# If multiple matches, look for exact crosslisting match
 	for course_match in courses:
-		if course_match["crosslistings"].strip() == course.strip():
+		if (course_match["crosslistings"] or "").strip() == course.strip():
 			return course_match["course_id"]
 
 	# If no exact match found, use the first result
@@ -116,9 +128,14 @@ def convert_to_guids(transcript_dict):
 	missing_courses = []
 
 	for semester, courses in transcript_dict.items():
+		# An unknown semester has no term code: report its courses missing (keeps semester numbering)
+		if semester not in TERMS:
+			missing_courses.extend(courses)
+			new_transcript_dict[semester] = []
+			continue
 		courses_guids = []
 		for course in courses:
-			course_id = get_course_id(course)
+			course_id = get_course_id(course, TERMS[semester])
 			if course_id is None:
 				missing_courses.append(course)
 				continue

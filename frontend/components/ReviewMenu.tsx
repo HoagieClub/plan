@@ -7,6 +7,8 @@ import { AISummary } from '@/components/ui/AISummary';
 interface ReviewMenuProps {
 	dept: string;
 	coursenum: string;
+	// Stable registrar course id; when given, the backend uses it instead of dept + number
+	course_id?: string;
 	term_code?: string;
 	onRatingLoaded?: (rating: number | null) => void;
 	onSummaryLoaded?: (summary: string) => void;
@@ -15,6 +17,7 @@ interface ReviewMenuProps {
 export const ReviewMenu: FC<ReviewMenuProps> = ({
 	dept,
 	coursenum,
+	course_id,
 	term_code,
 	onRatingLoaded,
 	onSummaryLoaded,
@@ -43,7 +46,14 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 		const fetchReviews = async () => {
 			try {
 				setLoading(true);
+				// Clear the previous term's reviews and summary so they can't stay on
+				// screen under the new term's label if this request has none
+				setReviews([]);
+				setSummary('');
 				const params = new URLSearchParams({ dept, coursenum });
+				if (course_id) {
+					params.append('course_id', course_id);
+				}
 				if (term_code) {
 					params.append('term_code', term_code);
 				}
@@ -51,7 +61,8 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 				const response = await fetch(`/api/hoagie/course/comments?${params}`, {
 					signal: controller.signal,
 				});
-				const data = await response.json();
+				// A non-OK response (e.g. 404 for a term with no data) means no reviews
+				const data = response.ok ? await response.json() : null;
 
 				if (data?.reviews) {
 					setReviews(data.reviews);
@@ -79,7 +90,7 @@ export const ReviewMenu: FC<ReviewMenuProps> = ({
 		return () => controller.abort();
 
 		// Callbacks intentionally excluded — accessed via stable refs above
-	}, [dept, coursenum, term_code, onRatingLoaded, onSummaryLoaded]);
+	}, [dept, coursenum, course_id, term_code, onRatingLoaded, onSummaryLoaded]);
 
 	if (loading) {
 		return (

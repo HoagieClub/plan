@@ -25,6 +25,12 @@ interface InfoComponentPopOverProps {
 	// display string listing every crosslisting, e.g. "COM 476 / LAS 376").
 	dept?: string;
 	coursenum?: string;
+	// Stable registrar course id. When given, the backend looks the course up by
+	// it instead of by the `value` text, which can match a different course.
+	courseId?: string;
+	// Palette slot of the course's color where the caller knows it (the calendar: the slot
+	// on that calendar). Defaults to the course's preferred slot, as on dashboard chips.
+	colorSlot?: number;
 }
 
 interface CourseSetupItem {
@@ -58,6 +64,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 	children,
 	dept: deptProp,
 	coursenum: coursenumProp,
+	courseId,
 }) => {
 	const dept = deptProp ?? value.split(' ')[0];
 	const coursenum = coursenumProp ?? value.split(' ')[1];
@@ -220,7 +227,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		setSelectedTermIdx(0);
 		didAutoSelectTerm.current = false;
 		setShowTermDropdown(false);
-	}, [value]);
+	}, [value, courseId]);
 
 	useEffect(() => {
 		if (!courseDetails) {
@@ -239,6 +246,9 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		const fetchCourseDetails = async () => {
 			try {
 				const params = new URLSearchParams({ crosslistings: value });
+				if (courseId) {
+					params.append('course_id', courseId);
+				}
 				const response = await fetch(`/api/hoagie/course/details?${params}`, {
 					signal: controller.signal,
 				});
@@ -264,7 +274,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		return () => {
 			controller.abort();
 		};
-	}, [courseDetails, fetchError, showPopover, value]);
+	}, [courseDetails, courseId, fetchError, showPopover, value]);
 
 	useEffect(() => {
 		const onOtherPopoverOpen = (e: Event) => {
@@ -725,7 +735,12 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 									padding: '12px',
 								}}
 							>
-								<ReviewMenu dept={dept} coursenum={coursenum} term_code={selectedTermCode} />
+								<ReviewMenu
+									dept={dept}
+									coursenum={coursenum}
+									course_id={courseId}
+									term_code={selectedTermCode}
+								/>
 							</div>
 						</div>
 					</div>

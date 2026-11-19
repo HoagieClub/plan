@@ -7,6 +7,7 @@ from django.db.models import Prefetch, Q
 from django.http import JsonResponse
 from rest_framework.decorators import api_view
 
+from hoagieplan.api.dashboard.search import attach_terms
 from hoagieplan.api.dashboard.utils import cumulative_time
 from hoagieplan.api.profile.info import fetch_user_info
 from hoagieplan.logger import logger
@@ -25,6 +26,17 @@ from hoagieplan.serializers import CourseSerializer
 
 @cumulative_time
 def check_user(user_inst: CustomUser, major, minors, certificates):
+	cached = user_inst.req_dict
+	try:
+		return _check_user(user_inst, major, minors, certificates)
+	finally:
+		# Trees built during this call (cached_init_req) are saved in one write of that field only,
+		# so a concurrent profile edit is not overwritten
+		if user_inst.req_dict != cached:
+			user_inst.save(update_fields=["req_dict"])
+
+
+def _check_user(user_inst: CustomUser, major, minors, certificates):
 	output = {}
 
 	user_courses = create_courses(user_inst)
@@ -122,28 +134,21 @@ def check_requirements(user_inst, table, code, courses, manually_satisfied_reqs)
 # TODO: Turn course lists back into sets
 @cumulative_time
 def cached_init_req(user_inst, table, code):
+	"""Return the program's requirement tree, building it into user_inst.req_dict in memory on a miss; check_user saves it."""
 	req_dict = user_inst.req_dict
 	root_id = code + ", " + table
 	if req_dict:
 		req_dict = oj.loads(req_dict)
 		if root_id in req_dict:
 			return req_dict[root_id]
+	else:
+		req_dict = {}
 
-		req_inst = prefetch_req_inst(table, code)
-		req = _init_req(req_inst)
-		req_dict[root_id] = req
-
-		user_inst.req_dict = oj.dumps(req_dict).decode("utf-8")
-		user_inst.save()
-		return req
-
-	req_dict = {}
 	req_inst = prefetch_req_inst(table, code)
 	req = _init_req(req_inst)
 	req_dict[root_id] = req
 
 	user_inst.req_dict = oj.dumps(req_dict).decode("utf-8")
-	user_inst.save()
 
 	return req
 
@@ -673,9 +678,26 @@ def update_requirements(request):
 # ---------------------------- FETCH REQUIREMENT INFO -----------------------------------#
 
 
+# Long text fields requirement_info callers never read (the course popover fetches its own details); dropped to keep responses small
+REQUIREMENT_INFO_OMITTED_COURSE_FIELDS = ("description", "reading_writing_assignment", "reading_list")
+
+
+def omit_unused_course_fields(serialized_courses):
+	"""Drop the fields in REQUIREMENT_INFO_OMITTED_COURSE_FIELDS from serialized course dicts."""
+	return [
+		{key: value for key, value in course.items() if key not in REQUIREMENT_INFO_OMITTED_COURSE_FIELDS}
+		for course in serialized_courses
+	]
+
+
 @api_view(["GET"])
 def requirement_info(request):
 	req_id = request.GET.get("reqId", "")
+	try:
+		int(req_id)
+	except ValueError:
+		return JsonResponse({"error": "reqId must be a number."}, status=400)
+
 	explanation = ""
 	completed_by_semester = 8
 	dist_req = []
@@ -697,6 +719,7 @@ def requirement_info(request):
 				query |= Q(distribution_area_short__icontains=distribution)
 			course_list = (
 				Course.objects.select_related("department")
+				.prefetch_related("instructors")
 				.filter(query)
 				.order_by("course_id", "-guid")
 				.distinct("course_id")
@@ -704,14 +727,20 @@ def requirement_info(request):
 		else:
 			excluded_course_ids = req_inst.excluded_course_list.values_list("course_id", flat=True).distinct()
 			course_list = (
-				req_inst.course_list.exclude(course_id__in=excluded_course_ids)
+				req_inst.course_list.select_related("department")
+				.prefetch_related("instructors")
+				.exclude(course_id__in=excluded_course_ids)
 				.order_by("course_id", "-guid")
 				.distinct("course_id")
 			)
 
+		course_list = list(course_list)
 		if course_list:
 			serialized_course_list = CourseSerializer(course_list, many=True)
-			sorted_course_list = sorted(serialized_course_list.data, key=lambda course: course["crosslistings"])
+			sorted_course_list = sorted(
+				omit_unused_course_fields(attach_terms(serialized_course_list.data, course_list)),
+				key=lambda course: course["crosslistings"],
+			)
 
 		if req_inst.dept_list:
 			sorted_dept_list = sorted(oj.loads(req_inst.dept_list))
@@ -730,14 +759,16 @@ def requirement_info(request):
 
 			dept_sample_list = (
 				Course.objects.select_related("department")
+				.prefetch_related("instructors")
 				.filter(query)
 				.order_by("course_id", "-guid")
 				.distinct("course_id")
 			)
+			dept_sample_list = list(dept_sample_list)
 			if dept_sample_list:
 				serialized_dept_sample_list = CourseSerializer(dept_sample_list, many=True)
 				sorted_dept_sample_list = sorted(
-					serialized_dept_sample_list.data,
+					omit_unused_course_fields(attach_terms(serialized_dept_sample_list.data, dept_sample_list)),
 					key=lambda course: course["crosslistings"],
 				)
 
@@ -859,6 +890,23 @@ def update_transcript_courses_helper(user_inst, data):
 		return JsonResponse({"status": "error", "message": str(e)}, status=500)
 
 
+def find_course_for_update(user_inst, crosslistings, course_id=None):
+	"""Pick the dragged Course: course_id + crosslistings when given, else crosslistings; prefer the user's planned offering, then the newest."""
+	lookups = []
+	if course_id:
+		lookups.append({"crosslistings__iexact": crosslistings, "course_id": course_id})
+	lookups.append({"crosslistings__iexact": crosslistings})
+
+	for lookup in lookups:
+		courses = Course.objects.select_related("department").filter(**lookup)
+		course_inst = courses.filter(usercourses__user=user_inst).order_by("-guid").first()
+		if not course_inst:
+			course_inst = courses.order_by("-guid").first()
+		if course_inst:
+			return course_inst
+	return None
+
+
 @api_view(["POST"])
 def update_courses(request):
 	try:
@@ -869,19 +917,7 @@ def update_courses(request):
 		user_inst = request.user
 		class_year = user_inst.class_year
 
-		course_inst = (
-			Course.objects.select_related("department")
-			.filter(crosslistings__iexact=crosslistings, usercourses__user=user_inst)
-			.order_by("-guid")
-			.first()
-		)
-		if not course_inst:
-			course_inst = (
-				Course.objects.select_related("department")
-				.filter(crosslistings__iexact=crosslistings)
-				.order_by("-guid")
-				.first()
-			)
+		course_inst = find_course_for_update(user_inst, crosslistings, data.get("courseId"))
 
 		if container == "Search Results":
 			if not course_inst:
