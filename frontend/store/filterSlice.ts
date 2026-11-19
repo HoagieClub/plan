@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, type PersistOptions } from 'zustand/middleware';
 
 import { EMPTY_TIME_DAY_FILTER, type TimeDayFilterValue } from '@/utils/scheduleFilters';
 import { terms } from '@/utils/terms';
@@ -47,6 +47,41 @@ export function persistedFilters<
 	return rest;
 }
 
+const isStringList = (value: unknown): value is string[] =>
+	Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+/**
+ * Stored filters back into the store: only a string term and string lists are taken; anything
+ * else in storage (a showPopup or time filter saved by an older version, broken values) is
+ * ignored, so old or corrupt data can neither crash the search nor reopen the dialog.
+ */
+export function mergePersistedFilters<T extends object>(persisted: unknown, current: T): T {
+	const stored = (persisted ?? {}) as Record<string, unknown>;
+	const merged = { ...current } as Record<string, unknown>;
+	if (typeof stored.termFilter === 'string') {
+		merged.termFilter = stored.termFilter;
+	}
+	for (const key of ['distributionFilters', 'levelFilter', 'gradingFilter']) {
+		if (isStringList(stored[key])) {
+			merged[key] = stored[key];
+		}
+	}
+	return merged as T;
+}
+
+// How the filters are stored. The version is bumped when the stored shape changes; any older
+// version keeps its stored object, and mergePersistedFilters picks the valid parts.
+export const FILTER_PERSIST_OPTIONS: PersistOptions<
+	FilterState,
+	Omit<FilterState, 'timeDayFilter' | 'fitsScheduleFilter' | 'showPopup'>
+> = {
+	name: 'filter-settings',
+	version: 1,
+	partialize: persistedFilters,
+	migrate: (persisted) => persisted as FilterState,
+	merge: mergePersistedFilters,
+};
+
 export const useFilterStore = create<FilterState>()(
 	persist(
 		(set) => ({
@@ -89,9 +124,6 @@ export const useFilterStore = create<FilterState>()(
 				filter.levelFilter.length === 0 &&
 				filter.gradingFilter.length === 0,
 		}),
-		{
-			name: 'filter-settings',
-			partialize: persistedFilters,
-		}
+		FILTER_PERSIST_OPTIONS
 	)
 );

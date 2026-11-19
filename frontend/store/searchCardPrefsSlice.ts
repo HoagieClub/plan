@@ -21,10 +21,25 @@ export const useSearchCardPrefs = create<SearchCardPrefs>()(
 			name: 'hoagieplan.searchCardBadges',
 			// Rehydrated on mount (SearchCardBadgeToggles), so server and first render match
 			skipHydration: true,
+			version: 1,
 			partialize: (state) => ({
 				showRating: state.showRating,
 				showDistribution: state.showDistribution,
 			}),
+			// Only real booleans are taken from storage (old or broken values are ignored)
+			migrate: (persisted) => persisted as SearchCardPrefs,
+			merge: (persisted, current) => {
+				const stored = (persisted ?? {}) as Partial<
+					Record<'showRating' | 'showDistribution', unknown>
+				>;
+				return {
+					...current,
+					...(typeof stored.showRating === 'boolean' ? { showRating: stored.showRating } : {}),
+					...(typeof stored.showDistribution === 'boolean'
+						? { showDistribution: stored.showDistribution }
+						: {}),
+				};
+			},
 		}
 	)
 );
