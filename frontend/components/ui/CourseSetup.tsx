@@ -73,7 +73,8 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 									<div
 										style={{
 											backgroundColor: config.color,
-											color: 'white',
+											// Dark ink: white on these 400-level colors was 2.7:1 or less
+											color: '#1f2937',
 											fontSize: '0.85rem',
 											fontWeight: 'bold',
 											padding: '4px 0',
