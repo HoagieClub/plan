@@ -18,7 +18,7 @@ export function isSortOrder(value: unknown): value is SortOrder {
 	return typeof value === 'string' && (SORT_ORDERS as readonly string[]).includes(value);
 }
 
-// A stored sort value: old values ('relevance', 'code') and anything unexpected become the default
+// A stored sort value: anything unexpected becomes the default
 export function normalizeStoredSortOrder(value: unknown): SortOrder {
 	return isSortOrder(value) ? value : DEFAULT_SORT_ORDER;
 }

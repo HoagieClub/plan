@@ -23,8 +23,8 @@ export const useSortStore = create<SortState>()(
 			partialize: (state) => ({ sortOrder: state.sortOrder }),
 			// Any older version: keep the stored object, merge checks it
 			migrate: (persisted) => persisted as SortState,
-			// Ignore anything unexpected in storage instead of trusting it. Values from before
-			// the rename ('relevance', 'code') fall back to the default, 'courseNumber'.
+			// Ignore anything unexpected in storage instead of trusting it (it falls back to the
+			// default, 'courseNumber').
 			merge: (persisted, current) => {
 				const stored = (persisted as { sortOrder?: unknown } | undefined)?.sortOrder;
 				return { ...current, sortOrder: normalizeStoredSortOrder(stored) };
