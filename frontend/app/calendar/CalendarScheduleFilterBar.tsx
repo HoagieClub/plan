@@ -54,7 +54,8 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 							: 'Loading your calendar'
 					}
 				/>
-				<span className='flex-shrink-0 text-xs text-gray-500' aria-live='polite'>
+				{/* The count gives way (truncates) before the chip ever wraps */}
+				<span className='min-w-0 truncate text-xs text-gray-500' aria-live='polite'>
 					{loading ? 'Searching…' : countText}
 				</span>
 			</div>
@@ -83,7 +84,7 @@ const ToggleChip: FC<{
 		onClick={() => onChange(!pressed)}
 		disabled={disabled}
 		title={title}
-		className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:opacity-50 motion-reduce:transition-none ${pressed ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-600 bg-white text-blue-700 hover:bg-blue-50'}`}
+		className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:opacity-50 motion-reduce:transition-none ${pressed ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-600 bg-white text-blue-700 hover:bg-blue-50'}`}
 	>
 		{pressed && (
 			<span aria-hidden='true' className='text-[10px] leading-none'>
