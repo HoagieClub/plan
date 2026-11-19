@@ -30,7 +30,9 @@ import {
 	duplicateCalendar,
 } from '@/services/calendarService';
 import {
+	RequestError,
 	SESSION_EXPIRED_MESSAGE,
+	classifyFailure,
 	failureFromResponse,
 	failureMessage,
 	isFailedResponse,
@@ -386,8 +388,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					);
 				}
 
-				if (!response.ok) {
-					throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+				// Also a login redirect (200 HTML), caught before reading it as JSON
+				if (isFailedResponse(response)) {
+					throw new RequestError(failureFromResponse(response));
 				}
 
 				const data: { courses: Course[]; truncated?: boolean; total?: number } =
@@ -412,7 +415,19 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				}
 			} catch (error) {
 				if (seq === searchSeqRef.current) {
-					setError(`There was an error fetching courses: ${error.message || ''}`);
+					// Never leave the previous search's results under a failed one
+					setCalendarSearchResults([]);
+					setResultMeta(null);
+					const failure = error instanceof RequestError ? error.failure : classifyFailure(null);
+					// An expired login or no connection: the page's alert strip (with Log in)
+					if (failure.sessionExpired || failure.status === null) {
+						useCalendarStore.getState().setSaveError({
+							message: failureMessage('search', failure),
+							sessionExpired: failure.sessionExpired,
+						});
+					} else {
+						setActionError('Search failed. Please try again.');
+					}
 				}
 			} finally {
 				if (seq === searchSeqRef.current) {
@@ -420,7 +435,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				}
 			}
 		},
-		[setLoading, setCalendarSearchResults, addRecentSearch, setError]
+		[setLoading, setCalendarSearchResults, addRecentSearch]
 	);
 
 	// Distribution, level and grading filters are kept across reloads (filterSlice persists
