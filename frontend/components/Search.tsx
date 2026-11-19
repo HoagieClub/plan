@@ -8,18 +8,21 @@ import {
 	AutocompleteOption,
 	Button,
 	Checkbox,
+	FormControl,
 	FormLabel,
 	ListItemContent,
 } from '@mui/joy';
 import { LRUCache } from 'typescript-lru-cache';
 
 import { RecentSearches } from '@/components/RecentSearches';
+import { SortSelect } from '@/components/SortSelect';
 import { useFilterStore } from '@/store/filterSlice';
 import useSearchStore from '@/store/searchSlice';
 import type { Course, Filter } from '@/types';
 import { distributionAreas, distributionAreasInverse } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
+import { hasAnyRating } from '@/utils/sortCourses';
 import { terms, termsInverse } from '@/utils/terms';
 
 import { FilterModal } from './Modal';
@@ -107,6 +110,11 @@ export const Search: FC = () => {
 
 	const search = useCallback(
 		async (searchQuery: string, filter: Filter) => {
+			// Text-free searches return nothing here (time/day filters are Planner-only)
+			if (!searchQuery.trim()) {
+				setSearchResults([]);
+				return;
+			}
 			setLoading(true);
 			try {
 				const queryString = buildQuery(searchQuery, filter);
@@ -270,13 +278,13 @@ export const Search: FC = () => {
 			handleCancel={handleCancel}
 		>
 			<div className='grid grid-cols-1 gap-6'>
-				<div>
-					<FormLabel>Semester</FormLabel>
+				<FormControl>
+					<FormLabel>Offered in</FormLabel>
 					<Autocomplete
 						multiple={false}
 						autoHighlight
 						options={Object.keys(terms)}
-						placeholder='Semester'
+						placeholder='Any term'
 						variant='soft'
 						slotProps={{
 							listbox: {
@@ -296,8 +304,8 @@ export const Search: FC = () => {
 							</AutocompleteOption>
 						)}
 					/>
-				</div>
-				<div>
+				</FormControl>
+				<FormControl>
 					<FormLabel>Distribution area</FormLabel>
 					<Autocomplete
 						multiple={true}
@@ -327,9 +335,11 @@ export const Search: FC = () => {
 							</AutocompleteOption>
 						)}
 					/>
-				</div>
-				<div>
-					<FormLabel>Course level</FormLabel>
+				</FormControl>
+				<div role='group' aria-labelledby='course-level-filter-label'>
+					<FormLabel id='course-level-filter-label' component='div'>
+						Course level
+					</FormLabel>
 					<div className='grid grid-cols-3'>
 						{Object.keys(levels).map((level) => (
 							<div key={level} className='mb-2 flex items-center'>
@@ -340,13 +350,20 @@ export const Search: FC = () => {
 									checked={localLevelFilter.includes(levels[level])}
 									onChange={() => handleLocalLevelFilterChange(levels[level])}
 								/>
-								<span className='ml-2 text-sm font-medium text-gray-800'>{level}</span>
+								<label
+									htmlFor={`level-${level}`}
+									className='ml-2 text-sm font-medium text-gray-800'
+								>
+									{level}
+								</label>
 							</div>
 						))}
 					</div>
 				</div>
-				<div>
-					<FormLabel>Allowed grading</FormLabel>
+				<div role='group' aria-labelledby='grading-filter-label'>
+					<FormLabel id='grading-filter-label' component='div'>
+						Allowed grading
+					</FormLabel>
 					<div className='grid grid-cols-3'>
 						{grading.map((grading) => (
 							<div key={grading} className='mb-2 flex items-center'>
@@ -357,7 +374,12 @@ export const Search: FC = () => {
 									checked={localGradingFilter.includes(grading)}
 									onChange={() => handleLocalGradingFilterChange(grading)}
 								/>
-								<span className='ml-2 text-sm font-medium text-gray-800'>{grading}</span>
+								<label
+									htmlFor={`grading-${grading}`}
+									className='ml-2 text-sm font-medium text-gray-800'
+								>
+									{grading}
+								</label>
 							</div>
 						))}
 					</div>
@@ -411,6 +433,10 @@ export const Search: FC = () => {
 						/>
 					</button>
 				</div>
+				{/* Only one sort option exists without ratings, so hide the control then. */}
+				{searchResults.length > 1 && hasAnyRating(searchResults) && (
+					<SortSelect className='mt-1.5' />
+				)}
 				<RecentSearches
 					searches={recentSearches}
 					onSearch={retrieveCachedSearch}
