@@ -156,25 +156,30 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 
 	// Dragging: the list's bottom edge follows the pointer, pixel by pixel
 	const dragRef = useRef(false);
+	// The height the current drag has reached (null until the pointer moves)
+	const dragHeightRef = useRef<number | null>(null);
 	useEffect(() => {
 		const move = (event: PointerEvent) => {
 			const list = listRef.current;
 			if (!dragRef.current || !list) {
 				return;
 			}
-			setChosenHeight(clampHeight(event.clientY - list.getBoundingClientRect().top));
+			const height = clampHeight(event.clientY - list.getBoundingClientRect().top);
+			dragHeightRef.current = height;
+			setChosenHeight(height);
 		};
-		const stop = () => {
+		const stop = (event: PointerEvent) => {
 			if (!dragRef.current) {
 				return;
 			}
 			dragRef.current = false;
 			document.body.style.cursor = '';
 			document.body.style.userSelect = '';
-			setChosenHeight((height) => {
-				storeHeight(height);
-				return height;
-			});
+			// Saved here, not inside a state updater: the second click of a double-click (which
+			// resets the size) must not write the old height back after the reset
+			if (event.detail < 2 && dragHeightRef.current !== null) {
+				storeHeight(dragHeightRef.current);
+			}
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
@@ -342,6 +347,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 				onPointerDown={(event) => {
 					event.preventDefault();
 					dragRef.current = true;
+					dragHeightRef.current = null;
 					document.body.style.cursor = 'row-resize';
 					document.body.style.userSelect = 'none';
 				}}
