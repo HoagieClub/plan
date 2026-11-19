@@ -323,17 +323,20 @@ export async function deleteCourseFromCalendar(
 	}
 }
 
-// Inverts the classSection for course with guid in calendar with calendarName in term
+// Sets classSection of the course with guid as picked (chosen) or not in calendar with
+// calendarName in term. The wanted state is sent, not a toggle, so a second tab or device
+// can't invert it.
 export async function invertSectionInCalendar(
 	calendarName: string,
 	term: number,
 	guid: string,
-	classSection: string
+	classSection: string,
+	chosen: boolean
 ): Promise<void> {
 	const url = buildCalendarEventsUrl(calendarName, term);
 	const response = await fetch(
 		url,
-		buildRequest(HttpRequestType.PUT, null, { guid: guid, classSection: classSection })
+		buildRequest(HttpRequestType.PUT, null, { guid: guid, classSection: classSection, chosen })
 	).catch(() => {
 		throw new RequestError(classifyFailure(null), 'Failed to update section');
 	});

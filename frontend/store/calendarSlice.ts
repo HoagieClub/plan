@@ -536,7 +536,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		const failuresAtClick = sectionSaveFailures.get(name) ?? 0;
 		queueWrite(name, () =>
 			(sectionSaveFailures.get(name) ?? 0) === failuresAtClick
-				? invertSectionInCalendar(name, Number(term), guid, classSection)
+				? invertSectionInCalendar(name, Number(term), guid, classSection, !clickedSection.isChosen)
 				: Promise.reject(new SkippedWrite())
 		).catch((reason: unknown) => {
 			if (reason instanceof SkippedWrite) {
