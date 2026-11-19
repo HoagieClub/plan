@@ -82,7 +82,7 @@ export const GradingBreakdown: FC<GradingBreakdownProps> = ({
 	}, [grading]);
 
 	if (segments.length === 0) {
-		return <div style={{ fontSize: '0.85rem', color: '#999' }}>{emptyMessage}</div>;
+		return <div style={{ fontSize: '0.85rem', color: '#6b6b6b' }}>{emptyMessage}</div>;
 	}
 
 	const missing = 100 - total;

@@ -776,7 +776,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 						}}
 					>
 						{fetchError ? (
-							<div style={{ fontSize: '0.85rem', color: '#999', textAlign: 'center' }}>
+							<div style={{ fontSize: '0.85rem', color: '#6b6b6b', textAlign: 'center' }}>
 								Could not load course details. Close this and try again.
 							</div>
 						) : (
