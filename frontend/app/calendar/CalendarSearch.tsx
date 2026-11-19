@@ -741,6 +741,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 	useEffect(() => {
 		const handleKeyDown = (event) => {
+			// Enter on a button (Cancel, Reset, a day, All/None) does that button's job, not Save
+			if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+				return;
+			}
 			if (event.key === 'Enter') {
 				event.preventDefault();
 				event.stopPropagation();
