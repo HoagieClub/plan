@@ -1,15 +1,8 @@
 'use client';
 
-/**
- * Calendar zoom, being tested live (the team hasn't decided yet):
- * - "Fit day" (default): the whole 8 AM-11 PM grid fits the window height, so the hour
- *   height is the available height / 15 and nothing scrolls inside the calendar. On windows
- *   too short for 26px hours (MIN_FIT_HOUR_PX) it switches to 44px hours and scrolls inside
- *   instead, with a little hysteresis so it does not flip back and forth.
- * - "Comfortable": at least 44px per hour; the grid scrolls inside its own box under a
- *   sticky day header.
- * The choice is remembered in localStorage (when available).
- */
+// Calendar zoom: "Full day" fits 8 AM-11 PM in the window (scrolling inside only on very
+// short windows, see utils/calendarZoom.ts); "Zoomed" has taller hours and scrolls inside
+// under the sticky day header. The choice is remembered in localStorage.
 import {
 	type CSSProperties,
 	type FC,
@@ -37,28 +30,17 @@ const STORAGE_KEY = 'hoagieplan.calendarZoom';
 // in the window and the page itself never scrolls
 const BOTTOM_GAP_PX = 8;
 
-function readStoredZoom(): CalendarZoom {
+// Storage can be blocked (private mode): then the choice just isn't remembered
+function storage<T>(access: (store: Storage) => T, fallback: T): T {
 	try {
-		const value = window.localStorage.getItem(STORAGE_KEY);
-		return value === 'comfortable' ? 'comfortable' : 'fit';
+		return access(window.localStorage);
 	} catch {
-		return 'fit';
+		return fallback;
 	}
 }
 
-function storeZoom(zoom: CalendarZoom) {
-	try {
-		window.localStorage.setItem(STORAGE_KEY, zoom);
-	} catch {
-		// Private mode or blocked storage: the choice just isn't remembered
-	}
-}
-
-/**
- * Zoom state plus the measured height of the calendar box. The box runs from `boxRef`'s
- * top to the bottom of the window; it is published as --calendar-height on the page root
- * so the sidebar can match it. Returns the CSS variables for the calendar wrapper.
- */
+// Zoom state plus the calendar box height (from `boxRef`'s top to the window bottom), also
+// published as --calendar-height on the page root so the sidebar can match it
 export function useCalendarZoom(
 	boxRef: RefObject<HTMLElement | null>,
 	scrollRef: RefObject<HTMLElement | null>,
@@ -68,7 +50,9 @@ export function useCalendarZoom(
 	const [available, setAvailable] = useState<number | null>(null);
 
 	useEffect(() => {
-		setZoomState(readStoredZoom());
+		setZoomState(
+			storage((store) => store.getItem(STORAGE_KEY), null) === 'comfortable' ? 'comfortable' : 'fit'
+		);
 	}, []);
 
 	useEffect(() => {
@@ -77,15 +61,12 @@ export function useCalendarZoom(
 			if (!box) {
 				return;
 			}
-			// From the grid box's actual top (below the nav, semester row and zoom control) to
-			// the bottom of the window
 			const top = box.getBoundingClientRect().top + window.scrollY;
 			setAvailable(Math.floor(window.innerHeight - top - BOTTOM_GAP_PX));
 		};
 		measure();
 		window.addEventListener('resize', measure);
-		// Content above the calendar can change height without a window resize (the nav or
-		// semester row wrapping, fonts loading); the page body resizes when it does
+		// Content above can change height without a window resize (wrapping, fonts loading)
 		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
 		observer?.observe(document.body);
 		return () => {
@@ -153,7 +134,7 @@ export function useCalendarZoom(
 
 	const setZoom = (next: CalendarZoom) => {
 		setZoomState(next);
-		storeZoom(next);
+		storage((store) => store.setItem(STORAGE_KEY, next), undefined);
 	};
 
 	const style =
