@@ -1,10 +1,15 @@
 'use client';
 
 // The selected term's calendars as underline tabs (a scrolling tablist); only the selected
-// tab has the edit pencil. "+" sits outside the scroller.
+// tab has the edit pencil. "+" sits outside the scroller. The pencil is drawn on the selected
+// tab but lives outside the tablist (a tablist may only contain tabs), placed over the room the
+// selected tab keeps for it.
 import { type FC, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { PencilIcon, PlusIcon } from '@heroicons/react/20/solid';
+
+// The pencil's width, kept free at the right end of the selected tab (Calendar.css)
+const PENCIL_PX = 24;
 
 export interface CalendarTab {
 	id: string;
@@ -27,6 +32,42 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 	onCreate,
 }) => {
 	const scrollerRef = useRef<HTMLDivElement>(null);
+	const navRef = useRef<HTMLElement>(null);
+	const selectedCalendar = calendars.find((calendar) => calendar.id === activeId) ?? null;
+	// Where the pencil goes: the right end of the selected tab (null while it is scrolled away)
+	const [pencil, setPencil] = useState<{ left: number; top: number; height: number } | null>(null);
+	useEffect(() => {
+		const scroller = scrollerRef.current;
+		const nav = navRef.current;
+		if (!scroller || !nav) {
+			return;
+		}
+		const place = () => {
+			const item = scroller.querySelector<HTMLElement>('.cal-tabs__item--selected');
+			if (!item) {
+				setPencil(null);
+				return;
+			}
+			const box = item.getBoundingClientRect();
+			const strip = scroller.getBoundingClientRect();
+			const base = nav.getBoundingClientRect();
+			const left = box.right - PENCIL_PX - base.left;
+			// Hidden while that end of the tab is scrolled out of the strip
+			if (box.right - PENCIL_PX < strip.left - 1 || box.right > strip.right + 1) {
+				setPencil(null);
+				return;
+			}
+			setPencil({ left, top: box.top - base.top, height: box.height - 2 });
+		};
+		place();
+		scroller.addEventListener('scroll', place, { passive: true });
+		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+		observer?.observe(scroller);
+		return () => {
+			scroller.removeEventListener('scroll', place);
+			observer?.disconnect();
+		};
+	}, [activeId, calendars]);
 	// Fade the edges where tabs are scrolled out of view
 	const [fade, setFade] = useState({ start: false, end: false });
 
@@ -106,7 +147,7 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 	};
 
 	return (
-		<nav className='cal-tabs' aria-label='Calendars'>
+		<nav ref={navRef} className='cal-tabs' aria-label='Calendars'>
 			<div
 				ref={scrollerRef}
 				role='tablist'
@@ -118,11 +159,13 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 					return (
 						<span
 							key={calendar.id}
+							role='presentation'
 							className={`cal-tabs__item ${selected ? 'cal-tabs__item--selected' : ''}`}
 						>
 							<button
 								type='button'
 								role='tab'
+								id={`cal-tab-${calendar.id}`}
 								aria-selected={selected}
 								tabIndex={selected || (activeId === null && calendar === calendars[0]) ? 0 : -1}
 								className='cal-tab'
@@ -132,22 +175,23 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 							>
 								{calendar.name}
 							</button>
-							{selected && (
-								// Edit sits on the selected tab, like a browser tab's close button
-								<button
-									type='button'
-									className='cal-tab__pencil'
-									aria-label={`Rename, duplicate or delete "${calendar.name}"`}
-									title='Edit calendar'
-									onClick={() => onEdit(calendar)}
-								>
-									<PencilIcon className='h-3 w-3' aria-hidden='true' />
-								</button>
-							)}
 						</span>
 					);
 				})}
 			</div>
+			{selectedCalendar && pencil && (
+				// Edit sits on the selected tab, like a browser tab's close button
+				<button
+					type='button'
+					className='cal-tab__pencil'
+					style={{ left: pencil.left, top: pencil.top, height: pencil.height }}
+					aria-label={`Rename, duplicate or delete "${selectedCalendar.name}"`}
+					title='Edit calendar'
+					onClick={() => onEdit(selectedCalendar)}
+				>
+					<PencilIcon className='h-3 w-3' aria-hidden='true' />
+				</button>
+			)}
 			<button
 				type='button'
 				className='cal-tabs__add'

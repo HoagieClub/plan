@@ -242,6 +242,7 @@
 /* Calendars: underline tabs on a white bar. Text #475569 (7.6:1); the selected tab bold
    #1e3a8a (10.4:1) with a 2px #2952cc underline (6.6:1 against the bar, WCAG 1.4.11) */
 .cal-tabs {
+	position: relative;
 	display: flex;
 	align-items: stretch;
 	box-sizing: border-box;
@@ -336,8 +337,17 @@
 	font-weight: 600;
 }
 
+/* Outside the tablist (CalendarTabs), placed over the room the selected tab keeps for it:
+   a 24px-wide target (WCAG 2.5.8) */
 .cal-tab__pencil {
-	padding: 0 8px 0 0;
+	position: absolute;
+	justify-content: center;
+	width: 24px;
+	padding: 0;
+}
+
+.cal-tabs__item--selected {
+	padding-right: 24px;
 }
 
 .cal-tabs__add {
