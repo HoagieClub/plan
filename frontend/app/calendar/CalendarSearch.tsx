@@ -30,7 +30,7 @@ import useCalendarStore, { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import type { Course, Filter } from '@/types';
 import { announce } from '@/utils/announce';
-import { CALENDAR_NAME_MAX, checkCalendarName } from '@/utils/calendarName';
+import { CALENDAR_NAME_MAX, checkCalendarName, getUniqueCopyName } from '@/utils/calendarName';
 import { distributionAreas } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
@@ -108,17 +108,6 @@ function rememberActiveCalendar(term: string, name: string) {
 	} catch {
 		// Storage blocked: the first calendar opens next time
 	}
-}
-
-// Returns "<name> (copy)", or "<name> (copy 2)", etc. so it doesn't collide with existing names
-function getUniqueCopyName(name: string, existingNames: string[]): string {
-	let candidate = `${name} (copy)`;
-	let n = 2;
-	while (existingNames.includes(candidate)) {
-		candidate = `${name} (copy ${n})`;
-		n += 1;
-	}
-	return candidate;
 }
 
 // Live name counter (CALENDAR_NAME_MAX at most) and the reason a name can't be used
