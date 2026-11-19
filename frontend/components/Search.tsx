@@ -23,6 +23,7 @@ import { announce } from '@/utils/announce';
 import { distributionAreas, distributionAreasInverse } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
+import { filterRequirementCourses } from '@/utils/requirementCourses';
 import { hasAnyRating } from '@/utils/sortCourses';
 import { terms, termsInverse } from '@/utils/terms';
 
@@ -59,6 +60,19 @@ export const Search: FC = () => {
 		setError: state.setError,
 		setLoading: state.setLoading,
 	}));
+	// A requirement's Search Courses list, shown instead of a search until the user types, picks
+	// a recent search or clears its chip
+	const requirementSearch = useSearchStore((state) => state.requirementSearch);
+	const setRequirementSearch = useSearchStore((state) => state.setRequirementSearch);
+	const inputRef = useRef<HTMLInputElement>(null);
+	// A new requirement list empties the box: its chip names what is listed
+	useEffect(() => {
+		if (requirementSearch) {
+			clearTimeout(timerRef.current);
+			setInputValue('');
+			setQuery('');
+		}
+	}, [requirementSearch]);
 
 	const {
 		distributionFilters,
@@ -162,6 +176,7 @@ export const Search: FC = () => {
 	);
 
 	function retrieveCachedSearch(search: string): void {
+		setRequirementSearch(null);
 		setInputValue(search);
 		setQuery(search);
 		addRecentSearch(search);
@@ -180,16 +195,46 @@ export const Search: FC = () => {
 			gradingFilter,
 		};
 
+		// A requirement's list: the filters apply to it here (Sort is applied by the dashboard)
+		if (requirementSearch) {
+			searchSeqRef.current += 1;
+			setLoading(false);
+			const shown = filterRequirementCourses(requirementSearch.courses, filters);
+			setSearchResults(shown);
+			announce(shown.length === 1 ? '1 course' : `${shown.length} courses`);
+			return;
+		}
+
 		const doSearch = async () => {
 			await search(query || '', filters);
 		};
 
 		void doSearch();
-	}, [query, termFilter, distributionFilters, levelFilter, gradingFilter, search]);
+	}, [
+		query,
+		termFilter,
+		distributionFilters,
+		levelFilter,
+		gradingFilter,
+		search,
+		requirementSearch,
+		setLoading,
+		setSearchResults,
+	]);
+
+	// Leaves the requirement's list for a normal search (an empty box shows nothing)
+	const clearRequirementSearch = () => {
+		setRequirementSearch(null);
+		inputRef.current?.focus();
+	};
 
 	const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
 		const value = event.target.value;
 		setInputValue(value);
+		// Typing leaves a requirement's list: the typed text is searched as usual
+		if (requirementSearch) {
+			setRequirementSearch(null);
+		}
 		if (timerRef.current) {
 			clearTimeout(timerRef.current);
 		}
@@ -437,6 +482,7 @@ export const Search: FC = () => {
 						type='text'
 						name='search'
 						id='search'
+						ref={inputRef}
 						className='block w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-10 pr-9 text-sm text-gray-900 shadow-sm focus:border-indigo-600 focus:ring-indigo-600'
 						placeholder='Search courses'
 						// The same cap the recent searches and the server use
@@ -457,6 +503,24 @@ export const Search: FC = () => {
 						/>
 					</button>
 				</div>
+				{requirementSearch && (
+					<div className='mt-1.5 flex min-w-0'>
+						<span className='inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-full border border-slate-300 bg-slate-100 py-0.5 pl-2.5 pr-0.5 text-xs text-slate-800'>
+							<span className='truncate' title={requirementSearch.name}>
+								{requirementSearch.name} · {searchResults.length}{' '}
+								{searchResults.length === 1 ? 'course' : 'courses'}
+							</span>
+							<button
+								type='button'
+								className='flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm leading-none text-slate-600 hover:bg-slate-200 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600'
+								aria-label={`Clear ${requirementSearch.name} list`}
+								onClick={clearRequirementSearch}
+							>
+								<span aria-hidden='true'>×</span>
+							</button>
+						</span>
+					</div>
+				)}
 				{/* Only one sort option exists without ratings, so hide the control then. */}
 				{searchResults.length > 1 && hasAnyRating(searchResults) && (
 					<SortSelect className='mt-1.5' />

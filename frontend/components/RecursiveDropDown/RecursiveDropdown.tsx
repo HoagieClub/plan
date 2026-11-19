@@ -146,6 +146,8 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	const [showPopup, setShowPopup] = useState<boolean>(false);
 	const [markedSatisfied, setMarkedSatisfied] = useState<boolean>(false);
 	const [explanation, setExplanation] = useState<RequirementExplanation | null>(null);
+	// The name of the requirement whose details are open (for its Search Courses list's chip)
+	const [explanationName, setExplanationName] = useState('');
 	const [explanationError, setExplanationError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 	// Counts popup requests so a slow response for a popup that was since closed is ignored.
@@ -169,8 +171,9 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 		});
 	};
 
-	const handleExplanationClick = (event, reqId) => {
+	const handleExplanationClick = (event, reqId, name: string) => {
 		const requestId = ++explanationRequest.current;
+		setExplanationName(name);
 		setIsLoading(true);
 		setExplanation(null);
 		setExplanationError(null);
@@ -235,9 +238,12 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 			return 0;
 		});
 
-		useSearchStore.getState().setSearchResults(searchResults);
+		// Shown under a chip with the requirement's name; the search panel applies its filters
+		useSearchStore
+			.getState()
+			.setRequirementSearch({ name: explanationName, courses: searchResults });
 		handleCancel();
-	}, [explanation, handleCancel]);
+	}, [explanation, explanationName, handleCancel]);
 
 	const handleMarkSatisfied = () => {
 		if (explanation === null) {
@@ -598,7 +604,7 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 							style={{ marginLeft: '11px', textAlign: 'left', flex: '1 1 auto', minWidth: 0 }}
 							aria-label={`Details for ${key}`}
 							title={key}
-							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
+							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'], key)}
 						>
 							{/* 16px, as on preview (the theme's body text is 14px). Wraps between words, up
 							    to two lines, then an ellipsis; a word never breaks inside, even one wider
