@@ -321,6 +321,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setLoading: state.setLoading,
 		loadCourses: state.loadCourses,
 	}));
+	// The recent searches saved in this browser, read after mount (none in the server render)
+	useEffect(() => {
+		useCalendarStore.getState().loadRecentSearches();
+	}, []);
 
 	const {
 		termFilter,

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { Course } from '@/types';
 
-import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
+import { recentSearchesActions, type RecentSearchesSlice } from './recentSearchesSlice';
 
 // A requirement's "Search Courses" list: shown in place of a search, under a chip with its name;
 // the dashboard filters and Sort apply to it (Search.tsx)
@@ -32,9 +32,7 @@ const useSearchStore = create<SearchStoreState>((set) => ({
 	setSearchResults: (results) => set({ searchResults: results }),
 	setError: (error) => set({ error }),
 	setLoading: (loading) => set({ loading }),
-	clearRecentSearches: () => set({ recentSearches: [] }),
-	addRecentSearch: (query) =>
-		set((state) => ({ recentSearches: computeAddRecentSearch(state.recentSearches, query) })),
+	...recentSearchesActions('hoagieplan.recentSearches.dashboard', set),
 }));
 
 export default useSearchStore;

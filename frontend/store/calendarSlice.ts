@@ -37,7 +37,7 @@ import {
 } from '@/utils/optimisticAdd';
 
 import { useFilterStore } from './filterSlice';
-import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
+import { recentSearchesActions, type RecentSearchesSlice } from './recentSearchesSlice';
 
 // fromLoad: the failure was loading the calendar (cleared once a load of it succeeds)
 // retry: what the alert's retry button runs instead of reloading the calendar's events
@@ -397,9 +397,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 	undo: null,
 	clearUndo: () => set({ undo: null }),
 	addingCourses: {},
-	clearRecentSearches: () => set({ recentSearches: [] }),
-	addRecentSearch: (query) =>
-		set((state) => ({ recentSearches: computeAddRecentSearch(state.recentSearches, query) })),
+	...recentSearchesActions('hoagieplan.recentSearches.calendar', set),
 
 	// `loading` is the search's ("Searching…"): a load sets eventsLoading only
 	loadCourses: async (semester: string, { keepShown = false } = {}) => {

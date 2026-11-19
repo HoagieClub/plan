@@ -73,6 +73,10 @@ export const Search: FC = () => {
 			setQuery('');
 		}
 	}, [requirementSearch]);
+	// The recent searches saved in this browser, read after mount (none in the server render)
+	useEffect(() => {
+		useSearchStore.getState().loadRecentSearches();
+	}, []);
 
 	const {
 		distributionFilters,
