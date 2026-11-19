@@ -342,7 +342,9 @@ export function Canvas({
 
 	const rawSearchResults = useSearchStore((state) => state.searchResults);
 	const sortOrder = useSortStore((state) => state.sortOrder);
-	// Client-side sort: results are unpaginated, so this orders the full list. Both the
+	// Client-side sort, the only one on the dashboard: results are unpaginated (dashboard searches
+	// always have text, so the server's 500 cap does not apply), and a requirement's course list
+	// does not come from a search at all. Both the
 	// virtualized rows (indexed by position) and the draggable item IDs derive from it.
 	const staticSearchResults = useMemo(
 		() =>

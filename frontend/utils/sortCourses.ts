@@ -53,8 +53,9 @@ function compareCode(a: SortableCourse, b: SortableCourse): number {
 }
 
 // A sorted copy: courseNumber keeps the server order; rating is high to low, unrated last, ties by
-// code. Search results already come in this order (sortQuery); this keeps lists that don't come
-// from the search API (a requirement's course list on the dashboard) in the same order.
+// code. The dashboard sorts every list with it (search results and a requirement's course list,
+// which never comes from the search API); the Course Planner asks the server (sortQuery), whose
+// 500-result cap must apply after the sort.
 export function sortCourses<T extends SortableCourse>(
 	courses: readonly T[],
 	order: SortOrder

@@ -18,12 +18,11 @@ import { RecentSearches } from '@/components/RecentSearches';
 import { SortSelect } from '@/components/SortSelect';
 import { useFilterStore } from '@/store/filterSlice';
 import useSearchStore from '@/store/searchSlice';
-import { useSortStore } from '@/store/sortSlice';
 import type { Course, Filter } from '@/types';
 import { distributionAreas, distributionAreasInverse } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
-import { DEFAULT_SORT_ORDER, hasAnyRating, type SortOrder, sortQuery } from '@/utils/sortCourses';
+import { hasAnyRating } from '@/utils/sortCourses';
 import { terms, termsInverse } from '@/utils/terms';
 
 import { FilterModal } from './Modal';
@@ -40,12 +39,7 @@ export const Search: FC = () => {
 	const [query, setQuery] = useState<string>('');
 	// The latest search (stale answers are dropped) and its filters (for the cache key)
 	const searchSeqRef = useRef(0);
-	const lastQueryRef = useRef<{ filter: Filter | null; order: SortOrder }>({
-		filter: null,
-		order: DEFAULT_SORT_ORDER,
-	});
-	// Rating order comes from the server (sort=rating), so a sort change searches again
-	const sortOrder = useSortStore((state) => state.sortOrder);
+	const lastFilterRef = useRef<Filter | null>(null);
 	const timerRef = useRef<number>(undefined);
 	const {
 		setSearchResults,
@@ -100,8 +94,10 @@ export const Search: FC = () => {
 		setSearchResults(searchResults);
 	}, [searchResults, setSearchResults]);
 
-	function buildQuery(searchQuery: string, filter: Filter, order: SortOrder): string {
-		let queryString = `course=${encodeURIComponent(searchQuery)}${sortQuery(order)}`;
+	// Sort is not part of the request: the dashboard sorts the full list itself (Canvas), which
+	// also orders a requirement's course list, which never came from a search
+	function buildQuery(searchQuery: string, filter: Filter): string {
+		let queryString = `course=${encodeURIComponent(searchQuery)}`;
 		if (filter.termFilter) {
 			queryString += `&term=${encodeURIComponent(filter.termFilter)}`;
 		}
@@ -118,7 +114,7 @@ export const Search: FC = () => {
 	}
 
 	const search = useCallback(
-		async (searchQuery: string, filter: Filter, order: SortOrder) => {
+		async (searchQuery: string, filter: Filter) => {
 			// Only the latest search may show its results (an older, slower answer is dropped)
 			const seq = ++searchSeqRef.current;
 			// Text-free searches return nothing here (time/day filters are Planner-only)
@@ -128,8 +124,8 @@ export const Search: FC = () => {
 			}
 			setLoading(true);
 			try {
-				const queryString = buildQuery(searchQuery, filter, order);
-				lastQueryRef.current = { filter, order };
+				const queryString = buildQuery(searchQuery, filter);
+				lastFilterRef.current = filter;
 
 				const response = await fetch(`/api/hoagie/search?${queryString}`);
 				if (seq !== searchSeqRef.current) {
@@ -144,7 +140,7 @@ export const Search: FC = () => {
 					setSearchResults(data.courses);
 					if (data.courses.length > 0) {
 						addRecentSearch(searchQuery);
-						// Keyed by the whole request: text, term, every filter and the sort
+						// Keyed by the whole request: text, term and every filter
 						searchCache.set(queryString, data.courses);
 					}
 				} else {
@@ -167,8 +163,8 @@ export const Search: FC = () => {
 		setInputValue(search);
 		setQuery(search);
 		addRecentSearch(search);
-		const { filter, order } = lastQueryRef.current;
-		const cached = filter ? searchCache.get(buildQuery(search, filter, order)) : undefined;
+		const filter = lastFilterRef.current;
+		const cached = filter ? searchCache.get(buildQuery(search, filter)) : undefined;
 		if (cached) {
 			setSearchResults(cached);
 		}
@@ -183,11 +179,11 @@ export const Search: FC = () => {
 		};
 
 		const doSearch = async () => {
-			await search(query || '', filters, sortOrder);
+			await search(query || '', filters);
 		};
 
 		void doSearch();
-	}, [query, termFilter, distributionFilters, levelFilter, gradingFilter, search, sortOrder]);
+	}, [query, termFilter, distributionFilters, levelFilter, gradingFilter, search]);
 
 	const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
 		const value = event.target.value;
