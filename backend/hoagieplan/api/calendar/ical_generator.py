@@ -131,15 +131,15 @@ def generate_class_meeting_ical(
 
 	days_of_week = class_meeting.get("days")
 	if not days_of_week:
-		print(f"Skipping section with no meetings: {course_name}")
+		logger.info("Export: skipped a section with no meetings")
 		return cal
 	# One odd meeting (a weekend day, no times of its own) is skipped, not a 500 for the whole
 	# export; the event's own times belong to another meeting, so they are not borrowed
 	if any(day.strip() not in DAY_INDEX for day in days_of_week.split(",")):
-		print(f"Skipping meeting on unsupported days: {course_name}")
+		logger.info("Export: skipped a meeting on unsupported days")
 		return cal
 	if not class_meeting.get("start_time") or not class_meeting.get("end_time"):
-		print(f"Skipping meeting with no times: {course_name}")
+		logger.info("Export: skipped a meeting with no times")
 		return cal
 
 	start_time = parse_time(class_meeting.get("start_time"))
@@ -156,7 +156,7 @@ def generate_class_meeting_ical(
 
 	# Validate required fields
 	if not all([course_name, section_number, start_time, end_time, days_of_week, start_date, end_date]):
-		print(f"Skipping incomplete section: {course_name}")
+		logger.info("Export: skipped an incomplete section")
 		return cal
 
 	# Combine start date, time with EST timezone
@@ -404,7 +404,7 @@ def main():
 	with open("class_schedule.ics", "w") as f:
 		f.write(ical_content)
 
-	print("iCalendar file generated successfully!")
+	logger.info("iCalendar file generated")
 
 
 if __name__ == "__main__":
