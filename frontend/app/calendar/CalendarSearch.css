@@ -148,18 +148,6 @@
 	text-align: center;
 }
 
-/* Icons that identify a control need 3:1 (WCAG 1.4.11): gray-500, 4.83:1 on white */
-.search-settings-button .icon {
-	width: 1.25rem;
-	height: 1.25rem;
-	color: #6b7280;
-	transition: color 0.2s;
-}
-
-.search-settings-button:hover .icon {
-	color: #4b5563;
-}
-
 .search-results {
 	display: flex;
 	flex: 0 1 auto;
