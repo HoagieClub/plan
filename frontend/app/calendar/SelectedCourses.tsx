@@ -1,4 +1,4 @@
-import { type FC, type ReactNode } from 'react';
+import { type FC, type MouseEvent, type ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { TrashIcon, XMarkIcon } from '@heroicons/react/20/solid';
@@ -37,6 +37,8 @@ const RESULTS_MIN_PX = 40;
 // divider's -12px margin)
 const BOX_BORDER_PX = 2;
 const SIDEBAR_GAP_PX = 12;
+// After a remove, clicks on another remove are ignored this long (the rows shift up)
+const REMOVE_GUARD_MS = 500;
 // Keyboard steps on the divider (Shift: bigger)
 const KEY_STEP_PX = 16;
 const KEY_STEP_LARGE_PX = 64;
@@ -78,6 +80,17 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 		[selectedCourses]
 	);
 	const removeCourse = useCalendarStore((state) => state.removeCourse);
+	// One remove per gesture: the row below moves up under the pointer, so the second click of
+	// a double-click (or a click right after) must not remove it too. Undo covers the rest.
+	const lastRemoveAt = useRef(0);
+	const onRemoveClick = (event: MouseEvent<HTMLButtonElement>, key: string) => {
+		const now = Date.now();
+		if (event.detail > 1 || now - lastRemoveAt.current < REMOVE_GUARD_MS) {
+			return;
+		}
+		lastRemoveAt.current = now;
+		removeCourse(key);
+	};
 	const highlightedCourseGuid = useCalendarStore((state) => state.highlightedCourseGuid);
 	const setHighlightedCourse = useCalendarStore((state) => state.setHighlightedCourse);
 	const clearHighlightedCourse = useCalendarStore((state) => state.clearHighlightedCourse);
@@ -294,7 +307,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 									<button
 										type='button'
 										className={styles.removeButton}
-										onClick={() => removeCourse(course.key)}
+										onClick={(event) => onRemoveClick(event, course.key)}
 										aria-label={`Remove ${code}`}
 										title={`Remove ${code}`}
 									>
