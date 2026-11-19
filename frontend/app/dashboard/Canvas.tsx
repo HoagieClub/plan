@@ -309,14 +309,16 @@ export function Canvas({
 	// A failed save puts the course back where it was (`from`), unless it was moved again since
 	const revertMove = useCallback((id: string, from: UniqueIdentifier, to: UniqueIdentifier) => {
 		setItems((current) => {
-			const where =
-				Object.keys(current).find(
-					(key) => key !== SEARCH_RESULTS_ID && current[key].includes(id)
-				) ?? SEARCH_RESULTS_ID;
-			if (where !== String(to)) {
+			const toSemester = to !== SEARCH_RESULTS_ID;
+			const moved = toSemester ? current[to].includes(id) : !(current[from] ?? []).includes(id);
+			// Moved again since (or already back): leave it
+			if (!moved || (toSemester && from !== SEARCH_RESULTS_ID && current[from].includes(id))) {
 				return current;
 			}
-			const next = { ...current, [where]: current[where].filter((item) => item !== id) };
+			const next = { ...current };
+			if (toSemester) {
+				next[to] = next[to].filter((item) => item !== id);
+			}
 			if (from !== SEARCH_RESULTS_ID) {
 				next[from] = [...next[from], id];
 			}
