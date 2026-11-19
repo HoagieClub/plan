@@ -15,7 +15,8 @@
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"check": "npm run lint:strict && npm run format:check && npm run type-check",
-		"type-check": "tsc --noEmit"
+		"type-check": "tsc --noEmit",
+		"test": "bun test"
 	},
 	"dependencies": {
 		"@auth0/nextjs-auth0": "^4.0.2",

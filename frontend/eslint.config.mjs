@@ -181,6 +181,14 @@ const eslintConfig = [
 			'spaced-comment': ['error', 'always', { markers: ['/'] }],
 		},
 	},
+
+	// node:test's describe/it return promises the runner tracks
+	{
+		files: ['**/*.test.ts'],
+		rules: {
+			'@typescript-eslint/no-floating-promises': 'off',
+		},
+	},
 ];
 
 export default eslintConfig;
