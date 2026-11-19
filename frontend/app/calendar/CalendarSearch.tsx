@@ -102,6 +102,8 @@ function focusSelectedTab() {
 	);
 }
 
+// Keyboard activations of Undo this soon after a keyboard remove are the same key held down
+const HELD_KEY_GUARD_MS = 500;
 const searchCache = new LRUCache<string, Course[]>({
 	maxSize: 50,
 	entryExpirationTimeInMS: 1000 * 60 * 60 * 24,
@@ -967,7 +969,19 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						<button
 							type='button'
 							className='rounded px-2 py-0.5 text-sm font-semibold text-sky-200 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
-							onClick={() => undo?.run()}
+							// After a keyboard remove, focus moves here so Undo can be reached at all
+							autoFocus={undo?.fromKeyboard}
+							onClick={(event) => {
+								// A held Enter repeats onto this button: ignore that, not a real press
+								if (
+									event.detail === 0 &&
+									undo?.fromKeyboard &&
+									Date.now() - (undo.at ?? 0) < HELD_KEY_GUARD_MS
+								) {
+									return;
+								}
+								undo?.run();
+							}}
 						>
 							Undo
 						</button>

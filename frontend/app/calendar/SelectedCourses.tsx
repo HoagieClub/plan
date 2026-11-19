@@ -90,7 +90,8 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 			return;
 		}
 		lastRemoveAt.current = now;
-		removeCourse(key);
+		// detail 0: Enter or Space, so the Undo that follows takes focus
+		removeCourse(key, { fromKeyboard: event.detail === 0 });
 	};
 	const highlightedCourseGuid = useCalendarStore((state) => state.highlightedCourseGuid);
 	const setHighlightedCourse = useCalendarStore((state) => state.setHighlightedCourse);

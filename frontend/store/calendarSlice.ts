@@ -62,13 +62,14 @@ interface CalendarStore extends RecentSearchesSlice {
 	loading: boolean;
 	eventsLoading: boolean;
 	// The last remove or section change, undoable for a few seconds ("Removed COS 226 · Undo")
-	undo: { message: string; run: () => void } | null;
+	// fromKeyboard: the remove was a keyboard press, so the Undo button takes focus (`at`: when)
+	undo: { message: string; run: () => void; fromKeyboard?: boolean; at?: number } | null;
 	clearUndo: () => void;
 
 	loadCourses: (semester: string) => Promise<void>; // Loads courses for a given semester
 	setCalendarSearchResults: (results: Course[]) => void; // Sets search results
 	addCourse: (course: Course) => Promise<void>; // Fetches course details and adds all candidate sections to selectedCourses
-	removeCourse: (sectionKey: string) => void; // Removes all instances of a course from selectedCourses and selectedSections
+	removeCourse: (sectionKey: string, options?: { fromKeyboard?: boolean }) => void; // Removes all instances of a course from selectedCourses and selectedSections
 	// Activates a selected section (`undoable: false` for the undo itself)
 	activateSection: (event: OldCalendarEvent, options?: { undoable?: boolean }) => void;
 	setError: (error: string | null) => void;
@@ -511,7 +512,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		});
 	},
 
-	removeCourse: (sectionKey) => {
+	removeCourse: (sectionKey, { fromKeyboard = false } = {}) => {
 		const name = get().activeCalendarName;
 		if (!name) {
 			return;
@@ -568,6 +569,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		const undo = {
 			message: `Removed ${removedCode}`,
 			run: () => restoreCourse(get, set, name, term, removedEvents),
+			fromKeyboard,
+			at: Date.now(),
 		};
 		set({ undo });
 
