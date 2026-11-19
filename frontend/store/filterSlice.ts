@@ -77,8 +77,14 @@ export const useFilterStore = create<FilterState>()(
 		{
 			name: 'filter-settings',
 			// Time/day and fits-schedule filters reset on refresh (decided for PLAN-12): a filter
-			// forgotten from an earlier visit would silently hide courses from every search
-			partialize: ({ timeDayFilter: _time, fitsScheduleFilter: _fits, ...rest }) => rest,
+			// forgotten from an earlier visit would silently hide courses from every search. The
+			// filter modal's open state is never persisted (an open modal must not reopen on load).
+			partialize: ({
+				timeDayFilter: _time,
+				fitsScheduleFilter: _fits,
+				showPopup: _popup,
+				...rest
+			}) => rest,
 		}
 	)
 );
