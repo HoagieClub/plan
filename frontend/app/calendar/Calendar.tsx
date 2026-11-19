@@ -85,7 +85,10 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 	const courseSlots = useCourseSlots(termFilter);
 	const highlightedCourseGuid = useCalendarStore((state) => state.highlightedCourseGuid);
 	const previewCourse = useCalendarStore((state) => state.previewCourse);
-	const showLoading = useCalendarStore((state) => state.eventsLoading || !state.activeCalendarName);
+	// No calendar yet means loading, unless loading the calendars failed (the alert says so)
+	const showLoading = useCalendarStore(
+		(state) => state.eventsLoading || (!state.activeCalendarName && !state.saveError?.fromLoad)
+	);
 
 	const today: Date = new Date();
 	const weekStart: Date = startOfWeek(today, { weekStartsOn: 1 });
