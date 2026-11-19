@@ -73,7 +73,7 @@ import {
 	timeRangeError,
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
-import { withoutAddedCourses } from '@/utils/searchResults';
+import { addedCourseCodes, withoutAddedCourses } from '@/utils/searchResults';
 import { type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { termsInverse } from '@/utils/terms';
 
@@ -601,6 +601,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		[calendarSearchResults, termEvents]
 	);
 	const hiddenCount = calendarSearchResults.length - shownResults.length;
+	// "Fits my week" names them in one line above the results
+	const alreadyOn = useMemo(
+		() => (hiddenCount > 0 ? addedCourseCodes(calendarSearchResults, shownResults) : []),
+		[hiddenCount, calendarSearchResults, shownResults]
+	);
 	const shownMeta =
 		resultMeta && hiddenCount > 0
 			? {
@@ -1223,7 +1228,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				aria-label='Search results'
 			>
 				<div className='search-results'>
-					<CalendarSearchResults courses={shownResults} fitMode={fitsScheduleFilter} />
+					<CalendarSearchResults
+						courses={shownResults}
+						fitMode={fitsScheduleFilter}
+						alreadyOn={alreadyOn}
+					/>
 				</div>
 			</section>
 			<Snackbar

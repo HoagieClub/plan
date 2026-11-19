@@ -93,11 +93,14 @@ const SearchCardBadgeToggles: FC = () => {
 type CalendarSearchResultsProps = SearchResults & {
 	// "Fits my week" is on: fitting courses first, then the clashing ones, each with a note
 	fitMode?: boolean;
+	// With fitMode: the matches left out because they are already on the calendar
+	alreadyOn?: string[];
 };
 
 const CalendarSearchResults: FC<CalendarSearchResultsProps> = ({
 	courses = [],
 	fitMode = false,
+	alreadyOn = [],
 }) => {
 	const sortOrder = useSortStore((state) => state.sortOrder);
 	const hasRatings = useMemo(() => hasAnyRating(courses), [courses]);
@@ -133,6 +136,14 @@ const CalendarSearchResults: FC<CalendarSearchResultsProps> = ({
 
 	return (
 		<div className='flex min-h-0 flex-col' style={virtualize ? { height: '100%' } : undefined}>
+			{fitMode && alreadyOn.length > 0 && (
+				<p
+					className='m-0 shrink-0 truncate px-3 pt-2 text-xs text-gray-600'
+					title={alreadyOn.join(', ')}
+				>
+					Already on your week: {alreadyOn.join(', ')}
+				</p>
+			)}
 			{/* [Sort] [Rating]; sorting needs 2+ results and some ratings */}
 			{courses.length > 0 && (
 				<div className='flex shrink-0 items-center justify-between gap-2 px-2 py-1.5'>

@@ -61,3 +61,16 @@ export function groupByFit<T>(
 	}
 	return { fitting: [...fits, ...unchecked], clashing };
 }
+
+// "COS 226, ORF 245": the codes of the matches left out because they are already on the
+// calendar, once each, in result order
+export function addedCourseCodes(
+	results: readonly { guid: string; department_code: string; catalog_number: string | number }[],
+	shown: readonly { guid: string }[]
+): string[] {
+	const shownGuids = new Set(shown.map((course) => course.guid));
+	const codes = results
+		.filter((course) => !shownGuids.has(course.guid))
+		.map((course) => `${course.department_code} ${course.catalog_number}`);
+	return Array.from(new Set(codes));
+}
