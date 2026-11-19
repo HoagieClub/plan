@@ -24,6 +24,8 @@ export interface ExportSelection<T> {
 	/** Number of distinct courses in `sections` */
 	exportedCourseCount: number;
 	skipped: SkippedCourse[];
+	/** Courses with no meeting time at all (e.g. "COS 999"): nothing of them is in the file */
+	noMeetingTimes: string[];
 }
 
 // Any meeting with days counts: the first one can be a placeholder with no days
@@ -88,10 +90,21 @@ export function selectConfirmedSections<T extends ExportableEvent>(
 		return true;
 	});
 
+	// A course none of whose sections meets at a time (TBA, independent work)
+	const timedGuids = new Set(events.filter(hasMeetingTime).map((event) => event.course.guid));
+	const noMeetingTimes: string[] = [];
+	for (const event of events) {
+		const label = courseLabel(event);
+		if (!timedGuids.has(event.course.guid) && !noMeetingTimes.includes(label)) {
+			noMeetingTimes.push(label);
+		}
+	}
+
 	return {
 		sections,
 		exportedCourseCount: exportedGuids.size,
 		skipped: [...skippedByGuid.values()],
+		noMeetingTimes,
 	};
 }
 
@@ -119,8 +132,17 @@ export function describeSkippedCourses(skipped: readonly SkippedCourse[]): strin
 export function describeExport(selection: ExportSelection<unknown>): string {
 	const count = selection.exportedCourseCount;
 	const exported = `Exported ${count} ${count === 1 ? 'course' : 'courses'}.`;
-	if (selection.skipped.length === 0) {
-		return exported;
+	const skipped =
+		selection.skipped.length > 0 ? ` Skipped ${describeSkippedCourses(selection.skipped)}.` : '';
+	return `${exported}${skipped}${describeNoMeetingTimes(selection.noMeetingTimes)}`;
+}
+
+/** E.g. " COS 999 has no meeting times and isn't in the file." ('' for none) */
+export function describeNoMeetingTimes(labels: readonly string[]): string {
+	if (labels.length === 0) {
+		return '';
 	}
-	return `${exported} Skipped ${describeSkippedCourses(selection.skipped)}.`;
+	return labels.length === 1
+		? ` ${labels[0]} has no meeting times and isn't in the file.`
+		: ` ${joinWithAnd(labels)} have no meeting times and aren't in the file.`;
 }

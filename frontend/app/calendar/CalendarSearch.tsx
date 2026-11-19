@@ -49,6 +49,7 @@ import { distributionAreas } from '@/utils/distributionAreas';
 import { calendarExportFilename } from '@/utils/exportFilename';
 import {
 	describeExport,
+	describeNoMeetingTimes,
 	describeSkippedCourses,
 	selectConfirmedSections,
 } from '@/utils/exportSelection';
@@ -491,9 +492,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			setExportNotice({
 				severity: 'info',
 				message:
-					selection.skipped.length > 0
+					(selection.skipped.length > 0
 						? `There is nothing to export yet: ${describeSkippedCourses(selection.skipped)}.`
-						: 'There is nothing to export yet. Add a course with a meeting time to this calendar first.',
+						: 'There is nothing to export yet. Add a course with a meeting time to this calendar first.') +
+					describeNoMeetingTimes(selection.noMeetingTimes),
 			});
 			return;
 		}
@@ -528,7 +530,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			window.URL.revokeObjectURL(url);
 
 			setExportNotice(
-				selection.skipped.length > 0
+				selection.skipped.length > 0 || selection.noMeetingTimes.length > 0
 					? { severity: 'info', message: describeExport(selection) }
 					: { severity: 'success', message: 'Successfully exported your calendar!' }
 			);
