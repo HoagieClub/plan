@@ -316,6 +316,9 @@
 .cal-tabs__item {
 	display: inline-flex;
 	flex-shrink: 0;
+	/* Never wider than the strip less its 16px scroll padding on each side, so a long name
+	   (cut with an ellipsis) still shows its start and the selected tab's pencil on a phone */
+	max-width: calc(100% - 32px);
 	align-items: stretch;
 	border-bottom: 2px solid transparent;
 }
@@ -344,9 +347,15 @@
 	cursor: pointer;
 }
 
+	min-width: 0;
 .cal-tab {
 	padding: 0 10px;
 }
+.cal-tab__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
 
 .cal-tabs__item:hover .cal-tab {
 	color: #0f172a;

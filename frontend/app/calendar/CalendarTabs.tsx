@@ -173,7 +173,7 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 								onKeyDown={onTabKeyDown}
 								title={calendar.name}
 							>
-								{calendar.name}
+								<span className='cal-tab__label'>{calendar.name}</span>
 							</button>
 						</span>
 					);
