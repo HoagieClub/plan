@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import time as dtime
+from itertools import groupby
 from re import IGNORECASE, compile
 
 from django.db.models import Prefetch, Q
@@ -44,6 +45,8 @@ GRADING_OPTIONS = {
 # A search with no text but with filters can match a whole term's catalog. Cap what we
 # serialize; the response says when it was cut so the UI can ask for more text.
 FILTER_ONLY_RESULT_LIMIT = 500
+# Accepted values of the sort parameter (None: the default course-number order)
+SORT_OPTIONS = (None, "rating")
 # Longer search text is cut before any parsing (course codes and titles are far shorter)
 MAX_QUERY_CHARS = 200
 
@@ -77,7 +80,59 @@ def normalize_title(title):
 	return " ".join((title or "").split()).casefold()
 
 
-def attach_terms(serialized_courses, course_objects, max_term=None):
+def offering_rows(course_objects):
+	"""Every offering of these courses (course_id, guid, rating, title), newest first: one query."""
+	course_ids = [c.course_id for c in course_objects]
+	return list(
+		Course.objects.filter(course_id__in=course_ids)
+		.values_list("course_id", "guid", "quality_of_course", "title")
+		.order_by("-guid")
+	)
+
+
+def ratings_by_course(rows):
+	"""course_id -> [(term_code, rating, normalized title)] for rated offerings, newest first."""
+	ratings: dict[str, list[tuple[str, float, str]]] = {}
+	for course_id, guid, rating, title in rows:
+		if guid and rating:  # None and 0 both mean "no rating"
+			ratings.setdefault(course_id, []).append((guid[:4], rating, normalize_title(title)))
+	return ratings
+
+
+def effective_rating(course_id, guid, title, own_rating, ratings):
+	"""The rating search shows, and its term (see attach_terms); (None, None) when there is none."""
+	own_term = (guid or "")[:4]
+	if own_rating:
+		return own_rating, own_term or None
+	own_title = normalize_title(title)
+	for term_code, past_rating, past_title in ratings.get(course_id, []):
+		# The newest rating from this offering's term or before (never a later one),
+		# from an offering with the same title
+		if (not own_term or term_code <= own_term) and past_title == own_title:
+			return past_rating, term_code
+	return None, None
+
+
+def natural_key(text):
+	"""Sort key that orders numbers by value ("COS 99" before "COS 126"), case-insensitively."""
+	key = []
+	for is_digit, chars in groupby(text or "", str.isdigit):
+		part = "".join(chars)
+		key.append((1, int(part), "") if is_digit else (0, 0, part.casefold()))
+	return key
+
+
+def sort_by_rating(courses, ratings):
+	"""High to low by the rating the cards show (with the earlier-term fallback), unrated last, ties by code."""
+
+	def key(course):
+		rating, _ = effective_rating(course.course_id, course.guid, course.title, course.quality_of_course, ratings)
+		return (rating is None, -(rating or 0), natural_key(course.crosslistings))
+
+	return sorted(courses, key=key)
+
+
+def attach_terms(serialized_courses, course_objects, max_term=None, rows=None):
 	"""Bulk-fetch each course's offerings and add ``terms``, ``rating`` and ``rating_term``.
 
 	One query for all results (no N+1): every offering's guid and rating, newest first.
@@ -97,43 +152,24 @@ def attach_terms(serialized_courses, course_objects, max_term=None):
 	    course_objects: The Course instances that were serialized.
 	    max_term: Optional term code. If given, later terms are left out, so a
 	        search filtered to a term lists that term and the ones before it.
+	    rows: ``offering_rows(course_objects)`` when the caller already has them (sort=rating).
 
 	"""
-	course_ids = [c.course_id for c in course_objects]
-	rows = (
-		Course.objects.filter(course_id__in=course_ids)
-		.values_list("course_id", "guid", "quality_of_course", "title")
-		.order_by("-guid")
-	)
+	if rows is None:
+		rows = offering_rows(course_objects)
 	terms_map: dict[str, list[str]] = {}
-	# course_id -> [(term_code, rating, normalized title)] for rated offerings, newest first
-	ratings_map: dict[str, list[tuple[str, float, str]]] = {}
-	for course_id, guid, rating, title in rows:
-		if not guid:
+	for course_id, guid, _rating, _title in rows:
+		if not guid or (max_term and guid[:4] > str(max_term)):
 			continue
-		term_code = guid[:4]
-		if rating:  # None and 0 both mean "no rating"
-			ratings_map.setdefault(course_id, []).append((term_code, rating, normalize_title(title)))
-		if max_term and term_code > str(max_term):
-			continue
-		terms_map.setdefault(course_id, []).append(term_code)
+		terms_map.setdefault(course_id, []).append(guid[:4])
+	ratings_map = ratings_by_course(rows)
 	result = []
 	for item in serialized_courses:
 		item = dict(item)
 		item["terms"] = terms_map.get(item["course_id"], [])
-		own_term = (item.get("guid") or "")[:4]
-		rating, rating_term = item.get("quality_of_course") or None, own_term or None
-		if rating is None:
-			rating_term = None
-			own_title = normalize_title(item.get("title"))
-			for term_code, past_rating, past_title in ratings_map.get(item["course_id"], []):
-				# The newest rating from this offering's term or before (never a later one),
-				# from an offering with the same title
-				if (not own_term or term_code <= own_term) and past_title == own_title:
-					rating, rating_term = past_rating, term_code
-					break
-		item["rating"] = rating
-		item["rating_term"] = rating_term
+		item["rating"], item["rating_term"] = effective_rating(
+			item["course_id"], item.get("guid"), item.get("title"), item.get("quality_of_course"), ratings_map
+		)
 		result.append(item)
 	return result
 
@@ -278,6 +314,8 @@ def search_courses(request):
 	    no_conflict_with: ``id:<calendar id>`` of the user's calendar; keep courses that fit around
 	        its committed sections.
 	    include_sections: 1/true/yes adds each result's term sections and meetings (CourseSearchSerializer).
+	    sort: ``rating`` orders by the rating the cards show, high to low, unrated last (PLAN-53).
+	        Applied before the result cap. Default: the department-aware course-number order.
 
 	With no ``course`` text, results come only with a schedule filter, capped at
 	FILTER_ONLY_RESULT_LIMIT (``truncated`` says if more matched).
@@ -295,6 +333,9 @@ def search_courses(request):
 	days_str = request.GET.get("days", None)
 	no_conflict_with = (request.GET.get("no_conflict_with") or "").strip()
 	include_sections = request.GET.get("include_sections", "").lower() in TRUTHY_PARAM_VALUES
+	sort = request.GET.get("sort") or None
+	if sort not in SORT_OPTIONS:
+		return JsonResponse({"error": "Invalid sort. Use sort=rating or leave it out."}, status=400)
 
 	try:
 		schedule_filter = build_schedule_filter(start_time_str, end_time_str, days_str)
@@ -321,6 +362,7 @@ def search_courses(request):
 		grading_options,
 		schedule_filter=schedule_filter,
 		include_sections=include_sections,
+		sort=sort,
 	)
 
 
@@ -379,6 +421,7 @@ def search_courses_helper(
 	days_str=None,
 	schedule_filter=None,
 	include_sections=False,
+	sort=None,
 ):
 	"""Run a course search. ``schedule_filter`` wins over the raw start/end/days strings.
 
@@ -478,15 +521,20 @@ def search_courses_helper(
 
 		truncated = False
 		total = len(courses)
-		if not has_text:
+		rows = None
+		if sort == "rating":
+			# Before the cap, so a capped search returns the top-rated courses
+			rows = offering_rows(courses)
+			courses = sort_by_rating(courses, ratings_by_course(rows))
+		elif not has_text:
 			courses.sort(key=lambda c: c.crosslistings or "")
-			if total > FILTER_ONLY_RESULT_LIMIT:
-				courses = courses[:FILTER_ONLY_RESULT_LIMIT]
-				truncated = True
+		if not has_text and total > FILTER_ONLY_RESULT_LIMIT:
+			courses = courses[:FILTER_ONLY_RESULT_LIMIT]
+			truncated = True
 
 		serialized_courses = serializer_class(courses, many=True)
-		with_terms = attach_terms(serialized_courses.data, courses, term)
-		sorted_data = sorted(with_terms, key=make_sort_key(dept))
+		with_terms = attach_terms(serialized_courses.data, courses, term, rows=rows)
+		sorted_data = with_terms if sort == "rating" else sorted(with_terms, key=make_sort_key(dept))
 		payload = {"courses": sorted_data}
 		if truncated:
 			payload["truncated"] = True
