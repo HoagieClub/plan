@@ -1041,15 +1041,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 	const modalContent =
 		isClient && showPopup ? (
-			<FilterModal
-				setShowPopup={setShowPopup}
-				setDistributionFilters={setLocalDistributionFilters}
-				setLevelFilter={handleLocalLevelFilterChange}
-				setGradingFilter={handleLocalGradingFilterChange}
-				handleSave={handleSave}
-				handleCancel={handleCancel}
-				fitScreen
-			>
+			<FilterModal fitScreen>
 				<div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
 					{/* Time first, as in the PLAN-10 Figma */}
 					<div className='lg:col-span-2'>
