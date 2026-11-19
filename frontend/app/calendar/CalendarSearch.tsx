@@ -894,9 +894,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				<Modal label='Create new calendar' onClose={() => setShowCreateModal(false)}>
 					<div className='flex flex-col gap-4'>
 						<div className='text-center'>
-							<h1 className='text-center text-3xl font-bold'>
+							<h2 className='text-center text-3xl font-bold'>
 								Create <span style={{ color: '#7f23cf' }}>New Calendar</span>
-							</h1>
+							</h2>
 							<hr className='mt-2 border-b-2 border-black' />
 						</div>
 						<label htmlFor='calendar-name-input' className='text-lg font-bold'>
@@ -968,9 +968,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				>
 					<div className='flex flex-col gap-4'>
 						<div className='text-center'>
-							<h1 className='text-center text-3xl font-bold'>
+							<h2 className='text-center text-3xl font-bold'>
 								Edit <span style={{ color: '#7f23cf' }}> Calendar</span>
-							</h1>
+							</h2>
 							<hr className='mt-2 border-b-2 border-black' />
 						</div>
 						<label htmlFor='calendar-name-input' className='text-lg font-bold'>
