@@ -164,6 +164,16 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const nameCheck = checkCalendarName(newScheduleName);
 	const [showEditModal, setShowEditModal] = useState(false);
 	const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
+	// Another calendar of this term already has the name (checked here before asking the server)
+	const nameTaken =
+		nameCheck.ok &&
+		schedules.some(
+			(s) => s.name === nameCheck.name && !(showEditModal && s.id === editingSchedule?.id)
+		);
+	const nameOk = nameCheck.ok && !nameTaken;
+	const nameError = nameTaken
+		? `You already have a calendar named "${nameCheck.name}".`
+		: (nameCheck.error ?? null);
 	const [activeScheduleId, setActiveScheduleId] = useState<string | null>(null);
 	const [scheduleActionPending, setScheduleActionPending] = useState(false);
 	// Mirrors scheduleActionPending synchronously so a second click lands in the same
@@ -630,7 +640,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			const updated = await renameCalendar(schedule.name, newName, Number(termFilter));
 			if (!updated) {
 				setActionError(
-					`Could not rename to "${newName}". A schedule with that name may already exist.`
+					`Could not rename to "${newName}". A calendar with that name may already exist.`
 				);
 				return;
 			}
@@ -897,7 +907,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							}}
 							onKeyDown={(e) => {
 								// Enter creates, as the Create button would
-								if (e.key === 'Enter' && !scheduleActionPending && nameCheck.ok) {
+								if (e.key === 'Enter' && !scheduleActionPending && nameOk) {
 									e.preventDefault();
 									void handleCreateSchedule();
 								}
@@ -907,10 +917,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
 							// Invalid only once something was typed (an empty new field is not an error yet)
-							aria-invalid={newScheduleName !== '' && !nameCheck.ok}
+							aria-invalid={newScheduleName !== '' && !nameOk}
 							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
-						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
+						<CalendarNameHint name={newScheduleName} error={nameError} />
 
 						<div className='flex justify-center gap-10'>
 							<button
@@ -932,10 +942,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									fontWeight: 'bold',
 									padding: '8px 40px',
 									borderRadius: '10px',
-									opacity: scheduleActionPending || !nameCheck.ok ? 0.5 : 1,
+									opacity: scheduleActionPending || !nameOk ? 0.5 : 1,
 								}}
 								onClick={handleCreateSchedule}
-								disabled={scheduleActionPending || !nameCheck.ok}
+								disabled={scheduleActionPending || !nameOk}
 							>
 								Create
 							</button>
@@ -973,7 +983,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							inert={confirmingDelete || undefined}
 							onKeyDown={(e) => {
 								// Enter saves the new name, as the Save button would
-								if (e.key === 'Enter' && !scheduleActionPending && nameCheck.ok) {
+								if (e.key === 'Enter' && !scheduleActionPending && nameOk) {
 									e.preventDefault();
 									void handleUpdateSchedule(editingSchedule);
 								}
@@ -983,10 +993,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
 							// Invalid only once something was typed (an empty new field is not an error yet)
-							aria-invalid={newScheduleName !== '' && !nameCheck.ok}
+							aria-invalid={newScheduleName !== '' && !nameOk}
 							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
-						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
+						<CalendarNameHint name={newScheduleName} error={nameError} />
 
 						{confirmingDelete ? (
 							<div
@@ -1079,10 +1089,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									fontWeight: 'bold',
 									padding: '8px 40px',
 									borderRadius: '10px',
-									opacity: scheduleActionPending || !nameCheck.ok ? 0.5 : 1,
+									opacity: scheduleActionPending || !nameOk ? 0.5 : 1,
 								}}
 								onClick={() => handleUpdateSchedule(editingSchedule)}
-								disabled={scheduleActionPending || !nameCheck.ok}
+								disabled={scheduleActionPending || !nameOk}
 							>
 								Save
 							</button>
