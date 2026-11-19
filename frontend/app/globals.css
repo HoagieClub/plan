@@ -183,3 +183,9 @@
 html body {
 	font-family: var(--font-poppins), 'Poppins', sans-serif;
 }
+
+/* Joy UI components use these font variables (MUI Material gets Poppins from MuiTheme.tsx) */
+:root {
+	--joy-fontFamily-body: var(--font-poppins), 'Poppins', sans-serif;
+	--joy-fontFamily-display: var(--font-poppins), 'Poppins', sans-serif;
+}
