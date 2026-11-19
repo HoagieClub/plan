@@ -153,7 +153,7 @@
 	}
 }
 
-/* The dashboard's three columns: search, semesters, requirements. Below 900px the
+/* The dashboard's three columns: search, semesters, requirements. Below 1000px the
    requirements move to a full-width row underneath, so the semesters keep room for two
    readable chips per row; below 640px search and semesters stack too. */
 .dashboardRow {
@@ -171,7 +171,7 @@
 	min-width: calc(240px + 1vw);
 }
 
-@media screen and (max-width: 899px) {
+@media screen and (max-width: 999px) {
 	.dashboardRow {
 		flex-wrap: wrap;
 	}
