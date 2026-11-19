@@ -83,6 +83,9 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 							src={photos[currentPage]}
 							alt={`Step ${currentPage + 1}`}
 							fill
+							// Served as is: the login middleware also matches /calendar_search.png, and the
+							// image optimizer has no session, so an optimized copy came back as a 400
+							unoptimized
 							style={{ objectFit: 'contain' }}
 							priority={currentPage === 0}
 							sizes='(max-width: 768px) 100vw, 65vw'
