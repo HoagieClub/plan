@@ -278,8 +278,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		await (writeQueues.get(name) ?? Promise.resolve());
 		const events = await getCalendarEvents(name, Number(semester));
 
-		// The active calendar changed while we were fetching; drop this stale response
-		if (get().activeCalendarName !== name) {
+		// The active calendar changed while we were fetching (also a rename back to the same
+		// name: the id differs); drop this stale response
+		if (get().activeCalendarName !== name || get().activeCalendarId !== calendarId) {
 			// A newer loadCourses owns eventsLoading unless no calendar is active at all
 			if (!get().activeCalendarName) {
 				set({ loading: false, eventsLoading: false });
