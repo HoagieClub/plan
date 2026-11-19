@@ -10,14 +10,18 @@ export interface RecentSearchesSlice {
 
 export const RECENT_SEARCHES_MAX = 5;
 
-// Newest first, at most five; the same query in another case replaces the older one
+// Two searches are the same when they differ only in case or spacing ("COS 126", "cos126")
+const sameSearchKey = (query: string) => query.replace(/\s+/g, '').toLowerCase();
+
+// Newest first, at most five; the same query in another case or spacing replaces the older one
 export function computeAddRecentSearch(current: string[], query: string): string[] {
-	const trimmed = query.trim().slice(0, 120);
+	// Runs of spaces or tabs are kept as one space
+	const trimmed = query.trim().replace(/\s+/g, ' ').slice(0, 120);
 	if (!trimmed) {
 		return current;
 	}
-	const lower = trimmed.toLowerCase();
-	return [trimmed, ...current.filter((item) => item.toLowerCase() !== lower)].slice(
+	const key = sameSearchKey(trimmed);
+	return [trimmed, ...current.filter((item) => sameSearchKey(item) !== key)].slice(
 		0,
 		RECENT_SEARCHES_MAX
 	);
