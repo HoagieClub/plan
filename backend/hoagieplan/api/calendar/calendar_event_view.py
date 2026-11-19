@@ -270,6 +270,10 @@ class CalendarEventView(APIView):
 
 		# class_section are L01, C01, P01, etc.
 		class_section: str = request.data.get("classSection")
+		# The state the client wants (true: pick this section, false: unpick). Setting it, not
+		# toggling, keeps two tabs or devices from inverting each other's picks; without it
+		# (older clients) the section toggles as before
+		wanted = request.data.get("chosen")
 		user_inst = request.user
 
 		try:
@@ -317,6 +321,20 @@ class CalendarEventView(APIView):
 		is_active_single = len(active_sections) <= sections_per_grouping
 
 		events_to_update: List[CalendarEvent] = []
+		if isinstance(wanted, bool):
+			with transaction.atomic():
+				for section in events_for_course:
+					if section.section.class_type != clicked_event.section.class_type:
+						continue
+					is_clicked = section.section.id == clicked_event.section.id
+					# Picked: only this section stays, chosen. Unpicked: every option shows again.
+					section.is_active = is_clicked if wanted else True
+					section.is_chosen = is_clicked and wanted
+					events_to_update.append(section)
+				if events_to_update:
+					CalendarEvent.objects.bulk_update(events_to_update, ["is_active", "is_chosen"])
+			return Response({"detail": "Updated events."}, status=status.HTTP_200_OK)
+
 		with transaction.atomic():
 			for section in events_for_course:
 				# Section that was clicked
