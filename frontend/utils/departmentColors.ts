@@ -1,4 +1,4 @@
-import type { UniqueIdentifier } from '@dnd-kit/core';
+// Department colors; only the course details popover uses them
 
 export const departmentColors: Record<string, string> = {
 	AAS: '#ff5f6d',
@@ -113,58 +113,3 @@ export const departmentColors: Record<string, string> = {
 	WRI: '#1e9600',
 	WWS: '#667eea',
 };
-
-function lightenColor(hex: string): string {
-	let color = hex.startsWith('#') ? hex.slice(1) : hex;
-
-	if (color.length === 3) {
-		color = color
-			.split('')
-			.map((ch) => ch + ch)
-			.join('');
-	}
-
-	const r = parseInt(color.substring(0, 2), 16);
-	const g = parseInt(color.substring(2, 4), 16);
-	const b = parseInt(color.substring(4, 6), 16);
-
-	const lighten = (channel: number) => Math.round(channel + (255 - channel) * 0.25);
-	const rLight = lighten(r);
-	const gLight = lighten(g);
-	const bLight = lighten(b);
-
-	const toHex = (num: number) => num.toString(16).padStart(2, '0');
-
-	return `#${toHex(rLight)}${toHex(gLight)}${toHex(bLight)}`;
-}
-
-export const getDepartmentGradient = (departmentCode: string, angle: number) => {
-	const color = departmentColors[departmentCode];
-	if (!color) {
-		return 'linear-gradient(135deg, #000000, #FFFFFF)';
-	}
-	const colors = [color, lightenColor(color)];
-	return `linear-gradient(${angle}deg, ${colors[0]}, ${colors[1]})`;
-};
-
-export function getPrimaryColor(id: UniqueIdentifier) {
-	const dept = String(id).split('|')[1].slice(0, 3).toUpperCase();
-	const gradient = getDepartmentGradient(dept, 90);
-
-	// Extract the first color
-	const colors = gradient.split(',');
-	const firstColor = colors[1]?.trim();
-
-	return firstColor;
-}
-
-export function getSecondaryColor(id: UniqueIdentifier) {
-	const dept = String(id).split('|')[1].slice(0, 3).toUpperCase();
-	const gradient = getDepartmentGradient(dept, 90);
-
-	// Extract the second color
-	const colors = gradient.split(',');
-	const secondColor = colors[2]?.trim().split(')')[0];
-
-	return secondColor;
-}
