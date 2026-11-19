@@ -20,10 +20,11 @@ interface CalendarGridProps {
 	onEventClick: (event: CalendarEvent) => void;
 }
 
+// Hour labels: "8 AM", "12 PM" (no ":00", so the narrow column reads less crowded)
 const formatHour = (hour: number): string => {
 	const formattedHour: number = hour % 12 || 12;
 	const period: string = hour < 12 ? 'AM' : 'PM';
-	return `${formattedHour}:00 ${period}`;
+	return `${formattedHour} ${period}`;
 };
 
 const NO_PREVIEW: CalendarEvent[] = [];
