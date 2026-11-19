@@ -77,7 +77,14 @@
 .search-icon .icon {
 	width: 16px;
 	height: 16px;
-	color: #9ca3af;
+	color: #6b7280;
+}
+
+/* Placeholder text counts as text (WCAG 1.4.3). Tailwind's default (gray-400) is 2.54:1 on
+   white; gray-500 is 4.83:1 */
+.search-input::placeholder {
+	color: #6b7280;
+	opacity: 1;
 }
 
 .search-input {
@@ -124,15 +131,16 @@
 	background-color: #f3f4f6;
 }
 
+/* Icons that identify a control need 3:1 (WCAG 1.4.11): gray-500, 4.83:1 on white */
 .search-settings-button .icon {
 	width: 1.25rem;
 	height: 1.25rem;
-	color: #9ca3af;
+	color: #6b7280;
 	transition: color 0.2s;
 }
 
 .search-settings-button:hover .icon {
-	color: #6b7280;
+	color: #4b5563;
 }
 
 .search-results {
