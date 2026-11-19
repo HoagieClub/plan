@@ -270,7 +270,8 @@ const About = () => {
 							</div>
 							<div className='mt-16'>
 								<h2 className='mb-4 text-center text-3xl font-bold text-black'>Founding Team</h2>
-								<div className='flex justify-center gap-4 overflow-auto'>
+								{/* Wraps like the team leads above: centered and scrollable clipped the first card */}
+								<div className='flex flex-wrap justify-center gap-4'>
 									{foundingTeam.map((member) => (
 										<TeamMemberCard key={member.name} member={member} />
 									))}
