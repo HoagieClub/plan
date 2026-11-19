@@ -7,7 +7,7 @@ import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPo
 import useCalendarStore, { useTermCommittedMeetings } from '@/store/calendarSlice';
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import type { Course } from '@/types';
-import { describeConflicts, evaluateCourseFit } from '@/utils/calendarConflicts';
+import { describeCourseFit, evaluateCourseFit } from '@/utils/calendarConflicts';
 import { courseCode, getCourseLook, getLevelColors, preferredSlot } from '@/utils/courseColors';
 import { courseRating } from '@/utils/courseRating';
 import {
@@ -45,12 +45,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 	const fit = useMemo(() => evaluateCourseFit(course, committed), [course, committed]);
 
 	// Not shown on the card: read out with the "+" button (aria-describedby)
-	let conflictText = '';
-	if (fit?.status === 'conflicts') {
-		conflictText = describeConflicts(fit.conflictsWith, fit.conflictsWith.length);
-	} else if (fit?.status === 'partial') {
-		conflictText = `Some sections ${describeConflicts(fit.conflictsWith, fit.conflictsWith.length).toLowerCase()}. Fits with ${fit.fittingSections.join(', ')}.`;
-	}
+	const conflictText = describeCourseFit(fit);
 
 	const cancelHover = () => {
 		window.clearTimeout(hoverTimer.current);
