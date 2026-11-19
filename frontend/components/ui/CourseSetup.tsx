@@ -2,6 +2,14 @@ import { type FC } from 'react';
 
 import { getSectionColor } from '@/utils/sectionColors';
 
+// "1 Lab", "2 Labs", "2 Classes" (it read "2 Classs")
+function plural(count: number, type: string): string {
+	if (count === 1) {
+		return type;
+	}
+	return /(s|sh|ch|x|z)$/i.test(type) ? `${type}es` : `${type}s`;
+}
+
 interface CourseSetupItem {
 	class_type: string;
 	count: number;
@@ -33,8 +41,7 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 					>
 						{courseSetup.map((item, idx) => (
 							<span key={item.class_type}>
-								{item.count} {item.class_type}
-								{item.count > 1 ? 's' : ''}
+								{item.count} {plural(item.count, item.class_type)}
 								{idx < courseSetup.length - 1 ? ', ' : ''}
 							</span>
 						))}
