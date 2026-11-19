@@ -284,6 +284,15 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Enter') {
+				// Enter on a button (Close, Mark Satisfied) is that button's; and with no course
+				// list yet (loading, error, none) there is nothing to search for
+				const hasCourses =
+					(explanation?.sorted_course_list?.length ?? 0) +
+						(explanation?.sorted_dept_sample_list?.length ?? 0) >
+					0;
+				if (event.target instanceof HTMLButtonElement || !hasCourses) {
+					return;
+				}
 				event.preventDefault();
 				event.stopPropagation();
 				handleSearch();
@@ -302,7 +311,7 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 		return () => {
 			document.removeEventListener('keydown', handleKeyDown);
 		};
-	}, [showPopup, handleCancel, handleSearch]);
+	}, [showPopup, handleCancel, handleSearch, explanation]);
 
 	// True when the requirement has nothing to show: no explanation, deadline, areas or courses.
 	const explanationIsEmpty =
