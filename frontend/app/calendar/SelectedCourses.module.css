@@ -1,4 +1,7 @@
 .container {
+	/* Positioned, so the rows' screen-reader text (.sr-only, absolute) is contained and
+	   clipped here; otherwise it sat at the page level and made the whole page scroll */
+	position: relative;
 	display: flex;
 	flex: 0 0 auto;
 	flex-direction: column;

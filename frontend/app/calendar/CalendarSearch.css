@@ -1,5 +1,7 @@
 /* Sidebar boxes: search controls, then results (content height, max to the grid bottom) */
 .calendar-search {
+	/* Positioned for the same reason as Selected Courses: contain the cards' .sr-only text */
+	position: relative;
 	display: flex;
 	flex: 0 1 auto;
 	flex-direction: column;
