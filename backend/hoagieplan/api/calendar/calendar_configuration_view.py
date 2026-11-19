@@ -64,6 +64,8 @@ class CalendarConfigurationView(APIView):
 		else:
 			# Fetch all calendars associated with the user
 			queryset = CalendarConfiguration.objects.filter(user=user_inst).prefetch_related(_CALENDAR_EVENTS_PREFETCH)
+		# Creation order, so the tabs keep their places from one load to the next
+		queryset = queryset.order_by("id")
 
 		serializer = CalendarConfigurationSerializer(queryset, many=True)
 		return Response(serializer.data)
