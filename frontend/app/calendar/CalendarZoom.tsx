@@ -20,6 +20,8 @@ import {
 	useState,
 } from 'react';
 
+import { Bars3Icon, MagnifyingGlassPlusIcon } from '@heroicons/react/16/solid';
+
 import {
 	DAY_HEADER_PX,
 	HOURS_SHOWN,
@@ -173,20 +175,25 @@ interface CalendarZoomControlProps {
 	onChange: (zoom: CalendarZoom) => void;
 }
 
-/** Compact segmented control, "Full day" / "Zoom", with tooltips. */
+/**
+ * Segmented control, "Full day" / "Zoomed". The selected segment is solid app blue with white
+ * text (6.6:1, and 6.6:1 against the white track, WCAG 1.4.11); the track has a #64748b
+ * outline (4.8:1 against the page). Unselected text #334155 is 10.4:1 on white.
+ */
 export const CalendarZoomControl: FC<CalendarZoomControlProps> = ({ zoom, onChange }) => {
-	const option = (value: CalendarZoom, label: string, hint: string) => (
+	const option = (value: CalendarZoom, label: string, hint: string, Icon: typeof Bars3Icon) => (
 		<button
 			type='button'
 			aria-pressed={zoom === value}
 			title={hint}
 			onClick={() => onChange(value)}
-			className={`rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#093e70] ${
+			className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#093e70] ${
 				zoom === value
-					? 'bg-white font-semibold text-slate-900 shadow-sm'
-					: 'text-slate-600 hover:text-slate-900'
+					? 'bg-[#2952cc] font-semibold text-white'
+					: 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
 			}`}
 		>
+			<Icon className='h-3.5 w-3.5' aria-hidden='true' />
 			{label}
 		</button>
 	);
@@ -195,10 +202,15 @@ export const CalendarZoomControl: FC<CalendarZoomControlProps> = ({ zoom, onChan
 		<div
 			role='group'
 			aria-label='Calendar zoom'
-			className='flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5'
+			className='flex shrink-0 gap-0.5 rounded-lg border border-slate-500 bg-white p-0.5'
 		>
-			{option('fit', 'Full day', 'Fit the whole day (8 AM–11 PM), no scrolling')}
-			{option('comfortable', 'Zoom', 'Bigger blocks; scroll inside the calendar')}
+			{option('fit', 'Full day', 'Fit the whole day (8 AM–11 PM), no scrolling', Bars3Icon)}
+			{option(
+				'comfortable',
+				'Zoomed',
+				'Bigger blocks; scroll inside the calendar',
+				MagnifyingGlassPlusIcon
+			)}
 		</div>
 	);
 };
