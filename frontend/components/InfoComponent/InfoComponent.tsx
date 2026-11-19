@@ -145,7 +145,7 @@ export const InfoComponent: FC<InfoComponentProps> = ({ value }) => {
 	};
 
 	const modalContent = showPopup ? (
-		<Modal>
+		<Modal label='Course details'>
 			<div
 				className={styles.modal}
 				style={{
