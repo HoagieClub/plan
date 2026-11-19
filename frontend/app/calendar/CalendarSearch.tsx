@@ -48,7 +48,9 @@ import useCalendarStore, {
 } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import { useSortStore } from '@/store/sortSlice';
+import useUserSlice from '@/store/userSlice';
 import type { Course, Filter } from '@/types';
+import { readAccountItem, takeUnkeyedItem, writeAccountItem } from '@/utils/accountStorage';
 import { announce } from '@/utils/announce';
 import {
 	CALENDAR_NAME_MAX,
@@ -144,23 +146,23 @@ function invert(obj: TermMap): TermMap {
 	return Object.fromEntries(Object.entries(obj).map(([key, value]) => [value, key]));
 }
 
-// The calendar last opened for each term, so a reload reopens it (falls back to the first)
-const activeCalendarKey = (term: string) => `hoagieplan.activeCalendar.${term}`;
+// The calendar last opened for each term, per signed-in account and by id (a rename keeps
+// it), so a reload reopens it (falls back to the first). Before, it was saved by name and for
+// every account alike: that value is read once, by the first account to load the term.
+const activeCalendarKey = (term: string) => `hoagieplan.activeCalendarId.${term}`;
+const legacyActiveCalendarKey = (term: string) => `hoagieplan.activeCalendar.${term}`;
 
-function readActiveCalendar(term: string): string | null {
-	try {
-		return window.localStorage.getItem(activeCalendarKey(term));
-	} catch {
-		return null;
+function findRememberedCalendar(list: Schedule[], term: string): Schedule | undefined {
+	const id = readAccountItem(activeCalendarKey(term), null);
+	if (id !== null) {
+		return list.find((c) => c.id === id);
 	}
+	const legacyName = takeUnkeyedItem(legacyActiveCalendarKey(term));
+	return legacyName === null ? undefined : list.find((c) => c.name === legacyName);
 }
 
-function rememberActiveCalendar(term: string, name: string) {
-	try {
-		window.localStorage.setItem(activeCalendarKey(term), name);
-	} catch {
-		// Storage blocked: the first calendar opens next time
-	}
+function rememberActiveCalendar(term: string, id: string) {
+	writeAccountItem(activeCalendarKey(term), id);
 }
 
 // Live name counter (CALENDAR_NAME_MAX at most, in characters as the server counts them: an emoji
@@ -332,10 +334,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			loadCourses: state.loadCourses,
 		}))
 	);
-	// The recent searches saved in this browser, read after mount (none in the server render)
+	// The signed-in account's recent searches saved in this browser, read after mount (none in
+	// the server render) and again if the account changes
+	const netId = useUserSlice((state) => state.profile.netId);
 	useEffect(() => {
 		useCalendarStore.getState().loadRecentSearches();
-	}, []);
+	}, [netId]);
 
 	const {
 		termFilter,
@@ -505,7 +509,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			setActiveScheduleTerm(term);
 			useCalendarStore.getState().setActiveCalendarId(calendar.id);
 			setActiveCalendarName(calendar.name);
-			rememberActiveCalendar(term, calendar.name);
+			rememberActiveCalendar(term, calendar.id);
 			await loadCourses(term);
 		},
 		[setActiveCalendarName, loadCourses]
@@ -565,8 +569,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			const list = calendars.map((c) => ({ id: String(c.id), name: c.name }));
 			setSchedules(list);
 			// Reopen the calendar last used for this term, if it still exists
-			const remembered = readActiveCalendar(termFilter);
-			await selectCalendar(list.find((c) => c.name === remembered) ?? list[0], termFilter);
+			await selectCalendar(findRememberedCalendar(list, termFilter) ?? list[0], termFilter);
 		};
 
 		void loadCalendars();
@@ -1003,7 +1006,6 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			// Only touch the store if the renamed calendar is the active one
 			if (schedule.id === activeScheduleId) {
 				setActiveCalendarName(newName);
-				rememberActiveCalendar(termFilter, newName);
 			}
 			setNewScheduleName('');
 			setShowEditModal(false);

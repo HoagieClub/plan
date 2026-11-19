@@ -18,6 +18,7 @@ import { RecentSearches } from '@/components/RecentSearches';
 import { SortSelect } from '@/components/SortSelect';
 import { useFilterStore } from '@/store/filterSlice';
 import useSearchStore from '@/store/searchSlice';
+import useUserSlice from '@/store/userSlice';
 import type { Course, Filter } from '@/types';
 import { announce } from '@/utils/announce';
 import { distributionAreas, distributionAreasInverse } from '@/utils/distributionAreas';
@@ -73,10 +74,12 @@ export const Search: FC = () => {
 			setQuery('');
 		}
 	}, [requirementSearch]);
-	// The recent searches saved in this browser, read after mount (none in the server render)
+	// The signed-in account's recent searches saved in this browser, read after mount (none in
+	// the server render) and again if the account changes
+	const netId = useUserSlice((state) => state.profile.netId);
 	useEffect(() => {
 		useSearchStore.getState().loadRecentSearches();
-	}, []);
+	}, [netId]);
 
 	const {
 		distributionFilters,

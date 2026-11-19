@@ -1,3 +1,5 @@
+import { readAccountItem, writeAccountItem } from '@/utils/accountStorage';
+
 export interface RecentSearchesSlice {
 	recentSearches: string[];
 	addRecentSearch: (query: string) => void;
@@ -21,11 +23,9 @@ export function computeAddRecentSearch(current: string[], query: string): string
 	);
 }
 
-// Saved per search box (calendar, dashboard) in this browser; storage errors (private mode,
-// blocked storage) just mean the list is not remembered
-export function readRecentSearches(key: string): string[] {
+function parseRecentSearches(raw: string | null): string[] {
 	try {
-		const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+		const parsed: unknown = JSON.parse(raw ?? '[]');
 		return Array.isArray(parsed)
 			? parsed
 					.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
@@ -36,19 +36,18 @@ export function readRecentSearches(key: string): string[] {
 	}
 }
 
-function writeRecentSearches(key: string, searches: string[]): void {
-	try {
-		if (searches.length === 0) {
-			localStorage.removeItem(key);
-		} else {
-			localStorage.setItem(key, JSON.stringify(searches));
-		}
-	} catch {
-		// Not remembered; the list still works for this visit
-	}
+// Saved per search box (calendar, dashboard) and per signed-in account in this browser; a list
+// saved before lists were per account moves to the first account that reads it. Storage errors
+// (private mode, blocked storage) just mean the list is not remembered.
+export function readRecentSearches(key: string): string[] {
+	return parseRecentSearches(readAccountItem(key));
 }
 
-/** The recent-searches part of a zustand store, remembered under `key`. */
+function writeRecentSearches(key: string, searches: string[]): void {
+	writeAccountItem(key, searches.length === 0 ? null : JSON.stringify(searches));
+}
+
+/** The recent-searches part of a zustand store, remembered under `key` (per account). */
 export function recentSearchesActions(
 	key: string,
 	set: (fn: (state: RecentSearchesSlice) => Partial<RecentSearchesSlice>) => void
