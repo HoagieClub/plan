@@ -462,6 +462,7 @@ export function Canvas({
 	const [activeContainerId, setActiveContainerId] = useState<UniqueIdentifier | null>(null);
 	const lastOverId = useRef<UniqueIdentifier | null>(null);
 	const recentlyMovedToNewContainer = useRef(false);
+	const pointerOutside = useRef(false);
 	// isSortingContainer is legacy code, since we are not using sortable containers
 	const isSortingContainer = false;
 	const [overContainerId, setOverContainerId] = useState<UniqueIdentifier | null>(null);
@@ -478,6 +479,10 @@ export function Canvas({
 		(args) => {
 			// Start by finding any intersecting droppable
 			const pointerIntersections = pointerWithin(args);
+			// A pointer over no semester (and not the search list): letting go there cancels the
+			// move. Keyboard drags have no pointer and keep using the nearest box.
+			pointerOutside.current =
+				Boolean(args.pointerCoordinates) && pointerIntersections.length === 0;
 			const intersections =
 				pointerIntersections.length > 0
 					? // If there are droppables intersecting with the pointer, return those
@@ -633,6 +638,7 @@ export function Canvas({
 				onDragStart={({ active }) => {
 					const activeContainer = findContainer(active.id);
 
+					pointerOutside.current = false;
 					setActiveId(active.id);
 					setActiveContainerId(activeContainer ?? null);
 					setOverContainerId(activeContainer ?? null);
@@ -698,6 +704,9 @@ export function Canvas({
 				cancelDrop={() => {
 					if (coursesLoadError) {
 						nudgeAlert();
+						return true;
+					}
+					if (pointerOutside.current) {
 						return true;
 					}
 					return overContainerId === SEARCH_RESULTS_ID;
