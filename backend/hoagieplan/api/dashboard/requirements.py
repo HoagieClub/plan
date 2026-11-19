@@ -837,7 +837,12 @@ def update_transcript_courses(request):
 		return JsonResponse({"status": "error", "message": "Could not update your courses."}, status=500)
 
 
-def update_transcript_courses_helper(user_inst, data):
+def update_transcript_courses_helper(user_inst, data, unmatched=None):
+	"""Replace the user's planned courses with ``data``.
+
+	``unmatched``: transcript courses that could not be matched before this (reported with the
+	ones not found here).
+	"""
 	try:
 		missing_courses = []
 		semester_mapping = assign_sequential_semesters(data)
@@ -879,9 +884,14 @@ def update_transcript_courses_helper(user_inst, data):
 					# Create new UserCourses record
 					UserCourses.objects.create(user=user_inst, course=course_inst, semester=semester_number)
 
+		missing_courses = list(unmatched or []) + missing_courses
+		message = "Courses updated successfully"
+		if missing_courses:
+			count = len(missing_courses)
+			message += f". {count} course{'s' if count != 1 else ''} could not be matched."
 		response_data = {
 			"status": "success",
-			"message": "Courses updated successfully",
+			"message": message,
 			"processed_courses": len(data),
 			"missing_courses": missing_courses,
 		}

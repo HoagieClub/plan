@@ -16,7 +16,8 @@ import styles from './UploadModal.module.css';
 interface Upload {
 	isOpen: boolean;
 	onClose: () => void;
-	onSuccess: () => Promise<void>;
+	// `message` when some courses could not be matched (otherwise the default success text)
+	onSuccess: (message?: string) => Promise<void>;
 	onError: (error: string) => void;
 }
 
@@ -72,7 +73,14 @@ const Upload: React.FC<Upload> = ({ isOpen, onClose, onSuccess, onError }) => {
 			}
 
 			setSelectedFiles([]);
-			await onSuccess();
+			const missing = Array.isArray(responseData?.missing_courses)
+				? responseData.missing_courses.length
+				: 0;
+			await onSuccess(
+				missing > 0
+					? `Transcript uploaded. ${missing} course${missing === 1 ? '' : 's'} could not be matched.`
+					: undefined
+			);
 		} catch (error) {
 			console.error('Upload error:', error);
 			onError(error instanceof Error ? error.message : 'Upload failed');

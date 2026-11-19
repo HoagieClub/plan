@@ -51,7 +51,8 @@ def upload_file(request):
 
 	# Simulate an HTTP request with correct JSON structure
 	try:
-		response = update_transcript_courses_helper(request.user, transcript_output)
+		# The courses convert_to_guids could not match are reported in the success message too
+		response = update_transcript_courses_helper(request.user, transcript_output, unmatched=missing_courses)
 
 		print("✅ Transcript processed successfully")
 		return response
