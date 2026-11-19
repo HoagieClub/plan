@@ -1,10 +1,5 @@
-/**
- * Pure helpers for the weekly calendar: time parsing, grid rows, schedule
- * conflicts, pre-add "does this course fit" checks, and side-by-side layout.
- *
- * Nothing in here touches React or the store, so it can be tested directly
- * (see calendarConflicts.test.ts, run with `bun test`).
- */
+// Pure helpers for the weekly calendar: time parsing, grid rows, schedule conflicts,
+// pre-add "does this course fit" checks, and side-by-side layout (no React, no store).
 
 import type { CalendarEvent, Course, SearchSection } from '@/types';
 
@@ -77,11 +72,6 @@ export function formatMinutes12h(minutes: number): string {
 /** Grid row for a time. Same math the store has always used (10-minute rows, floored). */
 export function minutesToGridRow(minutes: number): number {
 	return Math.floor((minutes - GRID_START_HOUR * 60) / GRID_MINUTES_PER_ROW) + GRID_HEADER_ROWS;
-}
-
-/** Inverse of minutesToGridRow: the time at the top edge of a grid row. */
-export function gridRowToMinutes(row: number): number {
-	return (row - GRID_HEADER_ROWS) * GRID_MINUTES_PER_ROW + GRID_START_HOUR * 60;
 }
 
 /** "M,W" or "T, Th" to calendar columns. Weekend and unknown codes are skipped. */
@@ -206,14 +196,6 @@ export function unresolvedCourseGuids(events: readonly ChoiceEvent[]): Set<strin
 }
 
 /**
- * True when every section category of the course has a choice, or only one
- * option. Pass all of one course's events (hidden ones included).
- */
-export function isCourseResolved(courseEvents: readonly ChoiceEvent[]): boolean {
-	return categoryChoiceState(courseEvents).unresolved.size === 0;
-}
-
-/**
  * Keys of the visible blocks drawn striped ("not picked yet"), decided per SECTION TYPE:
  * every option of a type (lecture, precept, lab, ...) that has more than one option and
  * none picked. A picked section, or the only option of its type, is solid, even while
@@ -227,8 +209,6 @@ export function stripedEventKeys(events: readonly (ChoiceEvent & { key: string }
 		if (!event.isActive || !hasScheduledMeeting(event)) {
 			continue;
 		}
-		// Decided per section type: an option of a type still to pick is striped; a picked
-		// section or the only option of its type is solid, whatever the course's other types
 		if (!isCommittedEvent(event, singleOption)) {
 			striped.add(event.key);
 		}
