@@ -19,7 +19,8 @@ $course-color-transition: color 120ms ease;
 // Calendar card (CalendarCard.tsx): the original HoagiePlan card, kept in this one
 // section so the visual direction can be changed in one place. Colors come inline from
 // getCourseLook (utils/courseColors.ts), at one of four levels: L1 unpicked / L3 picked at
-// rest, L2 / L4 while the course is highlighted. Text passes WCAG AA on every level.
+// rest, L2 / L4 while the course is highlighted. Light theme: pastels with a dark same-hue
+// ink. Text passes WCAG AA (4.5:1) on every level.
 // ---------------------------------------------------------------------------
 .calendar-card {
 	position: relative;
@@ -33,7 +34,8 @@ $course-color-transition: color 120ms ease;
 	border: 0;
 	border-radius: $card-radius;
 	box-shadow: $card-shadow-rest;
-	color: #fff;
+	// Ink from the level (dark same-hue ink on pastels)
+	color: inherit;
 	font: inherit;
 	text-align: left;
 	cursor: pointer;
@@ -55,7 +57,7 @@ $course-color-transition: color 120ms ease;
 	}
 
 	// Highlighted course (its Selected Courses bar or one of its blocks is hovered/focused):
-	// every block moves up one level (L1 -> L2; L3 -> L4, today's solid with white text),
+	// every block moves up one level (L1 -> L2; L3 -> L4, a deeper pastel),
 	// raises 3px with the bigger shadow and gets a 1.5px outline in the course color at
 	// L3 - 0.15 L (--ring-color, set inline).
 	// No white lines anywhere. One shadow list: the outline first, the raise
@@ -71,6 +73,17 @@ $course-color-transition: color 120ms ease;
 	&:focus-visible {
 		outline: 2px solid #093e70;
 		outline-offset: 2px;
+	}
+
+	// Soft outline in a darker shade of the course color (--course-border, set inline),
+	// drawn over the fill so it never changes the card's size
+	&::after {
+		position: absolute;
+		inset: 0;
+		border: 1px solid var(--course-border, transparent);
+		border-radius: inherit;
+		content: '';
+		pointer-events: none;
 	}
 }
 
@@ -119,7 +132,7 @@ $course-color-transition: color 120ms ease;
 }
 
 // Unpicked (striped) blocks use the same text as picked ones: the course line bold, the time
-// line regular, no shadow. White passes 4.5:1 on both stripe parts (see courseColors.ts).
+// line regular, no shadow. The ink passes 4.5:1 on both stripe parts (see courseColors.ts).
 
 // Crowded slot: the chosen section stays solid while the options next to it are lighter
 // (striped); no check mark and no white line. It sits above its neighbours.

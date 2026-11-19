@@ -46,7 +46,7 @@ const shortTime = (time: string) => time.split(' ')[0];
 
 /**
  * One meeting of one section on the weekly grid: the original HoagiePlan card (the course's
- * gradient, white bold text, 8px radius, raise on hover). See Calendar.scss for the styles.
+ * gradient, bold course-ink text, 8px radius, raise on hover). See Calendar.scss for the styles.
  */
 const CalendarCard: FC<CalendarCardProps> = ({
 	event,
@@ -84,7 +84,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 		// The chosen section in a shared slot: solid next to the lighter (striped) options; it
 		// sits above them. No check mark; screen readers hear "Chosen section".
 		event.chosenInSharedSlot ? 'calendar-card--chosen' : '',
-		// Unpicked: white text on soft, low-contrast stripes (same weights as picked)
+		// Unpicked: the course ink on soft, low-contrast stripes (same weights as picked)
 		event.striped ? 'calendar-card--striped' : '',
 		isPreview ? 'calendar-card--preview' : '',
 		highlight === 'raised' ? 'calendar-card--raised' : '',
