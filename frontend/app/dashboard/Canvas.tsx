@@ -674,6 +674,7 @@ export function Canvas({
 											style={semesterStyle}
 											unstyled={minimal}
 											height={`calc(${containerGridHeight} / 4)`}
+											wholeRows
 										>
 											<SortableContext
 												items={items[containerId] || []}

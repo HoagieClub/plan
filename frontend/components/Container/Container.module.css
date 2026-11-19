@@ -36,6 +36,27 @@
 	overflow-y: auto; /* Adds vertical scrollbar to ul */
 }
 
+/* Semester boxes: whole rows only (the height is set from the chips); the rest scrolls, with an
+   always-visible scrollbar */
+.Container ul.wholeRows {
+	position: relative;
+	box-sizing: border-box;
+	flex-shrink: 0;
+	height: auto;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+/* "+2 more" under the last whole row */
+.Container .more {
+	align-self: flex-end;
+	margin: auto 8px 4px 0;
+	color: #475569;
+	font-size: 11px;
+	line-height: 14px;
+}
+
 .Container.placeholder {
 	justify-content: center;
 	align-items: center;
