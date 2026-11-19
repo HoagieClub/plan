@@ -782,6 +782,23 @@ export function Canvas({
 			nudgeAlert();
 			return;
 		}
+		// The chip goes away under the focus: on to the next chip's Remove, else the search box
+		const focused = document.activeElement;
+		const list = focused?.closest('ul');
+		const removeButtons = (root: Element) => [
+			...root.querySelectorAll<HTMLElement>('button[aria-label^="Remove "]'),
+		];
+		const index =
+			list && focused instanceof HTMLElement ? removeButtons(list).indexOf(focused) : -1;
+		if (index >= 0) {
+			requestAnimationFrame(() => {
+				const left = list?.isConnected ? removeButtons(list) : [];
+				(
+					left[Math.min(index, left.length - 1)] ??
+					document.querySelector<HTMLElement>('input[placeholder="Search courses"]')
+				)?.focus();
+			});
+		}
 		setItems((items) => ({
 			...items,
 			[SEARCH_RESULTS_ID]: searchIdsNotPlanned(plannedIds(items, value.toString()), searchResults),
