@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TrashIcon, XMarkIcon } from '@heroicons/react/20/solid';
 
 import useCalendarStore, {
+	CALENDAR_LOAD_FAILED,
 	useCourseSlots,
 	useTermConflicts,
 	useTermEvents,
@@ -81,6 +82,8 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 		[selectedCourses]
 	);
 	const removeCourse = useCalendarStore((state) => state.removeCourse);
+	const loadFailed = useCalendarStore((state) => state.error === CALENDAR_LOAD_FAILED);
+	const loadCourses = useCalendarStore((state) => state.loadCourses);
 	// One remove per gesture: the row below moves up under the pointer, so the second click of
 	// a double-click (or a click right after) must not remove it too. Undo covers the rest.
 	const lastRemoveAt = useRef(0);
@@ -261,7 +264,22 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 					</div>
 					{headerAction}
 				</div>
-				{uniqueCourses.length === 0 && <p className={styles.empty}>Courses you add appear here.</p>}
+				{uniqueCourses.length === 0 &&
+					(loadFailed ? (
+						// Not "courses you add appear here": the calendar did not load (also after Dismiss)
+						<p className={styles.empty} style={{ color: '#991b1b' }}>
+							This calendar didn&apos;t load.{' '}
+							<button
+								type='button'
+								className='font-semibold underline'
+								onClick={() => void loadCourses(termFilter)}
+							>
+								Try again
+							</button>
+						</p>
+					) : (
+						<p className={styles.empty}>Courses you add appear here.</p>
+					))}
 				{/* Plain DOM (a handful of courses), so the box can be as tall as its rows */}
 				<ul
 					id='selected-courses-list'

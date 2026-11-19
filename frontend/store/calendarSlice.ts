@@ -95,6 +95,8 @@ interface CalendarStore extends RecentSearchesSlice {
 }
 
 export const DEFAULT_CALENDAR_NAME = 'New Calendar';
+// `error` while the active calendar's events could not be loaded (not an empty calendar)
+export const CALENDAR_LOAD_FAILED = 'Failed to load calendar';
 
 // Converts 24-hour time "HH:MM:SS" to 12-hour time "H:MM AM/PM"
 const convertTo12HourFormat = (time24: string): string => {
@@ -323,7 +325,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			set((state) => ({
 				loading: false,
 				eventsLoading: false,
-				error: 'Failed to load calendar',
+				error: CALENDAR_LOAD_FAILED,
 				saveError: { ...saveErrorFor('load your calendar', takeLastFailure()), fromLoad: true },
 				// Not an empty schedule on screen (stress #35): what was there before stays
 				...(shown ? { selectedCourses: { ...state.selectedCourses, [semester]: shown } } : {}),
