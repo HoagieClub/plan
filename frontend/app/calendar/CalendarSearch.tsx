@@ -764,6 +764,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							void selectCalendar(schedule, termFilter);
 						}}
 						onEdit={(schedule) => {
+							// A confirm left open by another way of closing must not greet this calendar
+							setConfirmingDelete(false);
 							setEditingSchedule(schedule);
 							setNewScheduleName(schedule.name);
 							setShowEditModal(true);
