@@ -70,6 +70,7 @@ export function SortableItem({
 						disabled={disabled}
 						ref={disabled ? undefined : setNodeRef}
 						value={cleanId}
+						inListItem
 						dragging={isDragging}
 						sorting={isSorting}
 						handle={handle && !disabled}

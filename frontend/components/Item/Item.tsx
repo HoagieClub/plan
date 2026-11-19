@@ -37,6 +37,9 @@ export type Props = {
 	// popover instead of guessing from the (possibly multi-crosslisting) label.
 	course?: Course;
 	onRemove?(): void;
+	// The chip's list item already comes from its row (the virtualized search results): its own
+	// <li> is then not a list item (role none), as it has no list of its own
+	inListItem?: boolean;
 };
 
 export const Item = memo(
@@ -63,6 +66,7 @@ export const Item = memo(
 				transform,
 				value,
 				wrapperStyle,
+				inListItem,
 				...props
 			},
 			ref
@@ -92,6 +96,7 @@ export const Item = memo(
 
 			return (
 				<li
+					role={inListItem ? 'none' : undefined}
 					className={cn(
 						styles.Wrapper,
 						fadeIn && styles.fadeIn,
