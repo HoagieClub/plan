@@ -329,7 +329,7 @@ const About = () => {
 										href='https://www.tigerpath.io/'
 										target='_blank'
 										rel='noopener noreferrer'
-										className='text-blue-500 underline hover:text-blue-700'
+										className='text-blue-700 underline hover:text-blue-800'
 									>
 										TigerPath
 									</a>
@@ -344,7 +344,7 @@ const About = () => {
 										href='https://club.hoagie.io'
 										target='_blank'
 										rel='noopener noreferrer'
-										className='font-semibold text-blue-500 underline hover:text-blue-700'
+										className='font-semibold text-blue-700 underline hover:text-blue-800'
 									>
 										Hoagie Club
 									</a>
