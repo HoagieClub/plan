@@ -908,7 +908,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						<div className='flex justify-center gap-10'>
 							<button
 								style={{
-									backgroundColor: '#9ca3af',
+									backgroundColor: '#4b5563', // gray-600: white text 7.6:1 (was #9ca3af, 2.5:1)
 									color: 'white',
 									fontWeight: 'bold',
 									padding: '8px 40px',
@@ -920,7 +920,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							</button>
 							<button
 								style={{
-									backgroundColor: '#10b981',
+									backgroundColor: '#047857', // emerald-700: 5.5:1 (was #10b981, 2.5:1)
 									color: 'white',
 									fontWeight: 'bold',
 									padding: '8px 40px',
@@ -1011,7 +1011,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						<div className='flex justify-center gap-5'>
 							<button
 								style={{
-									backgroundColor: '#9ca3af',
+									backgroundColor: '#4b5563', // gray-600: white text 7.6:1 (was #9ca3af, 2.5:1)
 									color: 'white',
 									fontWeight: 'bold',
 									padding: '8px 40px',
@@ -1023,7 +1023,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							</button>
 							<button
 								style={{
-									backgroundColor: '#fa3e3e',
+									backgroundColor: '#b91c1c', // red-700: 6.5:1 (was #fa3e3e, 3.6:1)
 									color: 'white',
 									fontWeight: 'bold',
 									padding: '8px 40px',
@@ -1037,7 +1037,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							</button>
 							<button
 								style={{
-									backgroundColor: '#1d9ade',
+									backgroundColor: '#0369a1', // sky-700: 5.9:1 (was #1d9ade, 3.1:1)
 									color: 'white',
 									fontWeight: 'bold',
 									padding: '8px 40px',
@@ -1051,7 +1051,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							</button>
 							<button
 								style={{
-									backgroundColor: '#10b981',
+									backgroundColor: '#047857', // emerald-700: 5.5:1 (was #10b981, 2.5:1)
 									color: 'white',
 									fontWeight: 'bold',
 									padding: '8px 40px',
