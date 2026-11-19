@@ -12,6 +12,8 @@ export interface SearchResultMeta {
 	truncated?: boolean;
 	// "No conflicts" was on but the server could not check the calendar, so these results are unfiltered
 	fitCheckFailed?: boolean;
+	// Matches left out because they are already on the calendar
+	alreadyAdded?: number;
 }
 
 interface CalendarScheduleFilterBarProps {
@@ -28,7 +30,9 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ 
 	const loading = useCalendarStore((state) => state.loading);
 
 	// Every search that ran says how many it found, "0 courses" included (meta is null otherwise)
-	const countText = meta ? resultCountText(meta.count, meta.total, meta.truncated) : null;
+	const countText = meta
+		? resultCountText(meta.count, meta.total, meta.truncated, meta.alreadyAdded)
+		: null;
 	const capped = Boolean(meta?.truncated && meta.total);
 
 	return (

@@ -130,6 +130,8 @@ function focusSelectedTab() {
 	);
 }
 
+const SEARCH_FAILED = 'Search failed. Please try again.';
+
 // Keyboard activations of Undo this soon after a keyboard remove are the same key held down
 const HELD_KEY_GUARD_MS = 500;
 const searchCache = new LRUCache<string, Course[]>({
@@ -401,6 +403,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				if (seq !== searchSeqRef.current) {
 					return;
 				}
+				// A search works again: an earlier search failure is no longer news
+				if (useCalendarStore.getState().saveError?.fromSearch) {
+					useCalendarStore.getState().setSaveError(null);
+				}
+				setActionError((shown) => (shown === SEARCH_FAILED ? null : shown));
 				setCalendarSearchResults(data.courses);
 				setResultMeta({
 					count: data.courses.length,
@@ -427,9 +434,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						useCalendarStore.getState().setSaveError({
 							message: failureMessage('search', failure),
 							sessionExpired: failure.sessionExpired,
+							fromSearch: true,
 						});
 					} else {
-						setActionError('Search failed. Please try again.');
+						setActionError(SEARCH_FAILED);
 					}
 				}
 			} finally {
@@ -593,6 +601,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		resultMeta && hiddenCount > 0
 			? {
 					...resultMeta,
+					alreadyAdded: hiddenCount,
 					count: Math.max(0, resultMeta.count - hiddenCount),
 					total: resultMeta.total ? Math.max(0, resultMeta.total - hiddenCount) : resultMeta.total,
 				}

@@ -21,8 +21,19 @@ export function withoutAddedCourses<T extends ResultCourse>(
 }
 
 // The result count under the search box: "12 courses", or for a capped text-free search
-// (the backend returns the first 500) "First 500 of 1,234"
-export function resultCountText(count: number, total?: number, truncated?: boolean): string {
+// (the backend returns the first 500) "First 500 of 1,234". When every match is already on the
+// calendar it says so, rather than "0 courses" (which reads as "not offered")
+export function resultCountText(
+	count: number,
+	total?: number,
+	truncated?: boolean,
+	alreadyAdded = 0
+): string {
+	if (count === 0 && alreadyAdded > 0) {
+		return alreadyAdded === 1
+			? 'Already on this calendar'
+			: `All ${alreadyAdded} already on this calendar`;
+	}
 	if (truncated && total) {
 		return `First ${count.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`;
 	}

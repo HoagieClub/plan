@@ -41,10 +41,12 @@ import { recentSearchesActions, type RecentSearchesSlice } from './recentSearche
 
 // fromLoad: the failure was loading the calendar (cleared once a load of it succeeds)
 // retry: what the alert's retry button runs instead of reloading the calendar's events
+// fromSearch: a search failed (cleared once a search works again)
 export type SaveError = {
 	message: string;
 	sessionExpired: boolean;
 	fromLoad?: boolean;
+	fromSearch?: boolean;
 	retry?: () => void;
 };
 
