@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState, type FC } from 'react';
 
 import {
 	Autocomplete,
+	type AutocompleteRenderGetTagProps,
 	AutocompleteOption,
+	Chip,
+	ChipDelete,
 	FormLabel,
 	Input,
 	Button as JoyButton,
@@ -17,6 +20,24 @@ import type { MajorMinorType, ProfileProps } from '@/types';
 import { CERTIFICATE_OPTIONS, MAJOR_OPTIONS, MINOR_OPTIONS } from '@/utils/programs';
 
 import { isOptionEqual, smartSearch } from './MajorMinorSearch';
+
+// Joy's default chips, with a name on each delete button ("Remove COS"); the default had none
+function renderNamedTags(tags: MajorMinorType[], getTagProps: AutocompleteRenderGetTagProps) {
+	return tags.map((item, index) => {
+		const { key, ...tagProps } = getTagProps({ index });
+		return (
+			<Chip
+				key={key}
+				variant='soft'
+				color='neutral'
+				sx={{ minWidth: 0 }}
+				endDecorator={<ChipDelete {...tagProps} aria-label={`Remove ${item.code}`} />}
+			>
+				{item.code}
+			</Chip>
+		);
+	});
+}
 
 function generateClassYears() {
 	const currentYear = new Date().getFullYear();
@@ -217,6 +238,7 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 							handleMinorsChange(event, newMinors);
 						}}
 						getOptionLabel={(option: MajorMinorType) => option.code}
+						renderTags={renderNamedTags}
 						renderOption={(props, option) => {
 							// Determine if current minor 'option' is already selected by the user.
 							const isAlreadySelected = minors.some((minor) => minor.code === option.code);
@@ -264,6 +286,7 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 							handleCertificatesChange(event, newCertificates);
 						}}
 						getOptionLabel={(option: MajorMinorType) => option.code}
+						renderTags={renderNamedTags}
 						renderOption={(props, option) => {
 							// Determine if current certificate 'option' is already selected by the user.
 							const isAlreadySelected = certificates.some(
