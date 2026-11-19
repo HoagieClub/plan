@@ -232,13 +232,10 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 	never fail; a time/day search also needs one fitting section with a real meeting.
 	Reads the prefetched ``section_set`` so it never queries per course.
 	"""
-	if start_time is not None or end_time is not None:
-		# A missing bound takes #385's default (8:30 AM / 11 PM)
-		start_time = start_time or DEFAULT_START_TIME
-		end_time = end_time or DEFAULT_END_TIME
+	start_time, end_time = _with_default_bounds(start_time, end_time)
 	has_window = start_time is not None or end_time is not None or days is not None
 	others = [b for b in busy or [] if b.course_pk != course.pk]
-	sections = [s for s in course.section_set.all() if term_id is None or s.term_id is None or s.term_id == term_id]
+	sections = _term_sections(course, term_id)
 	if not sections:
 		return False
 
@@ -246,22 +243,45 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 	scheduled_fit = False
 	for section in sections:
 		class_type = section.class_type or "Unknown"
-		section_fits = True
-		scheduled = False
-		for meeting in section.classmeeting_set.all():
-			for slot in meeting_slots(meeting):
-				scheduled = True
-				if (
-					(start_time is not None and slot.start < start_time)
-					or (end_time is not None and slot.end > end_time)
-					or (days is not None and slot.day not in days)
-					or overlaps_busy(slot, others)
-				):
-					section_fits = False
+		section_fits, scheduled = _section_fit(section, start_time, end_time, days, others)
 		fits_by_type[class_type] = fits_by_type.get(class_type, False) or section_fits
 		scheduled_fit = scheduled_fit or (section_fits and scheduled)
 
 	return all(fits_by_type.values()) and (scheduled_fit or not has_window)
+
+
+def _with_default_bounds(start_time, end_time):
+	"""A missing bound takes #385's default (8:30 AM / 11 PM), when the other one is given."""
+	if start_time is None and end_time is None:
+		return None, None
+	return start_time or DEFAULT_START_TIME, end_time or DEFAULT_END_TIME
+
+
+def _term_sections(course, term_id):
+	"""The course's sections in the term (sections without a term always count)."""
+	return [s for s in course.section_set.all() if term_id is None or s.term_id is None or s.term_id == term_id]
+
+
+def _slot_fits(slot, start_time, end_time, days, others):
+	"""One meeting slot inside the window, on an allowed day and clear of the busy slots."""
+	return not (
+		(start_time is not None and slot.start < start_time)
+		or (end_time is not None and slot.end > end_time)
+		or (days is not None and slot.day not in days)
+		or overlaps_busy(slot, others)
+	)
+
+
+def _section_fit(section, start_time, end_time, days, others):
+	"""(every slot of the section fits, the section has at least one scheduled slot). TBA fits."""
+	section_fits = True
+	scheduled = False
+	for meeting in section.classmeeting_set.all():
+		for slot in meeting_slots(meeting):
+			scheduled = True
+			if not _slot_fits(slot, start_time, end_time, days, others):
+				section_fits = False
+	return section_fits, scheduled
 
 
 @dataclass
@@ -410,6 +430,79 @@ def _rated_then_unrated(conditions, prefetch_sections=False):
 	return with_rating + without_rating
 
 
+def parse_course_query(query):
+	"""Split search text into (dept, num, search_key): "COS226" -> ("COS", "226", "COS 226").
+
+	No regex splitting on user input: whitespace removed by str.split, and once an anchored,
+	bounded pattern has matched (three letters, then the number) the parts are plain slices.
+	"""
+	trimmed_query = "".join(query.split())[:MAX_QUERY_CHARS]
+	if DEPT_NUM_SUFFIX_REGEX.match(trimmed_query) or DEPT_NUM_REGEX.match(trimmed_query):
+		dept = trimmed_query[:3]
+		num = trimmed_query[3:]
+		return dept, num, dept + " " + num
+	if NUM_ONLY_REGEX.match(trimmed_query) or NUM_SUFFIX_ONLY_REGEX.match(trimmed_query):
+		return "", trimmed_query, trimmed_query
+	if trimmed_query:
+		return trimmed_query, "", trimmed_query
+	return "", "", ""
+
+
+def filter_conditions(term, distribution, levels, grading_options):
+	"""The term, distribution, level and grading filters as one Q. Invalid grading: SearchParamError."""
+	query_conditions = Q()
+
+	if term:
+		query_conditions &= Q(guid__startswith=term)
+
+	if distribution:
+		query_conditions &= distribution_condition(distribution)
+
+	if levels:
+		level_query = Q()
+		for level in levels.split(","):
+			level_query |= Q(catalog_number__startswith=level)
+		query_conditions &= level_query
+
+	if grading_options:
+		grading_filters = []
+		for grading in grading_options.split(","):
+			if grading not in GRADING_OPTIONS:
+				raise SearchParamError(f"Invalid grading '{grading}'. Use {', '.join(GRADING_OPTIONS)}.")
+			grading_filters += GRADING_OPTIONS[grading]
+		grading_query = Q()
+		for grading in grading_filters:
+			grading_query |= Q(grading_basis__iexact=grading)
+		query_conditions &= grading_query
+
+	return query_conditions
+
+
+def _results_payload(courses, has_text, sort, dept, term, serializer_class):
+	"""Sort, cap (text-free searches only) and serialize the matching courses."""
+	truncated = False
+	total = len(courses)
+	rows = None
+	if sort == "rating":
+		# Before the cap, so a capped search returns the top-rated courses
+		rows = offering_rows(courses)
+		courses = sort_by_rating(courses, ratings_by_course(rows))
+	elif not has_text:
+		courses.sort(key=lambda c: c.crosslistings or "")
+	if not has_text and total > FILTER_ONLY_RESULT_LIMIT:
+		courses = courses[:FILTER_ONLY_RESULT_LIMIT]
+		truncated = True
+
+	serialized_courses = serializer_class(courses, many=True)
+	with_terms = attach_terms(serialized_courses.data, courses, term, rows=rows)
+	sorted_data = with_terms if sort == "rating" else sorted(with_terms, key=make_sort_key(dept))
+	payload = {"courses": sorted_data}
+	if truncated:
+		payload["truncated"] = True
+		payload["total"] = total
+	return payload
+
+
 def search_courses_helper(
 	query,
 	term=None,
@@ -437,55 +530,12 @@ def search_courses_helper(
 	prefetch_sections = include_sections or schedule_filter.active
 
 	query = query or ""
-	# No regex splitting on user input: whitespace removed by str.split, and once an anchored,
-	# bounded pattern has matched (three letters, then the number) the parts are plain slices
-	trimmed_query = "".join(query.split())[:MAX_QUERY_CHARS]
-	if DEPT_NUM_SUFFIX_REGEX.match(trimmed_query) or DEPT_NUM_REGEX.match(trimmed_query):
-		dept = trimmed_query[:3]
-		num = trimmed_query[3:]
-		search_key = dept + " " + num
-	elif NUM_ONLY_REGEX.match(trimmed_query) or NUM_SUFFIX_ONLY_REGEX.match(trimmed_query):
-		dept = ""
-		num = trimmed_query
-		search_key = num
-	elif len(trimmed_query) > 0:
-		dept = trimmed_query
-		num = ""
-		search_key = dept
-	else:
-		dept = ""
-		num = ""
-		search_key = ""
-
+	dept, num, search_key = parse_course_query(query)
 	has_text = bool(search_key)
-	query_conditions = Q()
-
-	if term:
-		query_conditions &= Q(guid__startswith=term)
-
-	if distribution:
-		query_conditions &= distribution_condition(distribution)
-
-	if levels:
-		levels = levels.split(",")
-		level_query = Q()
-		for level in levels:
-			level_query |= Q(catalog_number__startswith=level)
-		query_conditions &= level_query
-
-	if grading_options:
-		grading_options = grading_options.split(",")
-		grading_filters = []
-		for grading in grading_options:
-			if grading not in GRADING_OPTIONS:
-				return JsonResponse(
-					{"error": f"Invalid grading '{grading}'. Use {', '.join(GRADING_OPTIONS)}."}, status=400
-				)
-			grading_filters += GRADING_OPTIONS[grading]
-		grading_query = Q()
-		for grading in grading_filters:
-			grading_query |= Q(grading_basis__iexact=grading)
-		query_conditions &= grading_query
+	try:
+		query_conditions = filter_conditions(term, distribution, levels, grading_options)
+	except SearchParamError as error:
+		return JsonResponse({"error": error.user_message}, status=400)
 
 	if not has_text and not schedule_filter.active:
 		# Nothing to search for: never dump the whole catalog
@@ -518,28 +568,7 @@ def search_courses_helper(
 		courses = schedule_filter.apply(_rated_then_unrated(filtered_query, prefetch_sections))
 		if not courses:
 			return JsonResponse({"courses": []})
-
-		truncated = False
-		total = len(courses)
-		rows = None
-		if sort == "rating":
-			# Before the cap, so a capped search returns the top-rated courses
-			rows = offering_rows(courses)
-			courses = sort_by_rating(courses, ratings_by_course(rows))
-		elif not has_text:
-			courses.sort(key=lambda c: c.crosslistings or "")
-		if not has_text and total > FILTER_ONLY_RESULT_LIMIT:
-			courses = courses[:FILTER_ONLY_RESULT_LIMIT]
-			truncated = True
-
-		serialized_courses = serializer_class(courses, many=True)
-		with_terms = attach_terms(serialized_courses.data, courses, term, rows=rows)
-		sorted_data = with_terms if sort == "rating" else sorted(with_terms, key=make_sort_key(dept))
-		payload = {"courses": sorted_data}
-		if truncated:
-			payload["truncated"] = True
-			payload["total"] = total
-		return JsonResponse(payload)
+		return JsonResponse(_results_payload(courses, has_text, sort, dept, term, serializer_class))
 	except Exception as e:
 		logger.error(f"An error occurred while searching for courses: {e}", exc_info=True)
 		return JsonResponse({"error": "Internal Server Error"}, status=500)
