@@ -153,6 +153,11 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 		update();
 		const observer = new ResizeObserver(update);
 		observer.observe(sidebar);
+		// The box itself: the list moves up when the "Courses you add appear here" line goes
+		// once the courses load, without the sidebar changing size (the max was 35px short)
+		if (sectionRef.current) {
+			observer.observe(sectionRef.current);
+		}
 		// The search box above can grow too (filter chips, the recent searches dropdown)
 		const searchBox = sidebar.querySelector<HTMLElement>('.calendar-search--controls');
 		if (searchBox) {
@@ -165,7 +170,13 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 		(height: number) => Math.round(Math.max(LIST_MIN_PX, Math.min(maxHeight, height))),
 		[maxHeight]
 	);
-	const defaultHeight = defaultRows * ROW_HEIGHT + LIST_PADDING;
+	// With no search results below, the default shows every row (up to the room there is)
+	// instead of the 40% share, which left a short list over an empty results box
+	const noResults = useCalendarStore((state) => state.calendarSearchResults.length === 0);
+	const allRowsHeight = Math.max(MIN_ROWS, uniqueCourses.length) * ROW_HEIGHT + LIST_PADDING;
+	const defaultHeight = noResults
+		? Math.min(maxHeight, Math.max(allRowsHeight, defaultRows * ROW_HEIGHT + LIST_PADDING))
+		: defaultRows * ROW_HEIGHT + LIST_PADDING;
 	// What is shown: the chosen height (clamped to the room there is now), or the default
 	const listHeight = chosenHeight === null ? null : clampHeight(chosenHeight);
 	const shownHeight = listHeight ?? defaultHeight;
