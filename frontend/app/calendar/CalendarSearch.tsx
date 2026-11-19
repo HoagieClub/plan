@@ -207,9 +207,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const undo = useCalendarStore((state) => state.undo);
 	const clearUndo = useCalendarStore((state) => state.clearUndo);
 	const [dialogFailure, setDialogFailure] = useState<DialogFailure | null>(null);
-	// A failed calendar action: an expired login or no connection goes to the page's alert
-	// strip (with "Log in" when needed) and into the open dialog; other failures keep their
-	// specific message here. Only a 400 means the name is taken (not a server error).
+	// A failed calendar action (always run from the Create / Edit dialog): an expired login or
+	// no connection is said inside the open dialog (with "Log in" when needed), not also in the
+	// page's alert strip behind it; other failures keep their specific message here. Only a 400
+	// means the name is taken (not a server error).
 	const reportActionFailure = (action: string, message: string, nameTakenMessage?: string) => {
 		const failure = takeLastFailure();
 		if (failure?.sessionExpired || failure?.status === null) {
@@ -221,6 +222,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		}
 		setDialogFailure(null);
 		setActionError(failure?.status === 400 && nameTakenMessage ? nameTakenMessage : message);
+	};
+	// A calendar action worked, so the login does too: an "expired" alert is stale now
+	const reportActionSuccess = () => {
+		setDialogFailure(null);
+		if (useCalendarStore.getState().saveError?.sessionExpired) {
+			useCalendarStore.getState().setSaveError(null);
+		}
 	};
 	const [localDistributionFilters, setLocalDistributionFilters] = useState<string[]>([]);
 	const [localGradingFilter, setLocalGradingFilter] = useState<string[]>([]);
@@ -640,6 +648,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				return;
 			}
 
+			reportActionSuccess();
 			const newSchedule = { id: String(created.id), name: created.name };
 			setSchedules((prev) => [...prev, newSchedule]);
 			setNewScheduleName('');
@@ -669,6 +678,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				return;
 			}
 
+			reportActionSuccess();
 			announce(`Deleted calendar ${schedule.name}`);
 			const deletedIndex = schedules.findIndex((s) => s.id === schedule.id);
 			const remaining = schedules.filter((s) => s.id !== schedule.id);
@@ -714,6 +724,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				return;
 			}
 
+			reportActionSuccess();
 			announce(`Duplicated calendar ${schedule.name} as ${duplicate.name}`);
 			const newSchedule = { id: String(duplicate.id), name: duplicate.name };
 			setSchedules((prev) => [...prev, newSchedule]);
@@ -755,6 +766,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				return;
 			}
 
+			reportActionSuccess();
 			setSchedules((prev) => prev.map((s) => (s.id === schedule.id ? { ...s, name: newName } : s)));
 
 			// Only touch the store if the renamed calendar is the active one
