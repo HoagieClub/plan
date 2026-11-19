@@ -19,7 +19,7 @@ $course-color-transition: color 120ms ease;
 // Calendar card (CalendarCard.tsx): the original HoagiePlan card, kept in this one
 // section so the visual direction can be changed in one place. Colors come inline from
 // getCourseLook (utils/courseColors.ts), at one of four levels: L1 unpicked / L3 picked at
-// rest, L2 / L4 while the course is highlighted. Light theme: pastels with a dark same-hue
+// rest, L2 / L4 while the course is highlighted. Light theme: mid-tones with a dark same-hue
 // ink. Text passes WCAG AA (4.5:1) on every level.
 // ---------------------------------------------------------------------------
 .calendar-card {
@@ -34,7 +34,7 @@ $course-color-transition: color 120ms ease;
 	border: 0;
 	border-radius: $card-radius;
 	box-shadow: $card-shadow-rest;
-	// Ink from the level (dark same-hue ink on pastels)
+	// Ink from the level (dark same-hue ink in the light theme)
 	color: inherit;
 	font: inherit;
 	text-align: left;
@@ -57,7 +57,7 @@ $course-color-transition: color 120ms ease;
 	}
 
 	// Highlighted course (its Selected Courses bar or one of its blocks is hovered/focused):
-	// every block moves up one level (L1 -> L2; L3 -> L4, a deeper pastel),
+	// every block moves up one level (L1 -> L2; L3 -> L4, a deeper mid-tone),
 	// raises 3px with the bigger shadow and gets a 1.5px outline in the course color at
 	// L3 - 0.15 L (--ring-color, set inline).
 	// No white lines anywhere. One shadow list: the outline first, the raise
