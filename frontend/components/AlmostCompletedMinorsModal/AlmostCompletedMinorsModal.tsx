@@ -188,7 +188,7 @@ export function useAlmostCompletedMinorsModal() {
 			return 'inline-block rounded-full px-3 py-1 text-xs text-white';
 		}
 		if (prereq === false) {
-			return 'inline-block rounded-full bg-red-500 px-3 py-1 text-xs text-white';
+			return 'inline-block rounded-full bg-red-600 px-3 py-1 text-xs text-white';
 		}
 		return 'inline-block rounded-full bg-gray-300 px-3 py-1 text-xs text-gray-700';
 	};

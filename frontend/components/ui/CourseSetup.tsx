@@ -84,7 +84,8 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 									<div
 										style={{
 											backgroundColor: config.lightColor ?? config.color + '99',
-											color: 'white',
+											// Dark ink on the light tint: about 8:1 (white was 1.8:1)
+											color: '#1f2937',
 											fontSize: '0.75rem',
 											padding: '3px 0',
 										}}

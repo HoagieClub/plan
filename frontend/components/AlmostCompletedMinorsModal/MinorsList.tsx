@@ -224,7 +224,7 @@ export function MinorsList({
 							<div className='mt-3 flex flex-wrap gap-2'>
 								<div
 									className={getPrereqClass(m.prereqFulfilled)}
-									style={m.prereqFulfilled === true ? { backgroundColor: '#56a265' } : {}}
+									style={m.prereqFulfilled === true ? { backgroundColor: '#3f7d4b' } : {}}
 								>
 									{getPrereqText(m.prereqFulfilled)}
 								</div>
