@@ -691,6 +691,74 @@ def omit_unused_course_fields(serialized_courses):
 	]
 
 
+# A group heading's "Search Courses" list is capped: a descendant with a distribution area can
+# match thousands of courses. Listed courses come first, then department samples, then area courses.
+GROUP_COURSE_LIMIT = 500
+
+
+def group_course_pks(req_inst):
+	"""Return the Course pks under a group heading (a requirement with sub-requirements), and whether more were left out.
+
+	From all its descendants: each one's course_list minus its own excluded_course_list (by
+	course_id), five sample courses per department in a dept_list, and the courses of dist_req
+	areas. One query per tree level plus a few for the lists; at most GROUP_COURSE_LIMIT pks, one
+	per course_id.
+	"""
+	descendants = []
+	level = [req_inst.id]
+	while level:
+		children = list(Requirement.objects.filter(parent_id__in=level).values("id", "dept_list", "dist_req"))
+		descendants.extend(children)
+		level = [child["id"] for child in children]
+	ids = [child["id"] for child in descendants]
+	if not ids:
+		return [], False
+
+	excluded = collections.defaultdict(set)
+	for requirement_id, course_id in Requirement.excluded_course_list.through.objects.filter(
+		requirement_id__in=ids
+	).values_list("requirement_id", "course__course_id"):
+		excluded[requirement_id].add(course_id)
+	ordered = []  # (course_id, pk), the first pk per course_id wins
+	for requirement_id, pk, course_id in (
+		Requirement.course_list.through.objects.filter(requirement_id__in=ids)
+		.order_by("course__course_id", "-course__guid")
+		.values_list("requirement_id", "course_id", "course__course_id")
+	):
+		if course_id not in excluded[requirement_id]:
+			ordered.append((course_id, pk))
+
+	depts = sorted(
+		{dept for child in descendants if child["dept_list"] for dept in ensure_list(oj.loads(child["dept_list"]))}
+	)
+	for dept in depts:
+		ordered.extend(
+			Course.objects.filter(department__code=dept)
+			.order_by("course_id", "-guid")
+			.values_list("course_id", "id")[:5]
+		)
+
+	areas = sorted(
+		{area for child in descendants if child["dist_req"] for area in ensure_list(oj.loads(child["dist_req"]))}
+	)
+	if areas:
+		query = Q()
+		for area in areas:
+			query |= Q(distribution_area_short__icontains=area)
+		ordered.extend(
+			Course.objects.filter(query)
+			.order_by("course_id", "-guid")
+			.distinct("course_id")
+			.values_list("course_id", "id")[: GROUP_COURSE_LIMIT + 1]
+		)
+
+	pks = {}
+	for course_id, pk in ordered:
+		pks.setdefault(course_id, pk)
+	more = len(pks) > GROUP_COURSE_LIMIT
+	return list(pks.values())[:GROUP_COURSE_LIMIT], more
+
+
 @api_view(["GET"])
 def requirement_info(request):
 	req_id = request.GET.get("reqId", "")
@@ -734,6 +802,16 @@ def requirement_info(request):
 				.order_by("course_id", "-guid")
 				.distinct("course_id")
 			)
+			# A group heading lists no courses of its own: search all the courses under it
+			if not req_inst.dept_list and not course_list.exists():
+				group_pks, more = group_course_pks(req_inst)
+				if more:
+					logger.info(f"requirement_info {req_id}: group course list capped at {GROUP_COURSE_LIMIT}")
+				course_list = (
+					Course.objects.select_related("department")
+					.prefetch_related("instructors")
+					.filter(id__in=group_pks)
+				)
 
 		course_list = list(course_list)
 		if course_list:
