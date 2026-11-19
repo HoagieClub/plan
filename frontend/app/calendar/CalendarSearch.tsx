@@ -139,6 +139,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const [openSuccessSnackBar, setOpenSuccessSnackBar] = useState(false);
 	const [openErrorSnackBar, setOpenErrorSnackBar] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
+	// Deleting a calendar asks first ("This can't be undone")
+	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const [localDistributionFilters, setLocalDistributionFilters] = useState<string[]>([]);
 	const [localGradingFilter, setLocalGradingFilter] = useState<string[]>([]);
 	const [localLevelFilter, setLocalLevelFilter] = useState<string[]>([]);
@@ -918,7 +920,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			)}
 
 			{showEditModal && editingSchedule && (
-				<Modal onClose={() => setShowEditModal(false)}>
+				<Modal
+					onClose={() => {
+						setConfirmingDelete(false);
+						setShowEditModal(false);
+					}}
+				>
 					<div className='flex flex-col gap-4'>
 						<div className='text-center'>
 							<h1 className='text-center text-3xl font-bold'>
@@ -942,6 +949,39 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
 
+						{confirmingDelete ? (
+							<div
+								role='alertdialog'
+								aria-labelledby='confirm-delete-title'
+								className='flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4'
+							>
+								<p id='confirm-delete-title' className='m-0 text-center font-semibold text-red-800'>
+									Delete &ldquo;{editingSchedule.name}&rdquo;? This can&apos;t be undone.
+								</p>
+								<div className='flex gap-3'>
+									<button
+										type='button'
+										autoFocus
+										className='rounded-lg bg-gray-500 px-6 py-2 font-bold text-white'
+										onClick={() => setConfirmingDelete(false)}
+									>
+										Keep it
+									</button>
+									<button
+										type='button'
+										className='rounded-lg bg-red-700 px-6 py-2 font-bold text-white disabled:opacity-50'
+										disabled={scheduleActionPending}
+										onClick={async () => {
+											await handleDeleteSchedule(editingSchedule);
+											setConfirmingDelete(false);
+										}}
+									>
+										Delete
+									</button>
+								</div>
+							</div>
+						) : null}
+
 						<div className='flex justify-center gap-5'>
 							<button
 								style={{
@@ -964,7 +1004,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									borderRadius: '10px',
 									opacity: schedules.length <= 1 || scheduleActionPending ? 0.5 : 1,
 								}}
-								onClick={() => handleDeleteSchedule(editingSchedule)}
+								onClick={() => setConfirmingDelete(true)}
 								disabled={schedules.length <= 1 || scheduleActionPending}
 							>
 								Delete
