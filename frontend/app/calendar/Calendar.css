@@ -216,35 +216,6 @@
 	height: 30px;
 }
 
-.top-tabs--semesters {
-	width: 100%;
-}
-
-.top-tabs--semesters .top-tabs__scroller {
-	flex: 1;
-	justify-content: space-between;
-	overflow: visible;
-}
-
-.top-tabs--semesters,
-.top-tabs--semesters .top-tabs__scroller {
-	gap: 2px;
-}
-
-/* Compact enough for "‹ F25 S26 F26 Spring 2027 F27 ›" in the narrowest sidebar (270px) */
-.top-tabs--semesters .top-tab {
-	height: 22px;
-	font-size: 11.5px;
-}
-
-.top-tabs--semesters .top-tab:not(.top-tab--icon) {
-	padding: 0 5px;
-}
-
-.top-tabs--semesters .top-tab--icon {
-	width: 20px;
-}
-
 /* From the sidebar's left edge (0.5vw, like the sidebar) to the page's right edge */
 .calendar-top-row__main {
 	display: flex;
@@ -268,58 +239,44 @@
 	margin-left: auto;
 }
 
-/* Tabs shared by the semester and calendar lines, styled like the top nav's tabs:
-   grey when unselected, light blue with blue text when selected */
-.top-tabs {
+/* Calendars: underline tabs on a white bar. Text #475569 (7.6:1); the selected tab bold
+   #1e3a8a (10.4:1) with a 2px #2952cc underline (6.6:1 against the bar, WCAG 1.4.11) */
+.cal-tabs {
 	display: flex;
-	align-items: center;
-	gap: 4px;
-	min-width: 0;
-}
-
-/* Trays: the calendar tabs and the semester entries each sit in a slim rounded
-   surface one step darker than the page (#ecf1f6 -> #e1e7ef), radius as the cards */
-.top-tabs--calendars,
-.top-tabs--semesters {
+	align-items: stretch;
 	box-sizing: border-box;
 	max-width: 100%;
-	padding: 3px;
+	min-width: 0;
+	height: 36px;
+	padding: 0 6px;
+	border-bottom: 1px solid #cbd5e1;
 	border-radius: 8px;
-	background-color: #e1e7ef;
+	background-color: #ffffff;
 }
 
-.top-tabs--calendars .top-tab {
-	height: 26px;
-}
-
-.top-tabs__scroller {
+.cal-tabs__scroller {
 	position: relative;
 	display: flex;
-	align-items: center;
-	gap: 4px;
+	align-items: stretch;
+	gap: 2px;
 	min-width: 0;
 	overflow-x: auto;
 	overflow-y: hidden;
 	white-space: nowrap;
-	scrollbar-width: thin;
-}
-
-/* The calendar tabs: soft fade edges where more tabs are scrolled out of view (no hard
-   cut), plus a little padding so the first and last tabs never touch the edge */
-.top-tabs--calendars .top-tabs__scroller {
-	padding: 0 4px;
+	scrollbar-width: none;
 	scroll-padding: 0 16px;
 }
 
-.top-tabs__scroller--fade-start {
+/* Soft fade edges where more tabs are scrolled out of view */
+.cal-tabs__scroller--fade-start {
 	mask-image: linear-gradient(to right, transparent, #000 20px);
 }
 
-.top-tabs__scroller--fade-end {
+.cal-tabs__scroller--fade-end {
 	mask-image: linear-gradient(to left, transparent, #000 20px);
 }
 
-.top-tabs__scroller--fade-start.top-tabs__scroller--fade-end {
+.cal-tabs__scroller--fade-start.cal-tabs__scroller--fade-end {
 	mask-image: linear-gradient(
 		to right,
 		transparent,
@@ -329,103 +286,133 @@
 	);
 }
 
-.top-tabs__item {
+.cal-tabs__item {
 	display: inline-flex;
 	flex-shrink: 0;
-	align-items: center;
+	align-items: stretch;
+	border-bottom: 2px solid transparent;
 }
 
-.top-tab {
+.cal-tabs__item:hover {
+	border-bottom-color: #94a3b8;
+	background-color: #f1f5f9;
+}
+
+.cal-tabs__item--selected,
+.cal-tabs__item--selected:hover {
+	border-bottom-color: #2952cc;
+	background-color: transparent;
+}
+
+.cal-tab,
+.cal-tab__pencil,
+.cal-tabs__add {
+	display: inline-flex;
+	align-items: center;
+	border: 0;
+	background: none;
+	color: #475569;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.cal-tab {
+	padding: 0 10px;
+}
+
+.cal-tabs__item:hover .cal-tab {
+	color: #0f172a;
+}
+
+.cal-tabs__item--selected .cal-tab,
+.cal-tab__pencil {
+	color: #1e3a8a;
+	font-weight: 600;
+}
+
+.cal-tab__pencil {
+	padding: 0 8px 0 0;
+}
+
+.cal-tabs__add {
+	flex-shrink: 0;
+	padding: 0 8px;
+}
+
+.cal-tabs__add:hover {
+	color: #0f172a;
+}
+
+/* Semesters: a segmented control. Segments #334155 on #e2e8f0 (8.4:1); the selected one
+   solid #2952cc with white text (6.6:1; 5.4:1 against the track) */
+.sem-switch {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	width: 100%;
+}
+
+.sem-switch__arrow {
 	display: inline-flex;
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
-	height: 28px;
-	padding: 0 10px;
+	width: 20px;
+	height: 26px;
 	border: 0;
 	border-radius: 4px;
-	/* Unselected: grey (theme gray200) with the nav's dark grey text (#474d66, 7.4:1) */
-	background-color: #f1f1f1;
-	color: #474d66;
-	/* The nav tabs' font (hoagie-ui theme fontFamilies.ui) */
-	font-family:
-		'Inter',
-		'SF UI Text',
-		-apple-system,
-		BlinkMacSystemFont,
-		'Segoe UI',
-		Roboto,
-		Helvetica,
-		Arial,
-		sans-serif;
-	font-size: 13px;
-	font-weight: 500;
-	white-space: nowrap;
-	cursor: pointer;
-	transition:
-		background-color 120ms ease,
-		color 120ms ease;
-}
-
-.top-tab:hover {
-	background-color: #e6e6e6;
-	color: #343434;
-}
-
-/* Selected: the top nav's active-tab pill (blue50 background), with blue600 text instead of
-   the nav's blue500: #3366ff on #ebf0ff is 4.11:1, below WCAG 1.4.3; #2952cc is 5.81:1.
-   Hover: #1f3d99 on #dce5ff, 7.64:1 */
-.top-tab[aria-current='true'],
-.top-tab--pencil {
-	background-color: #ebf0ff;
-	color: #2952cc;
-}
-
-.top-tab[aria-current='true']:hover,
-.top-tab--pencil:hover {
-	background-color: #dce5ff;
-	color: #1f3d99;
-}
-
-/* The selected calendar tab and its pencil read as one pill */
-.top-tab--joined {
-	border-top-right-radius: 0;
-	border-bottom-right-radius: 0;
-}
-
-.top-tab--pencil {
-	padding: 0 8px 0 4px;
-	border-top-left-radius: 0;
-	border-bottom-left-radius: 0;
-}
-
-.top-tab--icon {
-	width: 28px;
-	padding: 0;
-}
-
-/* The semester arrows: quiet, not blue */
-.top-tab--quiet {
-	background-color: transparent;
+	background: none;
 	color: #475569;
+	cursor: pointer;
 }
 
-.top-tab--quiet:hover {
-	background-color: #f1f5f9;
+.sem-switch__arrow:hover {
+	background-color: #e2e8f0;
 }
 
-.top-tab:disabled {
+.sem-switch__arrow:disabled {
 	opacity: 0.4;
 	cursor: default;
 }
 
-.top-tab:focus-visible {
-	outline: 2px solid #093e70;
-	outline-offset: 2px;
+.sem-switch__track {
+	display: flex;
+	flex: 1;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 8px;
+	background-color: #e2e8f0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.top-tab {
-		transition: none;
-	}
+.sem-switch__segment {
+	flex: 1;
+	height: 22px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: #334155;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.sem-switch__segment:hover {
+	background-color: #cbd5e1;
+}
+
+.sem-switch__segment[aria-checked='true'] {
+	background-color: #2952cc;
+	color: #ffffff;
+	font-weight: 600;
+}
+
+.cal-tab:focus-visible,
+.cal-tab__pencil:focus-visible,
+.cal-tabs__add:focus-visible,
+.sem-switch__arrow:focus-visible,
+.sem-switch__segment:focus-visible {
+	outline: 2px solid #093e70;
+	outline-offset: -2px;
+	border-radius: 4px;
 }

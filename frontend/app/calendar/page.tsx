@@ -1,6 +1,6 @@
 'use client';
 
-import type { FC } from 'react';
+import type { FC, KeyboardEvent } from 'react';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
@@ -139,12 +139,25 @@ const CalendarUI: FC = () => {
 	const endIndex = startIndex + semestersPerPage;
 	const displayedSemesters = semesterList.slice(startIndex, endIndex);
 
-	// Semester tabs: unselected terms abbreviated ("F26"), the selected one in full
+	// Semesters: a segmented control (one radio per term, abbreviated: "S27"); the arrows page
+	// through the terms. Arrow keys move the selection, as in any radio group.
+	const selectedIndex = displayedSemesters.findIndex((semester) => termFilter === terms[semester]);
+	const onSemesterKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+		if (!step || displayedSemesters.length === 0) {
+			return;
+		}
+		event.preventDefault();
+		const count = displayedSemesters.length;
+		const index = (Math.max(selectedIndex, 0) + step + count) % count;
+		setTermFilter(terms[displayedSemesters[index]] ?? '');
+		event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[index]?.focus();
+	};
 	const semesterSwitcher = (
-		<nav className='top-tabs top-tabs--semesters' aria-label='Semester'>
+		<nav className='sem-switch' aria-label='Semester'>
 			<button
 				type='button'
-				className='top-tab top-tab--icon top-tab--quiet'
+				className='sem-switch__arrow'
 				onClick={() => handlePageChange(currentPage - 1)}
 				disabled={currentPage === 1}
 				aria-label='Earlier semesters'
@@ -152,26 +165,34 @@ const CalendarUI: FC = () => {
 			>
 				<ChevronLeftIcon className='h-4 w-4' aria-hidden='true' />
 			</button>
-			<div className='top-tabs__scroller'>
-				{displayedSemesters.map((semester) => {
-					const selected = termFilter === terms[semester];
+			<div
+				role='radiogroup'
+				aria-label='Semester'
+				className='sem-switch__track'
+				onKeyDown={onSemesterKeyDown}
+			>
+				{displayedSemesters.map((semester, index) => {
+					const selected = index === selectedIndex;
 					return (
 						<button
 							key={semester}
 							type='button'
-							aria-current={selected ? 'true' : undefined}
-							className='top-tab'
+							role='radio'
+							aria-checked={selected}
+							aria-label={semester}
+							tabIndex={selected || (selectedIndex < 0 && index === 0) ? 0 : -1}
+							className='sem-switch__segment'
 							onClick={() => setTermFilter(terms[semester] ?? '')}
 							title={semester}
 						>
-							{selected ? semester : abbreviateTerm(semester)}
+							{abbreviateTerm(semester)}
 						</button>
 					);
 				})}
 			</div>
 			<button
 				type='button'
-				className='top-tab top-tab--icon top-tab--quiet'
+				className='sem-switch__arrow'
 				onClick={() => handlePageChange(currentPage + 1)}
 				disabled={currentPage === totalPages}
 				aria-label='Later semesters'

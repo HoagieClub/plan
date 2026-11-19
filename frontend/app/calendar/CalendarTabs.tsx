@@ -1,7 +1,8 @@
 'use client';
 
-// The selected term's calendars as a scrolling tab line; only the selected tab has the edit pencil. "+" sits outside the scroller.
-import { type FC, useEffect, useRef, useState } from 'react';
+// The selected term's calendars as underline tabs (a scrolling tablist); only the selected
+// tab has the edit pencil. "+" sits outside the scroller.
+import { type FC, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { PencilIcon, PlusIcon } from '@heroicons/react/20/solid';
 
@@ -46,7 +47,7 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 		const userSwitched = shownActiveId.current !== null && shownActiveId.current !== activeId;
 		shownActiveId.current = activeId;
 		if (userSwitched) {
-			const selected = scroller.querySelector<HTMLElement>('.top-tabs__item--selected');
+			const selected = scroller.querySelector<HTMLElement>('.cal-tabs__item--selected');
 			if (selected) {
 				// Measured against the scroller (position: relative, so it is the offset parent)
 				const left = selected.offsetLeft - 16;
@@ -86,33 +87,57 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 		return () => scroller.removeEventListener('wheel', onWheel);
 	}, []);
 
+	// Arrows (and Home/End) move focus between tabs; Enter or Space opens one (manual
+	// activation, since opening a calendar loads its courses)
+	const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+		const tabs = Array.from(
+			scrollerRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []
+		);
+		const index = tabs.indexOf(event.currentTarget);
+		const next = {
+			ArrowRight: tabs[(index + 1) % tabs.length],
+			ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length],
+			Home: tabs[0],
+			End: tabs[tabs.length - 1],
+		}[event.key];
+		if (next) {
+			event.preventDefault();
+			next.focus();
+		}
+	};
+
 	return (
-		<nav className='top-tabs top-tabs--calendars' aria-label='Calendars'>
+		<nav className='cal-tabs' aria-label='Calendars'>
 			<div
 				ref={scrollerRef}
-				className={`top-tabs__scroller ${fade.start ? 'top-tabs__scroller--fade-start' : ''} ${fade.end ? 'top-tabs__scroller--fade-end' : ''}`}
+				role='tablist'
+				aria-label='Calendars'
+				className={`cal-tabs__scroller ${fade.start ? 'cal-tabs__scroller--fade-start' : ''} ${fade.end ? 'cal-tabs__scroller--fade-end' : ''}`}
 			>
 				{calendars.map((calendar) => {
 					const selected = calendar.id === activeId;
 					return (
 						<span
 							key={calendar.id}
-							className={`top-tabs__item ${selected ? 'top-tabs__item--selected' : ''}`}
+							className={`cal-tabs__item ${selected ? 'cal-tabs__item--selected' : ''}`}
 						>
 							<button
 								type='button'
-								aria-current={selected ? 'true' : undefined}
-								className={`top-tab ${selected ? 'top-tab--joined' : ''}`}
+								role='tab'
+								aria-selected={selected}
+								tabIndex={selected || (activeId === null && calendar === calendars[0]) ? 0 : -1}
+								className='cal-tab'
 								onClick={() => onSelect(calendar)}
+								onKeyDown={onTabKeyDown}
 								title={calendar.name}
 							>
 								{calendar.name}
 							</button>
 							{selected && (
-								// Edit sits on the selected tab, in its light pill
+								// Edit sits on the selected tab, like a browser tab's close button
 								<button
 									type='button'
-									className='top-tab top-tab--pencil'
+									className='cal-tab__pencil'
 									aria-label={`Rename, duplicate or delete "${calendar.name}"`}
 									title='Edit calendar'
 									onClick={() => onEdit(calendar)}
@@ -126,7 +151,7 @@ export const CalendarTabs: FC<CalendarTabsProps> = ({
 			</div>
 			<button
 				type='button'
-				className='top-tab top-tab--icon'
+				className='cal-tabs__add'
 				aria-label='New calendar'
 				title='New calendar'
 				onClick={onCreate}
