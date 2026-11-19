@@ -990,7 +990,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						<Autocomplete
 							multiple={true}
 							autoHighlight
-							options={Object.keys(distributionAreas)}
+							options={Object.keys(distributionAreas).filter(Boolean)}
 							placeholder='Distribution area'
 							variant='soft'
 							// Placeholder at full opacity: Joy's default (0.64) is about 3.8:1, below 4.5:1
