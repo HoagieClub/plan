@@ -19,6 +19,7 @@ import { SortSelect } from '@/components/SortSelect';
 import { useFilterStore } from '@/store/filterSlice';
 import useSearchStore from '@/store/searchSlice';
 import type { Course, Filter } from '@/types';
+import { announce } from '@/utils/announce';
 import { distributionAreas, distributionAreasInverse } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
@@ -138,6 +139,7 @@ export const Search: FC = () => {
 						return;
 					}
 					setSearchResults(data.courses);
+					announce(data.courses.length === 1 ? '1 course' : `${data.courses.length} courses`);
 					if (data.courses.length > 0) {
 						addRecentSearch(searchQuery);
 						// Keyed by the whole request: text, term and every filter
