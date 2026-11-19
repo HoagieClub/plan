@@ -32,7 +32,8 @@ import { assignCourseSlots, courseCode, type ColorableCourse } from '@/utils/cou
 
 import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
 
-export type SaveError = { message: string; sessionExpired: boolean };
+// fromLoad: the failure was loading the calendar (cleared once a load of it succeeds)
+export type SaveError = { message: string; sessionExpired: boolean; fromLoad?: boolean };
 
 /** The alert for a failed save: what failed, or "log in again" for an expired session. */
 function saveErrorFor(action: string, failure: RequestFailure | null): SaveError {
@@ -271,6 +272,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			return;
 		}
 
+		// A reload of the calendar already on screen keeps what it shows if the load fails
+		const shown =
+			get().eventsCalendarId[semester] === calendarId ? get().selectedCourses[semester] : undefined;
 		// Clear this term's events so a previous calendar's events never show under this one
 		set((state) => ({
 			loading: true,
@@ -296,12 +300,14 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 
 		if (!events) {
-			set({
+			set((state) => ({
 				loading: false,
 				eventsLoading: false,
 				error: 'Failed to load calendar',
-				saveError: saveErrorFor('load your calendar', takeLastFailure()),
-			});
+				saveError: { ...saveErrorFor('load your calendar', takeLastFailure()), fromLoad: true },
+				// Not an empty schedule on screen (stress #35): what was there before stays
+				...(shown ? { selectedCourses: { ...state.selectedCourses, [semester]: shown } } : {}),
+			}));
 			return;
 		}
 
@@ -318,6 +324,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
 			loading: false,
 			eventsLoading: false,
+			// A "couldn't load" alert from before is out of date now (stress #36)
+			...(state.saveError?.fromLoad ? { saveError: null } : {}),
 		}));
 	},
 	setCalendarSearchResults: (results) => set({ calendarSearchResults: results }),
