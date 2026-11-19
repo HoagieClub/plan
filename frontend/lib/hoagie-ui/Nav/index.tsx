@@ -18,7 +18,7 @@ import { type User } from '@auth0/nextjs-auth0/types';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { Pane, Text, Position, Popover, Avatar, TabNavigation, Tab } from 'evergreen-ui';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 
 import { useSettingsModal } from '@/components/SettingsModal';
 import { useTutorialModal } from '@/components/Tutorial/Tutorial';
@@ -139,7 +139,6 @@ export const Nav: FC<NavProps> = ({
 }) => {
 	const { openSettingsModal, settingsModal } = useSettingsModal();
 	const theme = hoagiePlan;
-	const router = useRouter();
 	const pathname = usePathname();
 	const { openTutorialModal, tutorialModal } = useTutorialModal();
 
@@ -213,13 +212,15 @@ export const Nav: FC<NavProps> = ({
 						<div className={styles.tabs}>
 							<TabNavigation>
 								{tabs.map((tab) => (
+									// A real link (href): opens in a new tab, shows its address, and Next
+									// handles the navigation
 									<Tab
 										appearance='secondary'
 										key={tab.title}
-										is='a'
+										is={Link}
+										href={tab.href}
 										id={tab.title}
 										isSelected={pathname === tab.href}
-										onSelect={() => router.push(tab.href)}
 									>
 										{tab.title}
 									</Tab>
