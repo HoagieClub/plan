@@ -111,10 +111,13 @@ function rememberActiveCalendar(term: string, name: string) {
 }
 
 // Live name counter (CALENDAR_NAME_MAX at most) and the reason a name can't be used
+// Typing past the limit is ignored by the field, so say why once the counter is full
 const CalendarNameHint: FC<{ name: string; error: string | null }> = ({ name, error }) => (
-	<div id='calendar-name-hint' className='-mt-2 flex justify-between px-3 text-xs'>
-		<span className='text-red-700' aria-live='polite'>
-			{name.length > 0 ? (error ?? '') : ''}
+	<div id='calendar-name-hint' className='-mt-2 flex justify-between gap-2 px-3 text-xs'>
+		<span className={error ? 'text-red-700' : 'text-gray-600'} aria-live='polite'>
+			{name.length > 0
+				? (error ?? (name.length >= CALENDAR_NAME_MAX ? `${CALENDAR_NAME_MAX} characters max` : ''))
+				: ''}
 		</span>
 		<span className='tabular-nums text-gray-500'>
 			{name.trim().length}/{CALENDAR_NAME_MAX}
