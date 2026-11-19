@@ -31,8 +31,9 @@ import {
 } from '@/utils/calendarZoom';
 
 const STORAGE_KEY = 'hoagieplan.calendarZoom';
-// Space kept under the calendar so it doesn't touch the window edge
-const BOTTOM_GAP_PX = 12;
+// Space kept under the calendar: the same as its side gutter (pr-2, 8px), so it sits evenly
+// in the window and the page itself never scrolls
+const BOTTOM_GAP_PX = 8;
 
 function readStoredZoom(): CalendarZoom {
 	try {
