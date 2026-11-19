@@ -112,8 +112,15 @@ const CalendarUI: FC = () => {
 
 	// Migration: Run once on mount to migrate localStorage data to DB
 	useEffect(() => {
-		// Skip migration if already completed previously
-		if (localStorage.getItem(MIGRATION_COMPLETE_KEY) === 'true') {
+		// Skip migration if already completed previously. Storage blocked (it throws): there is
+		// nothing stored to migrate, so the page goes on without it
+		let done: boolean;
+		try {
+			done = localStorage.getItem(MIGRATION_COMPLETE_KEY) === 'true';
+		} catch {
+			done = true;
+		}
+		if (done) {
 			setMigrationComplete(true);
 			return;
 		}
