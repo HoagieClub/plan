@@ -21,7 +21,7 @@ interface CalendarCardProps {
 	event: CalendarEvent;
 	// Called with this card's event (one stable function for every card, so a hover re-renders
 	// only the cards whose props change)
-	onEventClick?: (event: CalendarEvent) => void;
+	onEventClick?: (event: CalendarEvent, options?: { fromKeyboard?: boolean }) => void;
 	width?: number;
 	offsetLeft?: number;
 	startIndex: number;
@@ -185,7 +185,12 @@ const CalendarCard: FC<CalendarCardProps> = ({
 			style={style}
 			// Fixed sections are tab stops too (their detail label shows on focus), but a click
 			// changes nothing
-			onClick={isChoosable && onEventClick ? () => onEventClick(event) : undefined}
+			// detail 0: Enter or Space, so the Undo that follows takes focus
+			onClick={
+				isChoosable && onEventClick
+					? (click) => onEventClick(event, { fromKeyboard: click.detail === 0 })
+					: undefined
+			}
 			aria-pressed={isChoosable ? event.isChosen : undefined}
 			aria-label={description}
 			// No native tooltip: the grid shows the detail label on hover/focus instead

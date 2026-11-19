@@ -23,7 +23,7 @@ interface CalendarGridProps {
 	highlightedCourseGuid?: string | null;
 	// Drawn height of one hour (px, rounded)
 	hourPx?: number | null;
-	onEventClick: (event: CalendarEvent) => void;
+	onEventClick: (event: CalendarEvent, options?: { fromKeyboard?: boolean }) => void;
 }
 
 // Hour labels: "8 AM", "12 PM" (no ":00", so the narrow column reads less crowded)

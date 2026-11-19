@@ -16,7 +16,7 @@ interface CalendarBodyProps {
 	highlightedCourseGuid?: string | null;
 	// Drawn height of one hour (px, rounded), for the cards' fit-based text
 	hourPx?: number | null;
-	onEventClick: (event: CalendarEvent) => void;
+	onEventClick: (event: CalendarEvent, options?: { fromKeyboard?: boolean }) => void;
 }
 
 const CalendarBody: FC<CalendarBodyProps> = ({
