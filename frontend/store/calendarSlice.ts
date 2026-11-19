@@ -74,7 +74,9 @@ interface CalendarStore extends RecentSearchesSlice {
 	undo: { message: string; run: () => void; fromKeyboard?: boolean; at?: number } | null;
 	clearUndo: () => void;
 
-	loadCourses: (semester: string) => Promise<void>; // Loads courses for a given semester
+	// Loads courses for a given semester. keepShown: a reload of the calendar on screen keeps its
+	// events until the answer comes (after a failed save, no blank flash)
+	loadCourses: (semester: string, options?: { keepShown?: boolean }) => Promise<void>;
 	setCalendarSearchResults: (results: Course[]) => void; // Sets search results
 	addCourse: (course: Course) => Promise<void>; // Fetches course details and adds all candidate sections to selectedCourses
 	removeCourse: (sectionKey: string, options?: { fromKeyboard?: boolean }) => void; // Removes all instances of a course from selectedCourses and selectedSections
@@ -162,12 +164,27 @@ function blockedByExpiredLogin(
 // Writes to one calendar run one after another, in the order they were made, so an undo (or a
 // quick remove and re-add) can never reach the server before the change it follows
 const writeQueues = new Map<string, Promise<unknown>>();
+
+// Once the page is going away ("Leave" on the unload warning), writes that have not started are
+// not sent: the one in flight may still land (keepalive), but a later one landing while an
+// earlier one was dropped would leave the server in a state the user never saw
+let pageHidden = false;
+export function setPageHidden(hidden: boolean) {
+	pageHidden = hidden;
+}
+if (typeof window !== 'undefined') {
+	window.addEventListener('pagehide', () => setPageHidden(true));
+	// Back from the back/forward cache: the page is live again
+	window.addEventListener('pageshow', () => setPageHidden(false));
+}
+class PageHiddenWrite extends Error {}
+
 export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Promise<T> {
 	const previous = writeQueues.get(calendarName) ?? Promise.resolve();
 	pendingWrites += 1;
 	const next = previous
 		.catch(() => undefined)
-		.then(write)
+		.then(() => (pageHidden ? Promise.reject(new PageHiddenWrite()) : write()))
 		.finally(() => {
 			pendingWrites -= 1;
 		});
@@ -196,7 +213,7 @@ function reloadAfterWrites(get: () => CalendarStore, name: string, term: string)
 	void (writeQueues.get(name) ?? Promise.resolve()).then(() => {
 		reloadsPending.delete(name);
 		if (get().activeCalendarName === name) {
-			void get().loadCourses(term);
+			void get().loadCourses(term, { keepShown: true });
 		}
 	});
 }
@@ -266,7 +283,7 @@ function restoreCourse(
 			const saveError = saveErrorFor('undo the removal', takeLastFailure());
 			// What the server has now is unknown (the bulk add may have half-run): reload it
 			if (get().activeCalendarName === name) {
-				void get().loadCourses(term);
+				void get().loadCourses(term, { keepShown: true });
 			}
 			set({ saveError });
 		});
@@ -291,7 +308,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 	addRecentSearch: (query) =>
 		set((state) => ({ recentSearches: computeAddRecentSearch(state.recentSearches, query) })),
 
-	loadCourses: async (semester: string) => {
+	// `loading` is the search's ("Searching…"): a load sets eventsLoading only
+	loadCourses: async (semester: string, { keepShown = false } = {}) => {
 		const name = get().activeCalendarName;
 		const calendarId = get().activeCalendarId;
 		if (!name) {
@@ -302,11 +320,13 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		const shown =
 			get().eventsCalendarId[semester] === calendarId ? get().selectedCourses[semester] : undefined;
 		// Clear this term's events so a previous calendar's events never show under this one
+		// (a reload of the same calendar with keepShown keeps them until the answer comes)
 		set((state) => ({
-			loading: true,
 			eventsLoading: true,
 			error: null,
-			selectedCourses: { ...state.selectedCourses, [semester]: {} },
+			...(keepShown && shown
+				? {}
+				: { selectedCourses: { ...state.selectedCourses, [semester]: {} } }),
 			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
 		}));
 
@@ -320,14 +340,13 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		if (get().activeCalendarName !== name || get().activeCalendarId !== calendarId) {
 			// A newer loadCourses owns eventsLoading unless no calendar is active at all
 			if (!get().activeCalendarName) {
-				set({ loading: false, eventsLoading: false });
+				set({ eventsLoading: false });
 			}
 			return;
 		}
 
 		if (!events) {
 			set((state) => ({
-				loading: false,
 				eventsLoading: false,
 				error: CALENDAR_LOAD_FAILED,
 				saveError: { ...saveErrorFor('load your calendar', takeLastFailure()), fromLoad: true },
@@ -348,7 +367,6 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				[semester]: eventsRecord,
 			},
 			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
-			loading: false,
 			eventsLoading: false,
 			// A "couldn't load" alert from before is out of date now (stress #36)
 			...(state.saveError?.fromLoad ? { saveError: null } : {}),
