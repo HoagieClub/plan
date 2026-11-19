@@ -978,7 +978,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			<Snackbar
 				open={exportNotice !== null}
 				autoHideDuration={9000}
-				onClose={() => setExportNotice(null)}
+				// Not on a click elsewhere: pressing Export again would close the notice it just
+				// showed (the click is outside the snackbar). Its X and the timeout close it.
+				onClose={(_, reason) => {
+					if (reason !== 'clickaway') {
+						setExportNotice(null);
+					}
+				}}
 				sx={{
 					padding: 0, // Ensure no extra padding
 					boxShadow: 'none', // Remove potential shadow effects
