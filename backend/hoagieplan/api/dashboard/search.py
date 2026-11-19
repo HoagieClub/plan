@@ -212,10 +212,10 @@ def parse_time_param(name, value):
 	try:
 		parsed = dtime.fromisoformat(value)
 	except ValueError as error:
-		raise SearchParamError(f"Invalid {name} time '{value}'. Use HH:MM, for example 10:00.") from error
+		raise SearchParamError(f"Invalid {name} time. Use HH:MM, for example 10:00.") from error
 	# 10:00+05:00 or 12:00Z: an offset can't be compared with the naive class times (was a 500)
 	if parsed.tzinfo is not None:
-		raise SearchParamError(f"Invalid {name} time '{value}'. Use HH:MM without a time zone.")
+		raise SearchParamError(f"Invalid {name} time. Use HH:MM without a time zone.")
 	return parsed
 
 
@@ -225,7 +225,7 @@ def parse_days_param(value):
 		return None
 	unknown = [t.strip() for t in value.split(",") if t.strip() and parse_day_token(t) is None]
 	if unknown:
-		raise SearchParamError(f"Invalid days '{value}'. Use a comma separated list of {', '.join(WEEKDAYS)}.")
+		raise SearchParamError(f"Invalid days. Use a comma separated list of {', '.join(WEEKDAYS)}.")
 	return parse_days(value)
 
 
@@ -235,7 +235,8 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 	Built on PR #385's time filter: the same loop over sections and their meetings.
 	Per class_type (precepts and labs count), with a default for a missing bound (8:30 AM /
 	11 PM), days and calendar conflicts. TBA meetings never fail; a time/day search also needs
-	one fitting section with a real meeting.
+	one fitting section with a real meeting, and there a TBA section counts for its type only when
+	the type has no scheduled section.
 	Reads the prefetched ``section_set`` so it never queries per course.
 	"""
 	start_time, end_time = _with_default_bounds(start_time, end_time)
@@ -246,12 +247,25 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 		return False
 
 	fits_by_type = {}
-	scheduled_fit = False
+	# Per type: does a scheduled section fit, does a TBA one, and does the type have scheduled sections
+	scheduled_fits_by_type = {}
+	has_scheduled_by_type = {}
 	for section in sections:
 		class_type = section.class_type or "Unknown"
 		section_fits, scheduled = _section_fit(section, start_time, end_time, days, others)
 		fits_by_type[class_type] = fits_by_type.get(class_type, False) or section_fits
-		scheduled_fit = scheduled_fit or (section_fits and scheduled)
+		scheduled_fits_by_type[class_type] = scheduled_fits_by_type.get(class_type, False) or (
+			section_fits and scheduled
+		)
+		has_scheduled_by_type[class_type] = has_scheduled_by_type.get(class_type, False) or scheduled
+
+	if has_window:
+		# In a time/day window a TBA section stands in for its type only when the type has no
+		# scheduled section at all (precept times announced late); otherwise a scheduled one must fit
+		for class_type, has_scheduled in has_scheduled_by_type.items():
+			if has_scheduled:
+				fits_by_type[class_type] = scheduled_fits_by_type[class_type]
+	scheduled_fit = any(scheduled_fits_by_type.values())
 
 	return all(fits_by_type.values()) and (scheduled_fit or not has_window)
 
@@ -361,7 +375,9 @@ def search_courses(request):
 	grading_options = request.GET.get("grading")
 	start_time_str = request.GET.get("start", None)
 	end_time_str = request.GET.get("end", None)
-	days_str = request.GET.get("days", None)
+	# A repeated days parameter (days=M&days=W) means all of them, not just the last one
+	days_values = request.GET.getlist("days")
+	days_str = ",".join(days_values) if days_values else None
 	no_conflict_with = (request.GET.get("no_conflict_with") or "").strip()
 	include_sections = request.GET.get("include_sections", "").lower() in TRUTHY_PARAM_VALUES
 	sort = request.GET.get("sort") or None
@@ -473,13 +489,17 @@ def filter_conditions(term, distribution, levels, grading_options):
 		level_query = Q()
 		for level in levels.split(","):
 			level_query |= Q(catalog_number__startswith=level)
+			# A cross-listed course counts at a level when any of its listings is at that level
+			# ("COS 226 / EGR 326" is in 300 too). Digits only go into the pattern
+			if len(level) == 1 and level.isascii() and level.isdigit():
+				level_query |= Q(crosslistings__iregex=rf"(^|[^A-Za-z0-9])[A-Za-z]{{2,4}} ?{level}[0-9]")
 		query_conditions &= level_query
 
 	if grading_options:
 		grading_filters = []
 		for grading in grading_options.split(","):
 			if grading not in GRADING_OPTIONS:
-				raise SearchParamError(f"Invalid grading '{grading}'. Use {', '.join(GRADING_OPTIONS)}.")
+				raise SearchParamError(f"Invalid grading. Use {', '.join(GRADING_OPTIONS)}.")
 			grading_filters += GRADING_OPTIONS[grading]
 		grading_query = Q()
 		for grading in grading_filters:
@@ -573,7 +593,11 @@ def search_courses_helper(
 
 		filtered_query = query_conditions
 		if has_text and len(search_key) > 3:
-			filtered_query &= Q(crosslistings__icontains=search_key) | Q(title__icontains=query)
+			# Every word of the text in the title, in any order ("algebra linear" finds Linear Algebra)
+			title_match = Q()
+			for word in query.split():
+				title_match &= Q(title__icontains=word)
+			filtered_query &= Q(crosslistings__icontains=search_key) | title_match
 		elif has_text:
 			filtered_query &= Q(crosslistings__icontains=search_key)
 
