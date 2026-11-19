@@ -136,6 +136,7 @@
 		[grid-end];
 	overflow: hidden;
 	height: 100vh;
+	height: 100svh;
 }
 
 .calendar-time {
@@ -160,6 +161,7 @@
 	flex-direction: column;
 	overflow: auto;
 	height: 100vh;
+	height: 100svh;
 	background-color: #fff;
 	border-radius: 10px;
 }
@@ -195,6 +197,25 @@
 	overflow: clip;
 	/* Room for the highlight ring and raise shadow of blocks on the grid's outer edges */
 	overflow-clip-margin: 6px;
+}
+
+/* The small viewport height where supported (old browsers keep the 100vh lines above): on a
+   phone, 100vh is the height with the browser's toolbars hidden and overshoots the screen. On
+   desktop svh equals vh. In @supports because a var() line with an unsupported fallback would
+   not fall back to the line before it. */
+@supports (height: 100svh) {
+	.calendar-sidebar {
+		height: var(--calendar-height, 100svh);
+	}
+
+	.calendar-zoom .calendar-container,
+	.calendar-zoom .calendar-main {
+		height: var(--calendar-height, 100svh);
+	}
+
+	.calendar-zoom .calendar-main .calendar-container {
+		height: var(--calendar-grid-height, 100svh);
+	}
 }
 
 /* Top row of the calendar page (page.tsx): the calendar tabs from the page's left edge
