@@ -4,7 +4,12 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { CalendarEvent } from '@/types';
 import { GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
 import { DAY_HEADER_PX } from '@/utils/calendarZoom';
-import { createCanvasMeasure, estimateTextWidth, type MeasureText } from '@/utils/cardFit';
+import {
+	CARD_LINE_PX,
+	createCanvasMeasure,
+	estimateTextWidth,
+	type MeasureText,
+} from '@/utils/cardFit';
 
 import CalendarCard, { type CalendarCardHighlight } from './CalendarCard';
 // import CalendarTime from "./CalendarTime";
@@ -105,11 +110,36 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 			observer.observe(element);
 			return () => observer.disconnect();
 		}, []);
-		// Canvas text measuring with the page font (cached per string); estimate until mounted
+		// Canvas text measuring with the page font (cached per string); estimate until mounted.
+		// A hidden card line also reads the user's text-spacing overrides (WCAG 1.4.12: line
+		// height, letter and word spacing), re-read when a stylesheet is added, so the cards
+		// pick text that fits with them instead of cutting it.
 		const [measure, setMeasure] = useState<MeasureText>(() => estimateTextWidth);
+		const [linePx, setLinePx] = useState(CARD_LINE_PX);
 		useEffect(() => {
-			const font = getComputedStyle(document.body).fontFamily;
-			setMeasure(() => createCanvasMeasure(font));
+			const probe = document.createElement('span');
+			probe.className = 'calendar-card__line calendar-card__line--bold';
+			probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+			probe.textContent = 'COS 126';
+			const read = () => {
+				document.body.appendChild(probe);
+				const style = getComputedStyle(probe);
+				const px = (value: string) => (Number.isFinite(parseFloat(value)) ? parseFloat(value) : 0);
+				const font = getComputedStyle(document.body).fontFamily;
+				setMeasure(() =>
+					createCanvasMeasure(font, {
+						letter: px(style.letterSpacing),
+						word: px(style.wordSpacing),
+					})
+				);
+				setLinePx(Math.max(CARD_LINE_PX, px(style.lineHeight) || CARD_LINE_PX));
+				probe.remove();
+			};
+			read();
+			const observer = new MutationObserver(read);
+			observer.observe(document.head, { childList: true });
+			observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+			return () => observer.disconnect();
 		}, []);
 		const hoveredEvent = hoveredKey ? events.find((event) => event.key === hoveredKey) : undefined;
 		const totalRows = (endHour - startHour + 1) * 6; // 10-minute increments
@@ -228,6 +258,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						hourPx={hourPx}
 						columnPx={columnPx}
 						measure={measure}
+						linePx={linePx}
 						highlight={getHighlight(highlightedCourseGuid, event.course.guid)}
 						width={event.width}
 						offsetLeft={event.offsetLeft}
@@ -244,6 +275,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						hourPx={hourPx}
 						columnPx={columnPx}
 						measure={measure}
+						linePx={linePx}
 						width={preview.width}
 						offsetLeft={preview.offsetLeft}
 						startIndex={preview.startRowIndex}

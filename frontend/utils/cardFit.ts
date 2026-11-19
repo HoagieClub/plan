@@ -88,6 +88,8 @@ export type CardFitInput = {
 	/** Short times, "10:40" and "12:00". */
 	start: string;
 	end: string;
+	/** The card's line height in px: CARD_LINE_PX, unless the user overrides text spacing. */
+	linePx?: number;
 };
 
 /** The candidates, richest first (see the order above). */
@@ -123,12 +125,13 @@ export function chooseCardText(
 	measure: MeasureText = estimateTextWidth
 ): CardText {
 	const candidates = cardCandidates(input);
+	const linePx = input.linePx ?? CARD_LINE_PX;
 	const firstFit = (padX: number) => {
 		for (let index = 0; index < candidates.length; index++) {
 			const [variant, lines] = candidates[index];
 			for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
 				const width = input.widthPx - 2 * padX;
-				const tall = lines.length * CARD_LINE_PX + 2 * padY <= input.heightPx + 0.01;
+				const tall = lines.length * linePx + 2 * padY <= input.heightPx + 0.01;
 				if (tall && lines.every((line) => measure(line.text, line.bold) <= width + 0.5)) {
 					return { index, variant, lines, tight: padY === CARD_PAD_Y_TIGHT };
 				}
@@ -170,7 +173,9 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 	];
 	for (const [variant, lines] of candidates) {
 		for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
-			const across = lines.length * CARD_LINE_PX + 2 * CARD_PAD_X_NARROW <= input.widthPx + 0.01;
+			const across =
+				lines.length * (input.linePx ?? CARD_LINE_PX) + 2 * CARD_PAD_X_NARROW <=
+				input.widthPx + 0.01;
 			const along = lines.every(
 				(line) => measure(line.text, line.bold) + 2 * padY <= input.heightPx + 0.5
 			);
@@ -193,7 +198,11 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 }
 
 /** In the browser: canvas text measuring with the card's font, cached per string. */
-export function createCanvasMeasure(fontFamily: string): MeasureText {
+export function createCanvasMeasure(
+	fontFamily: string,
+	// Extra px per character and per space (the user's text-spacing overrides, WCAG 1.4.12)
+	spacing: { letter: number; word: number } = { letter: 0, word: 0 }
+): MeasureText {
 	if (typeof document === 'undefined') {
 		return estimateTextWidth;
 	}
@@ -207,7 +216,10 @@ export function createCanvasMeasure(fontFamily: string): MeasureText {
 		let width = cache.get(key);
 		if (width === undefined) {
 			context.font = bold ? `700 11px ${fontFamily}` : `400 ${CARD_TIME_FONT_PX}px ${fontFamily}`;
-			width = context.measureText(text).width;
+			width =
+				context.measureText(text).width +
+				spacing.letter * text.length +
+				spacing.word * (text.split(' ').length - 1);
 			cache.set(key, width);
 		}
 		return width;

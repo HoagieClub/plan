@@ -33,6 +33,8 @@ interface CalendarCardProps {
 	columnPx?: number | null;
 	// Text measuring with the card font (canvas), shared by all cards
 	measure?: MeasureText;
+	// The card line height (px), larger when the user overrides text spacing
+	linePx?: number;
 	// Tells the grid which block is hovered or focused (for the label above a crowded slot)
 	onHoverChange?: (key: string | null) => void;
 }
@@ -60,6 +62,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 	hourPx = null,
 	columnPx = null,
 	measure = estimateTextWidth,
+	linePx,
 	onHoverChange,
 }) => {
 	const setHighlightedCourse = useCalendarStore((state) => state.setHighlightedCourse);
@@ -115,6 +118,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 			section: sectionCode,
 			start,
 			end,
+			linePx,
 		},
 		measure
 	);

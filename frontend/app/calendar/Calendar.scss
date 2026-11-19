@@ -103,14 +103,14 @@ $course-color-transition: color 120ms ease;
 
 	.calendar-card__line {
 		writing-mode: vertical-rl;
-		width: 11px;
+		// The column is as thick as the line height (also with text-spacing overrides)
+		width: auto;
 		line-height: 11px;
 	}
 }
 
 // A department too long for the block at 11px: 9px, the minimum (utils/cardFit.ts)
 .calendar-card__body--small .calendar-card__line {
-	width: 9px;
 	font-size: 9px;
 	line-height: 9px;
 }
