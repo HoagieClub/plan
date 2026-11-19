@@ -977,6 +977,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					onClose={() => setExportNotice(null)}
 					severity={exportNotice?.severity ?? 'info'}
 					variant='filled'
+					// Filled info is #0288d1 (white 3.9:1); a deeper shade of the same blue is 4.8:1
+					sx={exportNotice?.severity === 'info' ? { backgroundColor: '#0277bd' } : undefined}
 				>
 					{exportNotice?.message}
 				</Alert>
