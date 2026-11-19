@@ -7,7 +7,7 @@ import { DashboardSearchItem } from '@/components/DashboardSearchItem';
 import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPopOver';
 import { Item } from '@/components/Item';
 import type { Course } from '@/types';
-import { getPrimaryColor, getSecondaryColor } from '@/utils/departmentColors';
+import { courseCode, getPrimaryColor, getSecondaryColor } from '@/utils/courseColors';
 
 import { SEARCH_RESULTS_ID } from './constants';
 
@@ -51,6 +51,8 @@ export function SortableItem({
 	const mounted = useMountStatus();
 	const mountedWhileDragging = isDragging && !mounted;
 
+	const code = course ? courseCode(course) : undefined;
+
 	// For search results, render DashboardSearchItem with Item as child
 	if (containerId === SEARCH_RESULTS_ID) {
 		const cleanId = id.toString().replace('|disabled', '');
@@ -72,8 +74,8 @@ export function SortableItem({
 						handleProps={disabled ? undefined : setActivatorNodeRef}
 						index={index}
 						wrapperStyle={{ ...wrapperStyle({ index }), width: '100%' }}
-						color_primary={getPrimaryColor(cleanId)}
-						color_secondary={getSecondaryColor(cleanId)}
+						color_primary={getPrimaryColor(cleanId, code)}
+						color_secondary={getSecondaryColor(cleanId, code)}
 						transition={transition}
 						transform={transform}
 						fadeIn={mountedWhileDragging}
@@ -97,8 +99,8 @@ export function SortableItem({
 			handleProps={handle ? setActivatorNodeRef : undefined}
 			index={index}
 			wrapperStyle={wrapperStyle({ index })}
-			color_primary={getPrimaryColor(id)}
-			color_secondary={getSecondaryColor(id)}
+			color_primary={getPrimaryColor(id, code)}
+			color_secondary={getSecondaryColor(id, code)}
 			transition={transition}
 			transform={transform}
 			fadeIn={mountedWhileDragging}
