@@ -23,6 +23,17 @@ export function normalizeStoredSortOrder(value: unknown): SortOrder {
 	return isSortOrder(value) ? value : DEFAULT_SORT_ORDER;
 }
 
+// The search API sorts by rating itself (sort=rating, PLAN-53), before its result cap, so a
+// capped search returns the top-rated courses. Course number is its default order.
+export function sortQuery(order: SortOrder): string {
+	return order === 'rating' ? '&sort=rating' : '';
+}
+
+// Cache key for a search's results: the same text sorted differently is a different result
+export function searchCacheKey(query: string, order: SortOrder): string {
+	return `${order}|${query}`;
+}
+
 const codeCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 type SortableCourse = Pick<Course, 'crosslistings'> & RatedCourse;
@@ -41,7 +52,9 @@ function compareCode(a: SortableCourse, b: SortableCourse): number {
 	return codeCollator.compare(a.crosslistings ?? '', b.crosslistings ?? '');
 }
 
-// A sorted copy: courseNumber keeps the server order; rating is high to low, unrated last, ties by code
+// A sorted copy: courseNumber keeps the server order; rating is high to low, unrated last, ties by
+// code. Search results already come in this order (sortQuery); this keeps lists that don't come
+// from the search API (a requirement's course list on the dashboard) in the same order.
 export function sortCourses<T extends SortableCourse>(
 	courses: readonly T[],
 	order: SortOrder

@@ -18,11 +18,12 @@ import { RecentSearches } from '@/components/RecentSearches';
 import { SortSelect } from '@/components/SortSelect';
 import { useFilterStore } from '@/store/filterSlice';
 import useSearchStore from '@/store/searchSlice';
+import { useSortStore } from '@/store/sortSlice';
 import type { Course, Filter } from '@/types';
 import { distributionAreas, distributionAreasInverse } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
-import { hasAnyRating } from '@/utils/sortCourses';
+import { hasAnyRating, searchCacheKey, type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { terms, termsInverse } from '@/utils/terms';
 
 import { FilterModal } from './Modal';
@@ -37,6 +38,8 @@ export const Search: FC = () => {
 	const [inputValue, setInputValue] = useState<string>('');
 	// Query used for triggering searches, updated after debounce
 	const [query, setQuery] = useState<string>('');
+	// Rating order comes from the server (sort=rating), so a sort change searches again
+	const sortOrder = useSortStore((state) => state.sortOrder);
 	const timerRef = useRef<number>(undefined);
 	const {
 		setSearchResults,
@@ -91,8 +94,8 @@ export const Search: FC = () => {
 		setSearchResults(searchResults);
 	}, [searchResults, setSearchResults]);
 
-	function buildQuery(searchQuery: string, filter: Filter): string {
-		let queryString = `course=${encodeURIComponent(searchQuery)}`;
+	function buildQuery(searchQuery: string, filter: Filter, order: SortOrder): string {
+		let queryString = `course=${encodeURIComponent(searchQuery)}${sortQuery(order)}`;
 		if (filter.termFilter) {
 			queryString += `&term=${encodeURIComponent(filter.termFilter)}`;
 		}
@@ -109,7 +112,7 @@ export const Search: FC = () => {
 	}
 
 	const search = useCallback(
-		async (searchQuery: string, filter: Filter) => {
+		async (searchQuery: string, filter: Filter, order: SortOrder) => {
 			// Text-free searches return nothing here (time/day filters are Planner-only)
 			if (!searchQuery.trim()) {
 				setSearchResults([]);
@@ -117,7 +120,7 @@ export const Search: FC = () => {
 			}
 			setLoading(true);
 			try {
-				const queryString = buildQuery(searchQuery, filter);
+				const queryString = buildQuery(searchQuery, filter, order);
 
 				const response = await fetch(`/api/hoagie/search?${queryString}`);
 
@@ -126,7 +129,7 @@ export const Search: FC = () => {
 					setSearchResults(data.courses);
 					if (data.courses.length > 0) {
 						addRecentSearch(searchQuery);
-						searchCache.set(searchQuery, data.courses);
+						searchCache.set(searchCacheKey(searchQuery, order), data.courses);
 					}
 				} else {
 					setError(`Server returned ${response.status}: ${response.statusText}`);
@@ -146,7 +149,7 @@ export const Search: FC = () => {
 		setInputValue(search);
 		setQuery(search);
 		addRecentSearch(search);
-		const cached = searchCache.get(search);
+		const cached = searchCache.get(searchCacheKey(search, sortOrder));
 		if (cached) {
 			setSearchResults(cached);
 		}
@@ -161,11 +164,11 @@ export const Search: FC = () => {
 		};
 
 		const doSearch = async () => {
-			await search(query || '', filters);
+			await search(query || '', filters, sortOrder);
 		};
 
 		void doSearch();
-	}, [query, termFilter, distributionFilters, levelFilter, gradingFilter, search]);
+	}, [query, termFilter, distributionFilters, levelFilter, gradingFilter, search, sortOrder]);
 
 	const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
 		const value = event.target.value;
