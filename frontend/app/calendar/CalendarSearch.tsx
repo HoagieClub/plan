@@ -247,10 +247,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const reportActionFailure = (action: string, message: string, nameTakenMessage?: string) => {
 		const failure = takeLastFailure();
 		if (failure?.sessionExpired || failure?.status === null) {
-			useCalendarStore.getState().setSaveError({
+			const shown = {
 				message: failureMessage(action, failure),
 				sessionExpired: failure.sessionExpired,
-			});
+			};
+			useCalendarStore.getState().setSaveError(shown);
+			setDialogFailure(shown);
 			return;
 		}
 		setDialogFailure(null);
