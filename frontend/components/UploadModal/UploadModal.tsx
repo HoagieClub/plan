@@ -113,7 +113,7 @@ const Upload: React.FC<Upload> = ({ isOpen, onClose, onSuccess, onError }) => {
 	};
 
 	const modalContent = (
-		<TutorialModal onClose={onClose}>
+		<TutorialModal label='Upload unofficial transcript' onClose={onClose}>
 			<div className={styles.modal}>
 				<div className={styles.header}>Upload Unofficial Transcript</div>
 
