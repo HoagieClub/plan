@@ -83,7 +83,6 @@ export function SortableItem({
 						transform={transform}
 						fadeIn={mountedWhileDragging}
 						listeners={disabled ? undefined : listeners}
-						onRemove={() => {}}
 					/>
 				</DashboardSearchItem>
 			</InfoComponentPopOver>

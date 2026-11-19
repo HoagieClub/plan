@@ -170,7 +170,9 @@ export const Item = memo(
 						) : null}
 
 						{/* Actions Container for the Remove button */}
-						{!disabled ? (
+						{/* Only where removing means something (not on search results, where the
+						    button did nothing and opened the course popover) */}
+						{!disabled && onRemove ? (
 							<span className={styles.Actions}>
 								<Remove
 									className={styles.Remove}
