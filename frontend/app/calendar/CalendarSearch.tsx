@@ -367,6 +367,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			if (!searchQuery.trim() && !scheduleActive) {
 				setCalendarSearchResults([]);
 				setResultMeta(null);
+				// A search this one replaced will not clear "Searching…" (its answer is dropped)
+				setLoading(false);
 				return;
 			}
 			setLoading(true);
