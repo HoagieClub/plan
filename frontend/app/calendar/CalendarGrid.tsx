@@ -131,6 +131,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 		// pick text that fits with them instead of cutting it.
 		const [measure, setMeasure] = useState<MeasureText>(() => estimateTextWidth);
 		const [linePx, setLinePx] = useState(CARD_LINE_PX);
+		const measureKey = useRef<string | null>(null);
 		useEffect(() => {
 			const probe = document.createElement('span');
 			probe.className = 'calendar-card__line calendar-card__line--bold';
@@ -141,12 +142,15 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 				const style = getComputedStyle(probe);
 				const px = (value: string) => (Number.isFinite(parseFloat(value)) ? parseFloat(value) : 0);
 				const font = getComputedStyle(document.body).fontFamily;
-				setMeasure(() =>
-					createCanvasMeasure(font, {
-						letter: px(style.letterSpacing),
-						word: px(style.wordSpacing),
-					})
-				);
+				const letter = px(style.letterSpacing);
+				const word = px(style.wordSpacing);
+				// A new measure re-renders every card: only when the font or spacing changed, not on
+				// each unrelated style write to the page root
+				const key = `${font}|${letter}|${word}`;
+				if (key !== measureKey.current) {
+					measureKey.current = key;
+					setMeasure(() => createCanvasMeasure(font, { letter, word }));
+				}
 				setLinePx(Math.max(CARD_LINE_PX, px(style.lineHeight) || CARD_LINE_PX));
 				probe.remove();
 			};
