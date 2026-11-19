@@ -161,8 +161,14 @@ def distribution_condition(param):
 	return condition
 
 
+# #385's defaults (PLAN-6): when only one bound is given, the other is 8:30 AM / 11 PM.
+# Princeton has no meetings before 8:30 and almost none after 11 PM, so they rarely matter.
+DEFAULT_START_TIME = dtime(8, 30)
+DEFAULT_END_TIME = dtime(23, 0)
+
+
 def parse_time_param(name, value):
-	"""Parse an ``HH:MM`` or ``HH:MM:SS`` query parameter. Empty means unconstrained."""
+	"""Parse an ``HH:MM`` or ``HH:MM:SS`` query parameter. Empty means not given."""
 	if not value:
 		return None
 	try:
@@ -184,11 +190,16 @@ def parse_days_param(value):
 def course_fits_time_constraint(course, start_time, end_time, term_id=None, days=None, busy=None):
 	"""Check that every section type has a section meeting inside the window, on ``days`` and clear of ``busy``.
 
-	Built on PR #385 (DEV-177): the same loop over sections and their meetings, now per
-	class_type (precepts and labs count), with days and calendar conflicts. TBA meetings
+	Built on PR #385 (DEV-177): the same loop over sections and their meetings and the same
+	defaults for a missing bound (8:30 AM / 11 PM), now per class_type (precepts and labs
+	count), with days and calendar conflicts. TBA meetings
 	never fail; a time/day search also needs one fitting section with a real meeting.
 	Reads the prefetched ``section_set`` so it never queries per course.
 	"""
+	if start_time is not None or end_time is not None:
+		# A missing bound takes #385's default (8:30 AM / 11 PM)
+		start_time = start_time or DEFAULT_START_TIME
+		end_time = end_time or DEFAULT_END_TIME
 	has_window = start_time is not None or end_time is not None or days is not None
 	others = [b for b in busy or [] if b.course_pk != course.pk]
 	sections = [s for s in course.section_set.all() if term_id is None or s.term_id is None or s.term_id == term_id]
