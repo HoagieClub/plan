@@ -176,22 +176,10 @@ export const Nav: FC<NavProps> = ({
 								<LogoComponent />
 							) : (
 								<Pane>
-									<Text
-										is='h2'
-										role='none'
-										display='inline-block'
-										className='hoagie logo'
-										color='gray900'
-									>
+									<Text is='span' display='inline-block' className='hoagie logo' color='gray900'>
 										hoagie
 									</Text>
-									<Text
-										is='h2'
-										role='none'
-										display='inline-block'
-										className='hoagie logo'
-										color='slate400'
-									>
+									<Text is='span' display='inline-block' className='hoagie logo' color='slate400'>
 										{name}
 									</Text>
 									{beta && (
