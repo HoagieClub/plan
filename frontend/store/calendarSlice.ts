@@ -223,6 +223,11 @@ function restoreCourse(
 	if (!get().undo) {
 		return;
 	}
+	// Logged out: nothing is sent (the alert says so again), and the offer goes away
+	if (blockedByExpiredLogin(get, set)) {
+		set({ undo: null });
+		return;
+	}
 	set((state) => ({
 		undo: null,
 		selectedCourses: {
@@ -560,8 +565,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				`save the ${courseCode(clickedSection.course)} section change`,
 				failureOf(reason)
 			);
+			// Any Undo on offer here was built on the change that failed (the calendar reloads below)
 			set((state) => ({
-				undo: undo && state.undo === undo ? null : state.undo,
+				undo: state.activeCalendarName === name ? null : state.undo,
 				...(state.activeCalendarName === name ? { error: 'Failed to save section change' } : {}),
 				saveError,
 			}));
