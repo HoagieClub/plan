@@ -19,7 +19,10 @@ export const useSortStore = create<SortState>()(
 		{
 			name: 'search-sort',
 			storage: createJSONStorage(() => sessionStorage),
+			version: 1,
 			partialize: (state) => ({ sortOrder: state.sortOrder }),
+			// Any older version: keep the stored object, merge checks it
+			migrate: (persisted) => persisted as SortState,
 			// Ignore anything unexpected in storage instead of trusting it. Values from before
 			// the rename ('relevance', 'code') fall back to the default, 'courseNumber'.
 			merge: (persisted, current) => {
