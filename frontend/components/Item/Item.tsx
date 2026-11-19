@@ -136,7 +136,7 @@ export const Item = memo(
 									courseId={course ? String(course.course_id) : idCourseId}
 								>
 									<div
-										className={infoStyles.Action}
+										className={cn(infoStyles.Action, styles.Label)}
 										style={{
 											cursor: 'pointer',
 											maxWidth: '100%',

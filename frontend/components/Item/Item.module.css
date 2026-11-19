@@ -154,3 +154,19 @@
 .Actions > *:first-child:not(:last-child):focus-visible {
 	opacity: 1;
 }
+
+/* Windows under 1280px: chips are 104-138px, so the label gets the room the side padding
+   took (12px text, 2px sides on the label, handle and remove) and "COS 226" fits whole. The
+   handle stays. */
+@media (max-width: 1279px) {
+	.TextContainer {
+		font-size: 12px;
+	}
+
+	.Item .Handle,
+	.Item .Remove,
+	.Item .Label {
+		padding-left: 2px;
+		padding-right: 2px;
+	}
+}
