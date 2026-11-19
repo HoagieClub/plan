@@ -76,8 +76,8 @@ export const useFilterStore = create<FilterState>()(
 		}),
 		{
 			name: 'filter-settings',
-			// Time/day and fits-schedule filters are per page visit; persisting them would
-			// silently filter the other page's search next time
+			// Time/day and fits-schedule filters reset on refresh (decided for PLAN-12): a filter
+			// forgotten from an earlier visit would silently hide courses from every search
 			partialize: ({ timeDayFilter: _time, fitsScheduleFilter: _fits, ...rest }) => rest,
 		}
 	)
