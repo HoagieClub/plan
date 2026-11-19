@@ -14,7 +14,24 @@ const POPPINS = "var(--font-poppins), 'Poppins', sans-serif";
 // (the requirements tree's Typography, Accordion, Button) each get their own theme: the
 // Material one is scoped under its THEME_ID, so it never replaces Joy's. A plain Material
 // ThemeProvider did, and Joy components crashed reading typography, palette and variants.
-const joyTheme = extendTheme({ fontFamily: { body: POPPINS, display: POPPINS } });
+// Joy's primary is the app blue (#2952cc, as on the selected semester and "No conflicts"), so
+// Joy buttons, checkboxes, sliders and focus rings match the rest of the app
+const APP_BLUE = {
+	50: '#ebf0ff',
+	100: '#dce5ff',
+	200: '#b9caff',
+	300: '#8fa8f5',
+	400: '#5f7fe6',
+	500: '#2952cc',
+	600: '#2346b0',
+	700: '#1f3d99',
+	800: '#1a3280',
+	900: '#142766',
+};
+const joyTheme = extendTheme({
+	fontFamily: { body: POPPINS, display: POPPINS },
+	colorSchemes: { light: { palette: { primary: APP_BLUE } } },
+});
 const materialTheme = createTheme({
 	typography: {
 		fontFamily: POPPINS,

@@ -30,9 +30,9 @@ interface TimeDayFilterProps {
 const pillBase =
 	'inline-flex cursor-pointer select-none items-center rounded-full border px-2.5 py-1 text-xs font-medium transition-colors';
 const pillOff = 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100';
-const pillOn = 'border-purple-700 bg-purple-700 text-white';
+const pillOn = 'border-[#2952cc] bg-[#2952cc] text-white';
 const focusRing =
-	'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-1';
+	'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2952cc] focus-visible:ring-offset-1';
 
 // Time-of-day presets (plus a custom range) and weekday toggles for Course Planner search
 export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
@@ -74,7 +74,7 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 								}}
 							/>
 							<span
-								className={`${pillBase} ${selected === optionId ? pillOn : pillOff} peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500 peer-focus-visible:ring-offset-1`}
+								className={`${pillBase} ${selected === optionId ? pillOn : pillOff} peer-focus-visible:ring-2 peer-focus-visible:ring-[#2952cc] peer-focus-visible:ring-offset-1`}
 							>
 								{label}
 							</span>
@@ -112,14 +112,14 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 					<button
 						type='button'
 						onClick={() => onChange({ ...value, days: WEEKDAYS.map((d) => d.value) })}
-						className={`rounded px-1.5 py-0.5 text-xs font-medium text-purple-700 hover:underline ${focusRing}`}
+						className={`rounded px-1.5 py-0.5 text-xs font-medium text-[#2952cc] hover:underline ${focusRing}`}
 					>
 						All
 					</button>
 					<button
 						type='button'
 						onClick={() => onChange({ ...value, days: [] })}
-						className={`rounded px-1.5 py-0.5 text-xs font-medium text-purple-700 hover:underline ${focusRing}`}
+						className={`rounded px-1.5 py-0.5 text-xs font-medium text-[#2952cc] hover:underline ${focusRing}`}
 					>
 						None
 					</button>
@@ -176,7 +176,7 @@ const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 					'--Slider-thumbColor': '#6b7280',
 					'& .MuiSlider-thumb': { border: '2px solid #4b5563' },
 					'& .MuiSlider-thumb.Mui-focusVisible': {
-						outline: '2px solid #7e22ce',
+						outline: '2px solid #2952cc',
 						outlineOffset: '2px',
 					},
 					'& .MuiSlider-markLabel': { fontSize: '0.7rem', color: '#4b5563' },
@@ -215,14 +215,14 @@ export const ScheduleFilterChips: FC<ScheduleFilterChipsProps> = ({ value, onCha
 			{chips.map((chip) => (
 				<li
 					key={chip.key}
-					className='inline-flex items-center gap-1 rounded-full bg-purple-100 py-0.5 pl-2 pr-1 text-xs font-medium text-purple-800'
+					className='inline-flex items-center gap-1 rounded-full bg-[#ebf0ff] py-0.5 pl-2 pr-1 text-xs font-medium text-[#1f3d99]'
 				>
 					{chip.label}
 					<button
 						type='button'
 						onClick={chip.onRemove}
 						aria-label={`Remove filter: ${chip.label}`}
-						className={`rounded-full p-0.5 hover:bg-purple-200 ${focusRing}`}
+						className={`rounded-full p-0.5 hover:bg-[#dce5ff] ${focusRing}`}
 					>
 						<XMarkIcon className='h-3 w-3' aria-hidden='true' />
 					</button>
