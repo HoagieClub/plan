@@ -1,7 +1,7 @@
 import type { ChangeEvent, FC } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { MagnifyingGlassIcon, PencilIcon } from '@heroicons/react/20/solid';
+import { MagnifyingGlassIcon } from '@heroicons/react/20/solid';
 import { AdjustmentsHorizontalIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
 import {
 	Autocomplete,
@@ -13,7 +13,7 @@ import {
 	Snackbar,
 } from '@mui/joy';
 import Alert from '@mui/material/Alert';
-import { PlusIcon } from 'evergreen-ui';
+import { createPortal } from 'react-dom';
 import { LRUCache } from 'typescript-lru-cache';
 
 import { FilterModal, Modal } from '@/components/Modal';
@@ -29,12 +29,14 @@ import {
 import useCalendarStore, { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import type { Course, Filter } from '@/types';
+import { CALENDAR_NAME_MAX, checkCalendarName } from '@/utils/calendarName';
 import { distributionAreas } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
 import { termsInverse } from '@/utils/terms';
 
 import CalendarSearchResults from './CalendarSearchResults';
+import { CalendarTabs } from './CalendarTabs';
 
 import './CalendarSearch.css';
 
@@ -80,6 +82,25 @@ function invert(obj: TermMap): TermMap {
 	return Object.fromEntries(Object.entries(obj).map(([key, value]) => [value, key]));
 }
 
+// The calendar last opened for each term, so a reload reopens it (falls back to the first)
+const activeCalendarKey = (term: string) => `hoagieplan.activeCalendar.${term}`;
+
+function readActiveCalendar(term: string): string | null {
+	try {
+		return window.localStorage.getItem(activeCalendarKey(term));
+	} catch {
+		return null;
+	}
+}
+
+function rememberActiveCalendar(term: string, name: string) {
+	try {
+		window.localStorage.setItem(activeCalendarKey(term), name);
+	} catch {
+		// Storage blocked: the first calendar opens next time
+	}
+}
+
 // Returns "<name> (copy)", or "<name> (copy 2)", etc. so it doesn't collide with existing names
 function getUniqueCopyName(name: string, existingNames: string[]): string {
 	let candidate = `${name} (copy)`;
@@ -91,7 +112,24 @@ function getUniqueCopyName(name: string, existingNames: string[]): string {
 	return candidate;
 }
 
-export const CalendarSearch: FC = () => {
+// Live name counter (CALENDAR_NAME_MAX at most) and the reason a name can't be used
+const CalendarNameHint: FC<{ name: string; error: string | null }> = ({ name, error }) => (
+	<div id='calendar-name-hint' className='-mt-2 flex justify-between px-3 text-xs'>
+		<span className='text-red-700' aria-live='polite'>
+			{name.length > 0 ? (error ?? '') : ''}
+		</span>
+		<span className='tabular-nums text-gray-500'>
+			{name.trim().length}/{CALENDAR_NAME_MAX}
+		</span>
+	</div>
+);
+
+interface CalendarSearchProps {
+	// Where the calendar tabs go (above the semester row); not rendered until it exists
+	tabsTarget?: HTMLElement | null;
+}
+
+export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) => {
 	const [isClient, setIsClient] = useState<boolean>(false);
 
 	useEffect(() => {
@@ -112,6 +150,8 @@ export const CalendarSearch: FC = () => {
 	const [showCreateModal, setShowCreateModal] = useState(false);
 	const [schedules, setSchedules] = useState<Schedule[]>([]);
 	const [newScheduleName, setNewScheduleName] = useState('');
+	// 32 characters at most, trimmed, not empty (create and rename)
+	const nameCheck = checkCalendarName(newScheduleName);
 	const [showEditModal, setShowEditModal] = useState(false);
 	const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
 	const [activeScheduleId, setActiveScheduleId] = useState<string | null>(null);
@@ -212,7 +252,9 @@ export const CalendarSearch: FC = () => {
 	const selectCalendar = useCallback(
 		async (calendar: Schedule, term: string) => {
 			setActiveScheduleId(calendar.id);
+			useCalendarStore.getState().setActiveCalendarId(calendar.id);
 			setActiveCalendarName(calendar.name);
+			rememberActiveCalendar(term, calendar.name);
 			await loadCourses(term);
 		},
 		[setActiveCalendarName, loadCourses]
@@ -229,6 +271,7 @@ export const CalendarSearch: FC = () => {
 		// Drop the previous term's calendars right away so nothing can act on them
 		setSchedules([]);
 		setActiveScheduleId(null);
+		useCalendarStore.getState().setActiveCalendarId('');
 		setActiveCalendarName('');
 
 		const loadCalendars = async () => {
@@ -257,7 +300,9 @@ export const CalendarSearch: FC = () => {
 
 			const list = calendars.map((c) => ({ id: String(c.id), name: c.name }));
 			setSchedules(list);
-			await selectCalendar(list[0], termFilter);
+			// Reopen the calendar last used for this term, if it still exists
+			const remembered = readActiveCalendar(termFilter);
+			await selectCalendar(list.find((c) => c.name === remembered) ?? list[0], termFilter);
 		};
 
 		void loadCalendars();
@@ -467,8 +512,8 @@ export const CalendarSearch: FC = () => {
 	};
 
 	const handleCreateSchedule = async () => {
-		const name = newScheduleName.trim();
-		if (!name || !termFilter) {
+		const { name, ok } = checkCalendarName(newScheduleName);
+		if (!ok || !termFilter) {
 			return;
 		}
 		if (!beginScheduleAction()) {
@@ -551,8 +596,8 @@ export const CalendarSearch: FC = () => {
 	};
 
 	const handleUpdateSchedule = async (schedule: Schedule) => {
-		const newName = newScheduleName.trim();
-		if (!newName || !termFilter) {
+		const { name: newName, ok } = checkCalendarName(newScheduleName);
+		if (!ok || !termFilter) {
 			return;
 		}
 
@@ -581,6 +626,7 @@ export const CalendarSearch: FC = () => {
 			// Only touch the store if the renamed calendar is the active one
 			if (schedule.id === activeScheduleId) {
 				setActiveCalendarName(newName);
+				rememberActiveCalendar(termFilter, newName);
 			}
 			setNewScheduleName('');
 			setShowEditModal(false);
@@ -693,38 +739,27 @@ export const CalendarSearch: FC = () => {
 
 	return (
 		<>
-			<div className='mt-2.1 mx-[0.5vw] my-[1vh] flex w-[24vw] items-center gap-2 overflow-x-auto rounded border-2 border-purple-700 px-2 py-1'>
-				{schedules.map((schedule) => (
-					<button
-						key={schedule.id}
-						className={`flex flex-shrink-0 items-center gap-2 whitespace-nowrap rounded px-3 py-1 text-sm ${activeScheduleId === schedule.id ? 'bg-purple-700 text-white' : 'bg-gray-200'}`}
-						onClick={() => {
+			{/* Calendar tabs render in page.tsx's top-row slot; their state and dialogs stay here */}
+			{tabsTarget &&
+				createPortal(
+					<CalendarTabs
+						calendars={schedules}
+						activeId={activeScheduleId}
+						onSelect={(schedule) => {
 							void selectCalendar(schedule, termFilter);
 						}}
-					>
-						{schedule.name}
-						<PencilIcon
-							className='h-3 w-3 opacity-50 hover:opacity-100'
-							onClick={(e) => {
-								e.stopPropagation();
-								setEditingSchedule(schedule);
-								setNewScheduleName(schedule.name);
-								setShowEditModal(true);
-							}}
-						/>
-					</button>
-				))}
-
-				<button
-					className='flex h-7 w-7 items-center'
-					onClick={() => {
-						setNewScheduleName('');
-						setShowCreateModal(true);
-					}}
-				>
-					<PlusIcon className='h-4 w-4 hover:text-purple-700' />
-				</button>
-			</div>
+						onEdit={(schedule) => {
+							setEditingSchedule(schedule);
+							setNewScheduleName(schedule.name);
+							setShowEditModal(true);
+						}}
+						onCreate={() => {
+							setNewScheduleName('');
+							setShowCreateModal(true);
+						}}
+					/>,
+					tabsTarget
+				)}
 
 			<div className='mt-2.1 mx-[0.5vw] my-[1vh] w-[24vw]'>
 				<ButtonWidget
@@ -843,8 +878,12 @@ export const CalendarSearch: FC = () => {
 								setNewScheduleName(e.target.value);
 							}}
 							placeholder='New Schedule'
+							maxLength={CALENDAR_NAME_MAX}
+							aria-describedby='calendar-name-hint'
+							aria-invalid={!nameCheck.ok}
 							className='rounded-full border border-black px-3 py-2'
 						/>
+						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
 
 						<div className='flex justify-center gap-10'>
 							<button
@@ -866,10 +905,10 @@ export const CalendarSearch: FC = () => {
 									fontWeight: 'bold',
 									padding: '8px 40px',
 									borderRadius: '10px',
-									opacity: scheduleActionPending ? 0.5 : 1,
+									opacity: scheduleActionPending || !nameCheck.ok ? 0.5 : 1,
 								}}
 								onClick={handleCreateSchedule}
-								disabled={scheduleActionPending}
+								disabled={scheduleActionPending || !nameCheck.ok}
 							>
 								Create
 							</button>
@@ -896,8 +935,12 @@ export const CalendarSearch: FC = () => {
 								setNewScheduleName(e.target.value);
 							}}
 							placeholder='New Schedule'
+							maxLength={CALENDAR_NAME_MAX}
+							aria-describedby='calendar-name-hint'
+							aria-invalid={!nameCheck.ok}
 							className='rounded-full border border-black px-3 py-2'
 						/>
+						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
 
 						<div className='flex justify-center gap-5'>
 							<button
@@ -947,10 +990,10 @@ export const CalendarSearch: FC = () => {
 									fontWeight: 'bold',
 									padding: '8px 40px',
 									borderRadius: '10px',
-									opacity: scheduleActionPending ? 0.5 : 1,
+									opacity: scheduleActionPending || !nameCheck.ok ? 0.5 : 1,
 								}}
 								onClick={() => handleUpdateSchedule(editingSchedule)}
-								disabled={scheduleActionPending}
+								disabled={scheduleActionPending || !nameCheck.ok}
 							>
 								Save
 							</button>

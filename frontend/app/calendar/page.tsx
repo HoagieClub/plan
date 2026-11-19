@@ -3,12 +3,11 @@
 import type { FC } from 'react';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
 import CircularProgress from '@mui/material/CircularProgress';
-import { Pane, Tablist, Tab, IconButton, ChevronLeftIcon, ChevronRightIcon } from 'evergreen-ui';
 
 import { Calendar } from '@/app/calendar/Calendar';
 import { CalendarSearch } from '@/app/calendar/CalendarSearch';
-import { SelectedCourses } from '@/app/calendar/SelectedCourses';
 import { SkeletonApp } from '@/components/SkeletonApp';
 import {
 	bulkAddCalendarEventsToCalendar,
@@ -19,7 +18,7 @@ import { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import UserState from '@/store/userSlice';
 import type { CalendarEvent } from '@/types';
-import { terms } from '@/utils/terms';
+import { abbreviateTerm, terms } from '@/utils/terms';
 import '@/app/calendar/Calendar.css';
 
 const MIGRATION_COMPLETE_KEY = 'calendar-migration-complete-v2';
@@ -28,6 +27,10 @@ const CalendarUI: FC = () => {
 	// Initialize tab 3 to be highlighted on page load
 	const [currentPage, setCurrentPage] = useState(3);
 	const [migrationComplete, setMigrationComplete] = useState(false);
+	// Top-row slot that CalendarSearch portals the calendar tabs into
+	const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null);
+	// The spot at the right of the top row where Calendar puts its zoom control
+	const [zoomSlot, setZoomSlot] = useState<HTMLDivElement | null>(null);
 	const userProfile = UserState((state) => state.profile);
 	const { termFilter, setTermFilter } = useFilterStore((state) => state);
 	const semesterList = useMemo(() => Object.keys(terms).reverse(), []);
@@ -136,45 +139,52 @@ const CalendarUI: FC = () => {
 	const endIndex = startIndex + semestersPerPage;
 	const displayedSemesters = semesterList.slice(startIndex, endIndex);
 
+	// Semester tabs: unselected terms abbreviated ("F26"), the selected one in full
+	const semesterSwitcher = (
+		<nav className='top-tabs top-tabs--semesters' aria-label='Semester'>
+			<button
+				type='button'
+				className='top-tab top-tab--icon top-tab--quiet'
+				onClick={() => handlePageChange(currentPage - 1)}
+				disabled={currentPage === 1}
+				aria-label='Earlier semesters'
+				title='Earlier semesters'
+			>
+				<ChevronLeftIcon className='h-4 w-4' aria-hidden='true' />
+			</button>
+			<div className='top-tabs__scroller'>
+				{displayedSemesters.map((semester) => {
+					const selected = termFilter === terms[semester];
+					return (
+						<button
+							key={semester}
+							type='button'
+							aria-current={selected ? 'true' : undefined}
+							className='top-tab'
+							onClick={() => setTermFilter(terms[semester] ?? '')}
+							title={semester}
+						>
+							{selected ? semester : abbreviateTerm(semester)}
+						</button>
+					);
+				})}
+			</div>
+			<button
+				type='button'
+				className='top-tab top-tab--icon top-tab--quiet'
+				onClick={() => handlePageChange(currentPage + 1)}
+				disabled={currentPage === totalPages}
+				aria-label='Later semesters'
+				title='Later semesters'
+			>
+				<ChevronRightIcon className='h-4 w-4' aria-hidden='true' />
+			</button>
+		</nav>
+	);
+
 	return (
 		<>
-			<div className='flex justify-center p-4'>
-				<Pane display='flex' justifyContent='center' alignItems='center'>
-					<IconButton
-						icon={ChevronLeftIcon}
-						appearance='minimal'
-						onClick={() => handlePageChange(currentPage - 1)}
-						disabled={currentPage === 1}
-						marginRight={8}
-					/>
-
-					<Tablist>
-						{displayedSemesters.map((semester) => (
-							<Tab
-								key={semester}
-								isSelected={termFilter === terms[semester]}
-								onSelect={() => setTermFilter(terms[semester] ?? '')}
-								marginRight={8}
-								paddingX={12}
-								paddingY={8}
-							>
-								{semester}
-							</Tab>
-						))}
-					</Tablist>
-
-					<IconButton
-						icon={ChevronRightIcon}
-						appearance='minimal'
-						onClick={() => handlePageChange(currentPage + 1)}
-						disabled={currentPage === totalPages}
-						marginLeft={8}
-						size='medium'
-					/>
-				</Pane>
-			</div>
-
-			<main className='flex flex-grow justify-center'>
+			<main className='calendar-page flex flex-grow flex-col pt-2'>
 				{!migrationComplete && (
 					<div className='flex w-full items-center justify-center pt-24'>
 						<CircularProgress size={35} sx={{ color: '#9e9e9e' }} />
@@ -182,12 +192,31 @@ const CalendarUI: FC = () => {
 				)}
 				{migrationComplete && (
 					<>
-						<div>
-							<CalendarSearch />
-							<SelectedCourses />
+						{/* Top row: the calendar tabs from the page's left edge (level with the sidebar)
+						    across the full width, the zoom control at the far right. The semesters
+						    sit at the sidebar's top, level with the calendar grid. CalendarSearch and
+						    Calendar render into the slots. */}
+						<div className='calendar-top-row'>
+							<div className='calendar-top-row__main'>
+								<div ref={setTabsSlot} className='calendar-top-row__tabs' />
+								<div ref={setZoomSlot} className='calendar-top-row__zoom' />
+							</div>
 						</div>
-						<div className='margin flex-grow pr-2'>
-							{userProfile && userProfile.netId !== '' ? <Calendar /> : <SkeletonApp />}
+						<div className='flex justify-center'>
+							{/* One fluid sidebar width for every panel in it; the calendar takes the
+							    rest */}
+							<div className='calendar-sidebar'>
+								{/* Slim semester bar, top-aligned with the calendar grid */}
+								<div className='calendar-semester-bar'>{semesterSwitcher}</div>
+								<CalendarSearch tabsTarget={tabsSlot} />
+							</div>
+							<div className='margin min-w-0 flex-1 pr-2'>
+								{userProfile && userProfile.netId !== '' ? (
+									<Calendar zoomTarget={zoomSlot} />
+								) : (
+									<SkeletonApp />
+								)}
+							</div>
 						</div>
 					</>
 				)}
