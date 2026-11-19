@@ -29,6 +29,7 @@ import {
 import useCalendarStore, { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import type { Course, Filter } from '@/types';
+import { announce } from '@/utils/announce';
 import { CALENDAR_NAME_MAX, checkCalendarName } from '@/utils/calendarName';
 import { distributionAreas } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
@@ -562,6 +563,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				return;
 			}
 
+			announce(`Deleted calendar ${schedule.name}`);
 			const remaining = schedules.filter((s) => s.id !== schedule.id);
 			setSchedules(remaining);
 			setShowEditModal(false);
