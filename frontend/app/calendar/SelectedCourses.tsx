@@ -17,6 +17,7 @@ import {
 	unresolvedCourseGuids,
 } from '@/utils/calendarConflicts';
 import { courseCode, courseLevel, getCourseLook, preferredSlot } from '@/utils/courseColors';
+import { type LastRemove, isRepeatRemove } from '@/utils/removeGuard';
 
 import styles from './SelectedCourses.module.css';
 
@@ -39,8 +40,6 @@ const RESULTS_MIN_PX = 19;
 // divider's -12px margin)
 const BOX_BORDER_PX = 2;
 const SIDEBAR_GAP_PX = 12;
-// After a remove, clicks on another remove are ignored this long (the rows shift up)
-const REMOVE_GUARD_MS = 500;
 // Keyboard steps on the divider (Shift: bigger)
 const KEY_STEP_PX = 16;
 const KEY_STEP_LARGE_PX = 64;
@@ -84,15 +83,15 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const removeCourse = useCalendarStore((state) => state.removeCourse);
 	const loadFailed = useCalendarStore((state) => state.error === CALENDAR_LOAD_FAILED);
 	const loadCourses = useCalendarStore((state) => state.loadCourses);
-	// One remove per gesture: the row below moves up under the pointer, so the second click of
-	// a double-click (or a click right after) must not remove it too. Undo covers the rest.
-	const lastRemoveAt = useRef(0);
+	// A second click on the same course's × (a double-click) is ignored for a moment; another
+	// row's × works at once. Undo covers a remove that was not meant.
+	const lastRemove = useRef<LastRemove | null>(null);
 	const onRemoveClick = (event: MouseEvent<HTMLButtonElement>, key: string) => {
 		const now = Date.now();
-		if (event.detail > 1 || now - lastRemoveAt.current < REMOVE_GUARD_MS) {
+		if (isRepeatRemove(lastRemove.current, key, now)) {
 			return;
 		}
-		lastRemoveAt.current = now;
+		lastRemove.current = { key, at: now };
 		// detail 0: Enter or Space, so the Undo that follows takes focus
 		removeCourse(key, { fromKeyboard: event.detail === 0 });
 	};
