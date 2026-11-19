@@ -94,6 +94,10 @@ function buildQuery(searchQuery: string, filter: Filter): string {
 	return queryString;
 }
 
+function focusSearchBox() {
+	document.querySelector<HTMLElement>('input[placeholder="Search courses"]')?.focus();
+}
+
 // After a calendar is deleted or duplicated, keyboard focus goes to the selected tab (after the
 // dialog has closed and handed focus back), not to the page body
 function focusSelectedTab() {
@@ -950,23 +954,24 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			</Snackbar>
 			{/* "Removed COS 226 · Undo" for 5 seconds after a remove or a section change */}
 			<Snackbar
-				key={undo?.message}
+				// Each change gets its own snackbar and timer (two removes have different times)
+				key={undo?.at ?? undo?.message}
 				open={undo !== null}
-				// 10 seconds (the timer also pauses while the pointer or focus is on it)
+				// 10 seconds, and never while keyboard focus is on Undo (the timer also pauses on hover)
 				autoHideDuration={10000}
 				onClose={(_, reason) => {
-					if (reason !== 'clickaway') {
-						// Focus was on Undo: hand it to the Selected Courses list, not the page body
-						const hadFocus = document.activeElement?.closest('.MuiSnackbar-root');
-						clearUndo();
-						if (hadFocus) {
-							requestAnimationFrame(() =>
-								(
-									document.querySelector<HTMLElement>('[aria-label^="Remove "]') ??
-									document.querySelector<HTMLElement>('input[placeholder="Search courses"]')
-								)?.focus()
-							);
-						}
+					if (reason === 'clickaway') {
+						return;
+					}
+					const hadFocus = Boolean(document.activeElement?.closest('.MuiSnackbar-root'));
+					if (reason === 'timeout' && hadFocus) {
+						return;
+					}
+					clearUndo();
+					// Focus was on Undo: to the search box, never to a Remove button (a following
+					// Enter would remove another course)
+					if (hadFocus) {
+						requestAnimationFrame(focusSearchBox);
 					}
 				}}
 				sx={{ padding: 0, boxShadow: 'none' }}
@@ -991,17 +996,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								) {
 									return;
 								}
-								const message = undo?.message ?? '';
 								undo?.run();
-								// The snackbar closes under the focus: go to the restored course's remove
-								// button (its row is back), else the first one
-								requestAnimationFrame(() => {
-									const code = message.replace(/^Removed /, '');
-									(
-										document.querySelector<HTMLElement>(`[aria-label="Remove ${code}"]`) ??
-										document.querySelector<HTMLElement>('[aria-label^="Remove "]')
-									)?.focus();
-								});
+								// The snackbar closes under the focus: to the search box, not a Remove
+								// button (a repeated Enter would remove the course again)
+								requestAnimationFrame(focusSearchBox);
 							}}
 						>
 							Undo
