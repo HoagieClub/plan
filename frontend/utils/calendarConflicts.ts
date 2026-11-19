@@ -262,11 +262,20 @@ export function meetingRoom(event: Pick<CalendarEvent, 'section'>): string {
  */
 export function blockDetailLabel(
 	event: SectionEvent & Pick<CalendarEvent, 'startTime' | 'endTime' | 'startColumnIndex'>,
-	courseEvents: readonly (SectionEvent & Pick<CalendarEvent, 'startColumnIndex'>)[],
+	courseEvents: readonly (SectionEvent &
+		Pick<CalendarEvent, 'startColumnIndex'> &
+		Partial<Pick<CalendarEvent, 'startTime' | 'endTime'>>)[],
 	code: string,
 	room = ''
 ): string[] {
-	const sameSection = courseEvents.filter((other) => other.section.id === event.section.id);
+	// The days this section meets at this block's time (a section can meet at different times
+	// on different days; each block lists only its own)
+	const sameSection = courseEvents.filter(
+		(other) =>
+			other.section.id === event.section.id &&
+			(other.startTime === undefined || other.startTime === event.startTime) &&
+			(other.endTime === undefined || other.endTime === event.endTime)
+	);
 	const days = Array.from(new Set([event, ...sameSection].map((other) => other.startColumnIndex)))
 		.sort((a, b) => a - b)
 		.map((column) => DAY_ABBREVIATIONS[column] ?? '')
@@ -276,10 +285,12 @@ export function blockDetailLabel(
 
 	let state = '';
 	let chosenLine: string | null = null;
-	if (event.needsChoice) {
+	const { singleOption } = categoryChoiceState(courseEvents);
+	// An unchosen only option is drawn solid and already committed: no "click to choose" for it
+	const onlyOption = !event.isChosen && singleOption.has(categoryKey(event));
+	if (event.needsChoice && !onlyOption) {
 		state = event.isChosen ? 'Selected' : 'option, click to choose';
 		if (!event.isChosen) {
-			const { singleOption } = categoryChoiceState(courseEvents);
 			const chosen = courseEvents.find(
 				(other) =>
 					other.section.id !== event.section.id &&
