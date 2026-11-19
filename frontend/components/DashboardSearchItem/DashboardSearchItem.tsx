@@ -3,6 +3,7 @@ import type { FC, ReactNode } from 'react';
 import SemesterTag, { SemesterType } from '@/components/ui/SemesterTag';
 import type { Course } from '@/types';
 import { getAuditColor, getAuditTag } from '@/utils/auditTag';
+import { courseRating } from '@/utils/courseRating';
 import { getDistributionColors } from '@/utils/distributionColors';
 import { getPdfColor, getPdfTag } from '@/utils/pdfTag';
 import { getRatingBackground } from '@/utils/ratingColors';
@@ -58,6 +59,10 @@ export const DashboardSearchItem: FC<DashboardSearchItemProps> = ({
 	const auditTag = getAuditTag(course.grading_basis);
 	const auditColor = getAuditColor(auditTag);
 	const displaySemester = getDisplaySemester(offeredTerms);
+	// The same rating as the calendar search cards: its own, or the latest earlier same-title
+	// rating with a term hint ("F25"). Requirement course lists show the newest offering,
+	// which is often not rated yet, so quality_of_course alone left them without ratings.
+	const rated = courseRating(course);
 
 	return (
 		<div className={styles.card} onClick={handleClick}>
@@ -65,12 +70,23 @@ export const DashboardSearchItem: FC<DashboardSearchItemProps> = ({
 				{children && <div className={styles.chipContainer}>{children}</div>}
 				<div className={styles.titleRow}>
 					<div className={styles.title}>{course.title}</div>
-					{course.quality_of_course && (
+					{rated && (
 						<div
 							className={styles.rating}
-							style={{ background: getRatingBackground(course.quality_of_course) }}
+							style={{ background: getRatingBackground(rated.value) }}
+							title={
+								rated.termName
+									? `Rating from ${rated.termName}: ${rated.value.toFixed(2)}`
+									: `Rating: ${rated.value.toFixed(2)}`
+							}
 						>
-							{course.quality_of_course.toFixed(2)}
+							{rated.value.toFixed(2)}
+							{rated.termShort && (
+								<span className={styles.ratingTerm}>
+									<span className='sr-only'>, rating from {rated.termName}</span>
+									<span aria-hidden='true'>{rated.termShort}</span>
+								</span>
+							)}
 						</div>
 					)}
 				</div>

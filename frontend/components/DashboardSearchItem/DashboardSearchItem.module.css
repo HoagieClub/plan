@@ -57,6 +57,13 @@
 	flex-shrink: 0;
 }
 
+/* "F25" after a rating borrowed from an earlier term */
+.ratingTerm {
+	margin-left: 0.3em;
+	font-weight: 400;
+	opacity: 0.85;
+}
+
 .chipContainer {
 	margin-top: 0.5rem;
 	display: flex;
