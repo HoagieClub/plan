@@ -70,6 +70,7 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 		hourPx,
 	} = useCalendarZoom(zoomBoxRef, calendarElementRef, firstClassMinutes);
 	const conflicts = useTermConflicts(termFilter);
+	const activeCalendarId = useCalendarStore((state) => state.activeCalendarId);
 	const courseSlots = useCourseSlots(termFilter);
 	const highlightedCourseGuid = useCalendarStore((state) => state.highlightedCourseGuid);
 	const previewCourse = useCalendarStore((state) => state.previewCourse);
@@ -228,7 +229,14 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 			{/* The zoom control lives at the right of the page's top row (page.tsx slot) */}
 			{zoomTarget &&
 				createPortal(<CalendarZoomControl zoom={zoom} onChange={setZoom} />, zoomTarget)}
-			<div ref={zoomBoxRef} className='calendar-zoom relative' style={zoomStyle}>
+			{/* The selected calendar tab's panel (CalendarTabs gives each tab its id) */}
+			<div
+				ref={zoomBoxRef}
+				className='calendar-zoom relative'
+				style={zoomStyle}
+				role='tabpanel'
+				aria-labelledby={activeCalendarId ? `cal-tab-${activeCalendarId}` : undefined}
+			>
 				<CalendarBody
 					calendarRef={calendarElementRef}
 					days={formattedDays.map((day) => day.name)}
