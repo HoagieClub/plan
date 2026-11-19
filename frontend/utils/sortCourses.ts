@@ -29,11 +29,6 @@ export function sortQuery(order: SortOrder): string {
 	return order === 'rating' ? '&sort=rating' : '';
 }
 
-// Cache key for a search's results: the same text sorted differently is a different result
-export function searchCacheKey(query: string, order: SortOrder): string {
-	return `${order}|${query}`;
-}
-
 const codeCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 type SortableCourse = Pick<Course, 'crosslistings'> & RatedCourse;

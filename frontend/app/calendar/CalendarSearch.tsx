@@ -71,7 +71,7 @@ import {
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
 import { withoutAddedCourses } from '@/utils/searchResults';
-import { searchCacheKey, type SortOrder, sortQuery } from '@/utils/sortCourses';
+import { type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { termsInverse } from '@/utils/terms';
 
 import { CalendarScheduleFilterBar, type SearchResultMeta } from './CalendarScheduleFilterBar';
@@ -268,6 +268,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const [resultMeta, setResultMeta] = useState<SearchResultMeta | null>(null);
 	// Only the newest search may write results, so slow responses can't overwrite fresh ones
 	const searchSeqRef = useRef(0);
+	// The filters of the latest search, for the cache key of a recent-search click
+	const lastFilterRef = useRef<Filter | null>(null);
 
 	// Input value for the search box, updated immediately on user input
 	const [inputValue, setInputValue] = useState<string>('');
@@ -353,6 +355,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const search = useCallback(
 		async (searchQuery: string, filter: Filter, sortOrder: SortOrder): Promise<void> => {
 			const seq = ++searchSeqRef.current;
+			lastFilterRef.current = filter;
 			// The backend only answers text-free searches for schedule filters; skip the round trip
 			const scheduleActive =
 				isTimeDayFilterActive(filter.timeDayFilter ?? EMPTY_TIME_DAY_FILTER) ||
@@ -399,9 +402,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				});
 				if (data.courses.length > 0 && searchQuery) {
 					addRecentSearch(searchQuery);
-					// Time/day/fit filters change results, so only cache plain searches
+					// Keyed by the whole request (text, term, every filter, sort). Fit filters depend
+					// on the calendar's contents, so those answers aren't cached
 					if (!scheduleActive) {
-						searchCache.set(searchCacheKey(searchQuery, sortOrder), data.courses);
+						searchCache.set(buildQuery(searchQuery, filter, sortOrder), data.courses);
 					}
 				}
 			} catch (error) {
@@ -540,7 +544,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setInputValue(search);
 		setQuery(search);
 		addRecentSearch(search);
-		const cached = searchCache.get(searchCacheKey(search, useSortStore.getState().sortOrder));
+		const filter = lastFilterRef.current;
+		const cached = filter
+			? searchCache.get(buildQuery(search, filter, useSortStore.getState().sortOrder))
+			: undefined;
 		if (cached) {
 			setCalendarSearchResults(cached);
 		}
