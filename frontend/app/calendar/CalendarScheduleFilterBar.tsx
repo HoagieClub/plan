@@ -16,14 +16,10 @@ export interface SearchResultMeta {
 
 interface CalendarScheduleFilterBarProps {
 	meta: SearchResultMeta | null;
-	hasQuery: boolean;
 }
 
 // "No conflicts" toggle, time/day chips and the result count
-export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
-	meta,
-	hasQuery,
-}) => {
+export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ meta }) => {
 	const timeDayFilter = useFilterStore((state) => state.timeDayFilter);
 	const setTimeDayFilter = useFilterStore((state) => state.setTimeDayFilter);
 	const fitsScheduleFilter = useFilterStore((state) => state.fitsScheduleFilter);
@@ -31,10 +27,8 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 	const activeCalendarName = useCalendarStore((state) => state.activeCalendarName);
 	const loading = useCalendarStore((state) => state.loading);
 
-	const countText =
-		meta && (hasQuery || meta.count > 0)
-			? resultCountText(meta.count, meta.total, meta.truncated)
-			: null;
+	// Every search that ran says how many it found, "0 courses" included (meta is null otherwise)
+	const countText = meta ? resultCountText(meta.count, meta.total, meta.truncated) : null;
 	const capped = Boolean(meta?.truncated && meta.total);
 
 	return (

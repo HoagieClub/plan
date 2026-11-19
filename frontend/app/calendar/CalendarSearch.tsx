@@ -1172,7 +1172,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						</button>
 					</div>
 
-					<CalendarScheduleFilterBar meta={shownMeta} hasQuery={query.trim() !== ''} />
+					<CalendarScheduleFilterBar meta={shownMeta} />
 				</div>
 			</section>
 
