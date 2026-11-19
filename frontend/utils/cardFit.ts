@@ -50,6 +50,13 @@ export const CARD_PAD_X = 6;
 export const CARD_PAD_X_NARROW = 2;
 export const CARD_PAD_Y = 3;
 export const CARD_PAD_Y_TIGHT = 1;
+/**
+ * With the tight padding, the lines may be up to this much taller than the block: the glyphs
+ * (10-11px text) sit inside their 11px line boxes, so two lines still read in a 23px block.
+ * This is what keeps "COS 226 P01" / "10:40–11:30" on 50-minute blocks in Full day on short
+ * windows (1280x569: about 23.5px per 50 minutes).
+ */
+export const CARD_TIGHT_SLACK_PX = 1;
 /** The time line's font size (the course line is 11px). */
 export const CARD_TIME_FONT_PX = 10;
 
@@ -131,7 +138,8 @@ export function chooseCardText(
 			const [variant, lines] = candidates[index];
 			for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
 				const width = input.widthPx - 2 * padX;
-				const tall = lines.length * linePx + 2 * padY <= input.heightPx + 0.01;
+				const slack = padY === CARD_PAD_Y_TIGHT ? CARD_TIGHT_SLACK_PX : 0;
+				const tall = lines.length * linePx + 2 * padY <= input.heightPx + slack + 0.01;
 				if (tall && lines.every((line) => measure(line.text, line.bold) <= width + 0.5)) {
 					return { index, variant, lines, tight: padY === CARD_PAD_Y_TIGHT };
 				}
