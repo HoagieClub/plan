@@ -3,8 +3,7 @@
 
 import type { CalendarEvent, Course, SearchSection } from '@/types';
 
-/** Weekday code (as stored in ClassMeeting.days) to calendar column. Mirrors
- * DAYS_TO_START_COLUMN_INDEX in backend/hoagieplan/api/calendar/calendar_event_view.py. */
+/** Weekday code (ClassMeeting.days) to calendar column, as in the backend's calendar_event_view.py. */
 export const DAY_TO_COLUMN: Readonly<Record<string, number>> = {
 	M: 1,
 	T: 2,
@@ -19,25 +18,18 @@ export const GRID_HEADER_ROWS = 2;
 /** One grid row is 10 minutes. */
 export const GRID_MINUTES_PER_ROW = 10;
 
-/** One meeting of one section on one weekday, in minutes since midnight. */
+/** One meeting of one section on one weekday (column 1-5), in minutes since midnight. */
 export type Meeting = {
-	/** Unique id. For calendar events this is the event key. */
-	id: string;
+	id: string; // the event key for calendar events
 	courseGuid: string;
-	/** Human label such as "COS 217 L01". */
-	label: string;
-	/** Section code such as "L01". */
-	sectionCode: string;
-	/** Calendar column, 1 (Monday) to 5 (Friday). */
+	label: string; // "COS 217 L01"
+	sectionCode: string; // "L01"
 	day: number;
 	start: number;
 	end: number;
 };
 
-/**
- * Parses "HH:MM", "HH:MM:SS" (24-hour, from the API) or "H:MM AM" (12-hour, as
- * stored on CalendarEvent) into minutes since midnight. Returns null if unparseable.
- */
+/** "HH:MM", "HH:MM:SS" (API) or "H:MM AM" (CalendarEvent) to minutes since midnight; null if unparseable. */
 export function timeToMinutes(time: string | null | undefined): number | null {
 	if (!time) {
 		return null;
@@ -69,7 +61,7 @@ export function formatMinutes12h(minutes: number): string {
 	return `${hour12}:${String(minute).padStart(2, '0')} ${period}`;
 }
 
-/** Grid row for a time. Same math the store has always used (10-minute rows, floored). */
+/** Grid row for a time (10-minute rows, floored, as the store does). */
 export function minutesToGridRow(minutes: number): number {
 	return Math.floor((minutes - GRID_START_HOUR * 60) / GRID_MINUTES_PER_ROW) + GRID_HEADER_ROWS;
 }
@@ -86,11 +78,7 @@ export function parseDays(days: string | null | undefined): number[] {
 	return Array.from(new Set(columns));
 }
 
-/**
- * Two meetings overlap when they are on the same day and their time ranges
- * intersect. Ranges are half-open, so a class ending at 10:50 and one starting
- * at 10:50 do not overlap.
- */
+/** Same day and intersecting times; half-open, so 10:00-10:50 and 10:50-11:40 don't overlap. */
 export function meetingsOverlap(
 	a: Pick<Meeting, 'day' | 'start' | 'end'>,
 	b: Pick<Meeting, 'day' | 'start' | 'end'>
@@ -99,13 +87,9 @@ export function meetingsOverlap(
 }
 
 /**
- * A calendar event is committed when it is shown and is not an unpicked
- * alternative. Same rule the .ics export uses (CalendarSearch.tsx).
- *
- * Pass `singleOptionCategories` (from categoryChoiceState) to also count a
- * section that is the only option in its category: the backend marks such a
- * section needsChoice when the course has other section types, but there is
- * nothing to choose between.
+ * Committed: shown and not an unpicked alternative (the rule of the grid, conflicts and the
+ * .ics export). With `singleOptionCategories` (categoryChoiceState), the only option of its
+ * category counts too: the backend marks it needsChoice, but there is nothing to choose.
  */
 export function isCommittedEvent(
 	event: Pick<CalendarEvent, 'isActive' | 'needsChoice' | 'isChosen'> & Partial<ChoiceEvent>,
@@ -137,8 +121,8 @@ export type ChoiceEvent = Pick<CalendarEvent, 'isActive' | 'needsChoice' | 'isCh
 	};
 };
 
-// An option with no scheduled meeting is never drawn, so it cannot be picked on the grid;
-// it must not keep a category "unresolved". Events without meeting data count as scheduled.
+// An option with no scheduled meeting can't be picked on the grid, so it never keeps a
+// category unresolved. Events without meeting data count as scheduled.
 function hasScheduledMeeting(event: ChoiceEvent): boolean {
 	const meetings = event.section.class_meetings;
 	if (!meetings) {
@@ -153,10 +137,8 @@ export function categoryKey(event: ChoiceEvent): string {
 }
 
 export type CategoryChoiceState = {
-	/** Categories where the student still has to pick: several options and none chosen. */
-	unresolved: Set<string>;
-	/** Categories with at most one option, so nothing to choose. */
-	singleOption: Set<string>;
+	unresolved: Set<string>; // several options, none chosen
+	singleOption: Set<string>; // at most one option
 };
 
 /** Works out, per section category, whether a choice is still pending. */
@@ -196,11 +178,9 @@ export function unresolvedCourseGuids(events: readonly ChoiceEvent[]): Set<strin
 }
 
 /**
- * Keys of the visible blocks drawn striped ("not picked yet"), decided per SECTION TYPE:
- * every option of a type (lecture, precept, lab, ...) that has more than one option and
- * none picked. A picked section, or the only option of its type, is solid, even while
- * another type of the same course is still striped. A course with every type picked has
- * no striped block at all.
+ * Keys of the visible blocks drawn striped ("not picked yet"), decided per section type:
+ * every option of a type with several options and none picked. A picked section, or the
+ * only option of its type, is solid, whatever the course's other types.
  */
 export function stripedEventKeys(events: readonly (ChoiceEvent & { key: string })[]): Set<string> {
 	const { singleOption } = categoryChoiceState(events);
@@ -227,11 +207,7 @@ type SectionEvent = ChoiceEvent & {
 	section: ChoiceEvent['section'] & { class_section: string };
 };
 
-/**
- * The sections a course is taking, one token per section type, e.g. ["L01", "P05"], with
- * "P?" for a type still to pick (its first letter + "?"). Uses the same confirmed rule as
- * the grid, conflicts and export. Pass all of one course's events.
- */
+/** One token per section type for one course's events, e.g. ["L01", "P05"]; "P?" while still to pick. */
 export function courseSectionSummary(courseEvents: readonly SectionEvent[]): string[] {
 	const { singleOption, unresolved } = categoryChoiceState(courseEvents);
 	const byType = new Map<string, { chosen: Set<string>; pending: boolean }>();
@@ -268,12 +244,9 @@ export function formatTimeRange(start: string, end: string): string {
 }
 
 /**
- * The hover/focus label of a block: always the details of THAT block, readable
- * however compressed the block is, e.g. "COS 126 P05 · Th 3:30–4:20 PM · Friend 101 ·
- * option, click to choose". The state is a short suffix: "Selected" for the chosen section
- * of a type with options, "option, click to choose" for an unpicked one (nothing for a
- * section that is the only option). When another section of the same type is the chosen
- * one, a second line says which: "Selected: COS 126 P03".
+ * The hover/focus label of a block, e.g. "COS 126 P05 · Th 3:30–4:20 PM · Friend 101 ·
+ * option, click to choose" ("Selected" for the chosen section, nothing for an only option),
+ * plus "Selected: COS 126 P03" on a second line when another section of its type is chosen.
  */
 export function blockDetailLabel(
 	event: SectionEvent & Pick<CalendarEvent, 'startTime' | 'endTime' | 'startColumnIndex'>,
@@ -347,11 +320,7 @@ export function committedMeetings(events: CalendarEvent[]): Meeting[] {
 		.filter((meeting): meeting is Meeting => meeting !== null);
 }
 
-/**
- * For each meeting, the meetings of *other* courses it overlaps. A course's own
- * meetings never conflict with each other, so its alternative sections are safe
- * to pass in as long as callers only pass the ones they care about.
- */
+/** For each meeting, the meetings of other courses it overlaps (never the course's own). */
 export function findConflicts(meetings: Meeting[]): Map<string, Meeting[]> {
 	const conflicts = new Map<string, Meeting[]>();
 	const sorted = [...meetings].sort((a, b) => a.day - b.day || a.start - b.start);
@@ -437,25 +406,15 @@ export function searchCourseMeetings(
 export type CourseFitStatus = 'unknown' | 'fits' | 'partial' | 'conflicts';
 
 export type CourseFit = {
-	/**
-	 * unknown: no section data. fits: nothing overlaps. partial: some sections
-	 * overlap but every class type still has a section that fits. conflicts: at
-	 * least one class type (e.g. the only lecture) has no section that fits.
-	 */
+	// unknown: no section data. partial: some sections clash but every class type still has
+	// one that fits. conflicts: some class type (e.g. the only lecture) has none that fits.
 	status: CourseFitStatus;
-	/** Committed meetings (labels) that some section of the course overlaps. */
-	conflictsWith: string[];
-	/** Class types where every section overlaps something, e.g. ["Lecture"]. */
-	blockedTypes: string[];
-	/** For partial fits: the sections that fit in types that also have clashing ones. */
-	fittingSections: string[];
+	conflictsWith: string[]; // labels of the committed meetings that some section overlaps
+	blockedTypes: string[]; // class types where every section clashes
+	fittingSections: string[]; // partial: the sections that fit in types with clashes
 };
 
-/**
- * Checks a search result against the committed schedule before it is added.
- * A course fits if, for each class type (Lecture, Precept, ...), at least one
- * of its sections has no overlap. Sections with no scheduled meetings fit.
- */
+/** A search result against the committed schedule, per class type (unscheduled sections fit). */
 export function evaluateCourseFit(
 	course: Pick<Course, 'guid' | 'department_code' | 'catalog_number'> & {
 		sections?: SearchSection[];
@@ -518,26 +477,16 @@ export type LayoutItem = {
 	day: number;
 	startRow: number;
 	endRow: number;
-	/**
-	 * Stable tie-break for blocks that start together, e.g. "COS 217 L01". Lane
-	 * order comes from the blocks themselves, never from the order they were added.
-	 */
-	sortKey?: string;
-	/** Lower priorities get lanes first (ghost previews use 1, after the calendar's blocks). */
-	priority?: number;
+	sortKey?: string; // tie-break for blocks that start together, e.g. "COS 217 L01"
+	priority?: number; // lower first (ghost previews use 1, after the calendar's blocks)
 };
 
 export type LayoutSlot = { width: number; offsetLeft: number };
 
 /**
- * Side-by-side layout for overlapping blocks, like TigerJunction.
- *
- * Blocks that overlap, directly or through a chain (A overlaps B, B overlaps C),
- * form one cluster. Each block goes in the first lane that is free at its start,
- * and every lane in a cluster has the same width, so overlapping classes share
- * the slot symmetrically and no block looks "first". Lanes are assigned in a
- * fixed order (priority, then start time, sort key, longer first, key), so the result
- * does not depend on the order the input lists the blocks in.
+ * Side-by-side lanes for overlapping blocks, like TigerJunction. Blocks that overlap,
+ * directly or through a chain, form a cluster whose lanes share the width equally. Lanes go
+ * in a fixed order (priority, start, sort key, longer first, key), never by input order.
  */
 export function layoutColumns(items: LayoutItem[]): Map<string, LayoutSlot> {
 	const result = new Map<string, LayoutSlot>();
@@ -591,10 +540,8 @@ function compareLayoutItems(a: LayoutItem, b: LayoutItem): number {
 }
 
 function layoutCluster(cluster: LayoutItem[], result: Map<string, LayoutSlot>) {
-	// Lower priorities first (the calendar's own blocks before ghost previews), each in the
-	// order of compareLayoutItems. So a block's lane is the same with or without a preview:
-	// a preview can only add lanes to the right, making real blocks narrower, never
-	// moving them to another lane.
+	// The calendar's own blocks before ghost previews, so a preview only adds lanes to the
+	// right and never moves a real block to another lane
 	const ordered = [...cluster].sort(
 		(a, b) => (a.priority ?? 0) - (b.priority ?? 0) || compareLayoutItems(a, b)
 	);
@@ -619,11 +566,7 @@ function layoutCluster(cluster: LayoutItem[], result: Map<string, LayoutSlot>) {
 	}
 }
 
-/**
- * Keys of the real blocks that share their time slot with another real block (lane width
- * under 1). Hover ghosts are left out on purpose: a ghost squeezes the lanes while it
- * shows, but must not turn on the chosen-section mark or the slot label.
- */
+/** Real blocks sharing their slot with another real block (ghosts left out on purpose). */
 export function sharedSlotKeys(realBlocks: LayoutItem[]): Set<string> {
 	const shared = new Set<string>();
 	for (const [key, slot] of layoutColumns(realBlocks)) {
@@ -634,10 +577,7 @@ export function sharedSlotKeys(realBlocks: LayoutItem[]): Set<string> {
 	return shared;
 }
 
-/**
- * Screen-reader text for a search card's fit ("+" button description). Course codes keep
- * their casing: "Some sections conflict with COS 226 L01. Fits with P02."
- */
+/** Screen-reader text for a search card's fit: "Some sections conflict with COS 226 L01. Fits with P02." */
 export function describeCourseFit(
 	fit: Pick<CourseFit, 'status' | 'conflictsWith' | 'fittingSections'> | null
 ): string {
