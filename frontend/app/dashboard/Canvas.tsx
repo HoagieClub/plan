@@ -56,7 +56,6 @@ const containerGridHeight = DASHBOARD_COLUMN_HEIGHT;
 
 // Widths are relative to viewport width.
 // Search container width is 24vw, inherited from Container.module.css
-const requirementsWidth = '26vw';
 const courseWidth = '10.5vw';
 const extendedCourseWidth = '22.0vw';
 
@@ -506,6 +505,9 @@ export function Canvas({
 				display: 'flex',
 				flexDirection: 'row',
 				placeItems: 'center',
+				// The full width, so the columns can wrap on narrow windows (Container.module.css)
+				width: '100%',
+				minWidth: 0,
 			}}
 		>
 			{(coursesLoadError || saveError) && (
@@ -625,12 +627,7 @@ export function Canvas({
 				onDragCancel={onDragCancel}
 			>
 				<SortableContext items={[...containers, PLACEHOLDER_ID]}>
-					<div
-						style={{
-							display: 'flex',
-							flexDirection: 'row',
-						}}
-					>
+					<div className={containerStyles.dashboardRow}>
 						{/* Left Section for Search Results */}
 						{containers.includes(SEARCH_RESULTS_ID) && (
 							<DashboardSearchResults
@@ -701,14 +698,8 @@ export function Canvas({
 
 						{/* Right section for requirements */}
 						<div
-							style={{
-								display: 'flex',
-								flexDirection: 'column',
-								height: containerGridHeight,
-								width: requirementsWidth,
-								// The tab menu's own minimum (240px) plus its side margins
-								minWidth: 'calc(240px + 1vw)',
-							}}
+							className={containerStyles.requirementsColumn}
+							style={{ height: containerGridHeight }}
 						>
 							<TabbedMenu />
 						</div>

@@ -9,6 +9,7 @@ import { List, useDynamicRowHeight } from 'react-window';
 import { DASHBOARD_COLUMN_HEIGHT } from '@/app/dashboard/constants';
 import { VirtualRow } from '@/app/dashboard/VirtualRow';
 import type { CustomRowProps } from '@/app/dashboard/VirtualRow';
+import containerStyles from '@/components/Container/Container.module.css';
 import { DroppableContainer } from '@/components/DashboardDroppableContainer';
 import { Search } from '@/components/Search';
 import { ButtonWidget } from '@/components/Widgets/Widget';
@@ -86,6 +87,7 @@ export function DashboardSearchResults({
 
 	return (
 		<div
+			className={containerStyles.searchColumn}
 			style={{
 				display: 'flex',
 				flexDirection: 'column',
