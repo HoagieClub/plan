@@ -11,7 +11,8 @@ import {
 	useState,
 } from 'react';
 
-const MAX_SHOWN = 5;
+import { RECENT_SEARCHES_MAX } from '@/store/recentSearchesSlice';
+
 const RECENT_MENU_ID = 'calendar-recent-searches';
 const optionId = (index: number) => `${RECENT_MENU_ID}-option-${index}`;
 
@@ -26,7 +27,7 @@ export function useRecentSearchesMenu(options: {
 	const [activeIndex, setActiveIndex] = useState(-1);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
-	const shown = searches.slice(0, MAX_SHOWN);
+	const shown = searches.slice(0, RECENT_SEARCHES_MAX);
 	const visible = open && inputValue === '' && shown.length > 0;
 
 	const close = () => {
@@ -34,7 +35,6 @@ export function useRecentSearchesMenu(options: {
 		setActiveIndex(-1);
 	};
 
-	// Close only when focus leaves both the input and the menu (Clear is a tab stop)
 	// The box emptied while focused (after picking a recent search, say): the list comes back
 	// without a refocus
 	useEffect(() => {
@@ -43,6 +43,7 @@ export function useRecentSearchesMenu(options: {
 		}
 	}, [inputValue]);
 
+	// Close only when focus leaves both the input and the menu (Clear is a tab stop)
 	const onBlur = (event: FocusEvent) => {
 		const next = event.relatedTarget as Node | null;
 		if (next && (containerRef.current?.contains(next) || next === inputRef.current)) {
