@@ -354,6 +354,9 @@ export const Search: FC = () => {
 						slotProps={{
 							listbox: {
 								disablePortal: true,
+								// Whole options only: eight 36px rows below the list's 6px top padding
+								// (the default 320px cut the ninth in half)
+								sx: { maxHeight: 'calc(8 * 36px + 6px)' },
 							},
 						}}
 						// null, never undefined: undefined made the Autocomplete switch from
