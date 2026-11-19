@@ -39,3 +39,25 @@ export function resultCountText(
 	}
 	return `${count} ${count === 1 ? 'course' : 'courses'}`;
 }
+
+// "Fits my week": the results in their sorted order, split into the ones that fit the week and
+// the ones that clash. Courses with no times to check (TBA) go last among the fitting ones.
+export function groupByFit<T>(
+	items: readonly T[],
+	statusOf: (item: T) => 'unknown' | 'tba' | 'fits' | 'partial' | 'conflicts'
+): { fitting: T[]; clashing: T[] } {
+	const fits: T[] = [];
+	const unchecked: T[] = [];
+	const clashing: T[] = [];
+	for (const item of items) {
+		const status = statusOf(item);
+		if (status === 'conflicts') {
+			clashing.push(item);
+		} else if (status === 'tba' || status === 'unknown') {
+			unchecked.push(item);
+		} else {
+			fits.push(item);
+		}
+	}
+	return { fitting: [...fits, ...unchecked], clashing };
+}

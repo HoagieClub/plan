@@ -3,10 +3,13 @@ import { useEffect, useMemo, type FC } from 'react';
 import { Virtuoso } from 'react-virtuoso';
 
 import { SortSelect } from '@/components/SortSelect';
+import { useTermCommittedMeetings } from '@/store/calendarSlice';
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import { useSortStore } from '@/store/sortSlice';
 import type { Course, SearchResults } from '@/types';
+import { type CourseFit, evaluateCourseFit } from '@/utils/calendarConflicts';
 import { SHOW_DISTRIBUTION_BADGE } from '@/utils/distributionAreas';
+import { groupByFit } from '@/utils/searchResults';
 import { effectiveSortOrder, hasAnyRating, sortCourses } from '@/utils/sortCourses';
 
 import CalendarSearchItem from './CalendarSearchItem';
@@ -18,12 +21,25 @@ import CalendarSearchItem from './CalendarSearchItem';
  */
 export const VIRTUALIZE_AFTER = 100;
 
+// One row of the list: a course card, or (with "Fits my week" on) the divider before the
+// courses that clash
+type Row = { kind: 'course'; course: Course; fit?: CourseFit } | { kind: 'divider'; count: number };
+
 // 4px between course cards: connected, but each still reads as its own card
-const ResultRow: FC<{ course: Course }> = ({ course }) => (
-	<div className='mb-1'>
-		<CalendarSearchItem course={course} />
-	</div>
-);
+const ResultRow: FC<{ row: Row }> = ({ row }) =>
+	row.kind === 'divider' ? (
+		<p className='mx-2 mb-1 mt-2 flex items-center gap-2 text-xs font-medium text-slate-600'>
+			<span aria-hidden='true' className='h-px flex-1 bg-slate-300' />
+			{row.count} {row.count === 1 ? 'clashes' : 'clash'} with your week
+			<span aria-hidden='true' className='h-px flex-1 bg-slate-300' />
+		</p>
+	) : (
+		<div className='mb-1'>
+			<CalendarSearchItem course={row.course} fit={row.fit} showFitNote={Boolean(row.fit)} />
+		</div>
+	);
+
+const rowKey = (row: Row) => (row.kind === 'divider' ? 'clash-divider' : row.course.guid);
 
 // A small, squarish on/off pill (like the course-number pill)
 const BadgeToggle: FC<{
@@ -74,13 +90,45 @@ const SearchCardBadgeToggles: FC = () => {
 	);
 };
 
-const CalendarSearchResults: FC<SearchResults> = ({ courses = [] }) => {
+type CalendarSearchResultsProps = SearchResults & {
+	// "Fits my week" is on: fitting courses first, then the clashing ones, each with a note
+	fitMode?: boolean;
+};
+
+const CalendarSearchResults: FC<CalendarSearchResultsProps> = ({
+	courses = [],
+	fitMode = false,
+}) => {
 	const sortOrder = useSortStore((state) => state.sortOrder);
 	const hasRatings = useMemo(() => hasAnyRating(courses), [courses]);
 	const sortedCourses = useMemo(
 		() => sortCourses(courses, effectiveSortOrder(sortOrder, hasRatings)),
 		[courses, sortOrder, hasRatings]
 	);
+	// The results are all of one term; checked against that term's committed classes
+	const committed = useTermCommittedMeetings(courses[0]?.guid.slice(0, 4) ?? '');
+	const rows = useMemo((): Row[] => {
+		if (!fitMode) {
+			return sortedCourses.map((course) => ({ kind: 'course', course }));
+		}
+		const fits = new Map(
+			sortedCourses.map((course) => [course.guid, evaluateCourseFit(course, committed)])
+		);
+		const { fitting, clashing } = groupByFit(
+			sortedCourses,
+			(course) => fits.get(course.guid)?.status ?? 'unknown'
+		);
+		const toRow = (course: Course): Row => ({
+			kind: 'course',
+			course,
+			fit: fits.get(course.guid),
+		});
+		return [
+			...fitting.map(toRow),
+			...(clashing.length > 0 ? [{ kind: 'divider', count: clashing.length } as const] : []),
+			...clashing.map(toRow),
+		];
+	}, [fitMode, sortedCourses, committed]);
 	const virtualize = sortedCourses.length > VIRTUALIZE_AFTER;
 
 	return (
@@ -96,13 +144,14 @@ const CalendarSearchResults: FC<SearchResults> = ({ courses = [] }) => {
 				<Virtuoso
 					className='visible-scrollbar'
 					style={{ flex: 1 }}
-					data={sortedCourses}
-					itemContent={(_, course) => <ResultRow course={course} />}
+					data={rows}
+					computeItemKey={(_, row) => rowKey(row)}
+					itemContent={(_, row) => <ResultRow row={row} />}
 				/>
 			) : (
 				<div className='visible-scrollbar min-h-0 overflow-y-auto pt-1'>
-					{sortedCourses.map((course) => (
-						<ResultRow key={course.guid} course={course} />
+					{rows.map((row) => (
+						<ResultRow key={rowKey(row)} row={row} />
 					))}
 				</div>
 			)}

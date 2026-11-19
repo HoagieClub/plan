@@ -346,7 +346,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setShowPopup,
 	} = useFilterStore();
 
-	const scheduleSignature = useCommittedScheduleSignature(termFilter, fitsScheduleFilter);
+	// "Fits my week" asks the server to filter only text-free searches (time/day chips only), so
+	// the 500 cap isn't filled with clashing courses. A text search comes back with its sections
+	// and the list groups it by fit itself, so it doesn't need to re-run when the calendar changes.
+	const serverFitCheck = fitsScheduleFilter && !query.trim();
+	const scheduleSignature = useCommittedScheduleSignature(termFilter, serverFitCheck);
 	const sortOrder = useSortStore((state) => state.sortOrder);
 
 	const areFiltersActive = () => {
@@ -455,7 +459,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 	useEffect(() => {
 		const calendarReady =
-			fitsScheduleFilter &&
+			serverFitCheck &&
 			Boolean(scheduleSignature) &&
 			activeScheduleId !== null &&
 			activeScheduleTerm === termFilter;
@@ -481,7 +485,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		levelFilter,
 		gradingFilter,
 		timeDayFilter,
-		fitsScheduleFilter,
+		serverFitCheck,
 		scheduleSignature,
 		activeScheduleId,
 		activeScheduleTerm,
@@ -1219,7 +1223,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				aria-label='Search results'
 			>
 				<div className='search-results'>
-					<CalendarSearchResults courses={shownResults} />
+					<CalendarSearchResults courses={shownResults} fitMode={fitsScheduleFilter} />
 				</div>
 			</section>
 			<Snackbar
