@@ -169,7 +169,7 @@ export function MinorsList({
 										</button>
 									) : (
 										<button
-											className='rounded bg-blue-500 px-3 py-1 text-sm text-white transition-all hover:bg-blue-600'
+											className='rounded bg-blue-700 px-3 py-1 text-sm text-white transition-all hover:bg-blue-800'
 											onClick={(e) => {
 												e.stopPropagation();
 												onToggleMinor(m.code, m.name);
@@ -186,7 +186,7 @@ export function MinorsList({
 								<div className='text-xs text-gray-600'>
 									{(() => {
 										if (m.needed === 0) {
-											return <span className='font-semibold text-green-600'>Completed!</span>;
+											return <span className='font-semibold text-green-700'>Completed!</span>;
 										}
 										if (m.needed === 1) {
 											return <span>1 more course needed</span>;

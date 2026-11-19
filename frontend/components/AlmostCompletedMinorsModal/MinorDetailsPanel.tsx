@@ -110,7 +110,7 @@ export function MinorDetailsPanel({
 								<span className='text-gray-600'>
 									{(() => {
 										if (selectedProgram.needed === 0) {
-											return <span className='font-semibold text-green-600'>Completed!</span>;
+											return <span className='font-semibold text-green-700'>Completed!</span>;
 										}
 										if (selectedProgram.needed === 1) {
 											return <span>1 more course needed</span>;

@@ -21,6 +21,9 @@ import useSearchStore from '@/store/searchSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course } from '@/types';
 
+// Unmet requirement counters and icons: 6.5:1 on white (plain red was 4.0:1)
+const UNMET_RED = '#b91c1c';
+
 interface RequirementExplanation {
 	req_id: string;
 	explanation: string;
@@ -94,10 +97,12 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 					</div>
 				) : (
 					<div style={{ display: 'flex', alignItems: 'center' }}>
-						<span style={{ fontWeight: 450, color: 'red', marginLeft: '0.2em' }}>
+						<span style={{ fontWeight: 450, color: UNMET_RED, marginLeft: '0.2em' }}>
 							{count}/{minNeeded}
 						</span>
-						<HighlightOffIcon style={{ color: 'red', marginLeft: '0.2em', fontSize: '1.3em' }} />
+						<HighlightOffIcon
+							style={{ color: UNMET_RED, marginLeft: '0.2em', fontSize: '1.3em' }}
+						/>
 					</div>
 				)}
 			</>
@@ -111,10 +116,10 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 				/>
 			) : (
 				<div style={{ display: 'flex', alignItems: 'center' }}>
-					<span style={{ fontWeight: 450, color: 'red', marginLeft: '0.2em' }}>
+					<span style={{ fontWeight: 450, color: UNMET_RED, marginLeft: '0.2em' }}>
 						{count}/{minNeeded}
 					</span>
-					<HighlightOffIcon style={{ color: 'red', marginLeft: '0.2em', fontSize: '1.3em' }} />
+					<HighlightOffIcon style={{ color: UNMET_RED, marginLeft: '0.2em', fontSize: '1.3em' }} />
 				</div>
 			)}
 		</>
