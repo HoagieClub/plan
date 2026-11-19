@@ -24,12 +24,25 @@ export const Modal: FC<ModalProps> = ({ children, className = '', onClose }) => 
 	);
 };
 
-export const FilterModal: FC<ModalProps> = ({ children }) => {
+// fitScreen: at most 90vh, scrolls inside (calendar filters)
+export const FilterModal: FC<ModalProps & { fitScreen?: boolean }> = ({
+	children,
+	fitScreen = false,
+}) => {
 	return createPortal(
 		<>
 			<div className='modal-backdrop fixed inset-0 z-50 bg-black bg-opacity-30 backdrop-blur-sm' />
 			<div className='modal-entrance fixed inset-0 z-50 flex items-center justify-center'>
-				<div className='w-1/3 rounded-xl border border-gray-400 bg-white p-8 shadow-2xl'>
+				<div
+					role={fitScreen ? 'dialog' : undefined}
+					aria-modal={fitScreen ? true : undefined}
+					aria-label={fitScreen ? 'Search filters' : undefined}
+					className={
+						fitScreen
+							? 'relative max-h-[90vh] w-[min(92vw,760px)] overflow-y-auto rounded-xl border border-gray-400 bg-white px-6 pt-6 shadow-2xl'
+							: 'w-1/3 rounded-xl border border-gray-400 bg-white p-8 shadow-2xl'
+					}
+				>
 					{children}
 				</div>
 			</div>

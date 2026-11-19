@@ -1,0 +1,95 @@
+import { type FC } from 'react';
+
+import { ScheduleFilterChips } from '@/components/TimeDayFilter/TimeDayFilter';
+import useCalendarStore from '@/store/calendarSlice';
+import { useFilterStore } from '@/store/filterSlice';
+
+export interface SearchResultMeta {
+	count: number;
+	// Set when the backend capped a filter-only search
+	total?: number;
+	truncated?: boolean;
+	// "No conflicts" was on but the server could not check the calendar, so these results are unfiltered
+	fitCheckFailed?: boolean;
+}
+
+interface CalendarScheduleFilterBarProps {
+	meta: SearchResultMeta | null;
+	hasQuery: boolean;
+}
+
+// "No conflicts" toggle, time/day chips and the result count
+export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
+	meta,
+	hasQuery,
+}) => {
+	const timeDayFilter = useFilterStore((state) => state.timeDayFilter);
+	const setTimeDayFilter = useFilterStore((state) => state.setTimeDayFilter);
+	const fitsScheduleFilter = useFilterStore((state) => state.fitsScheduleFilter);
+	const setFitsScheduleFilter = useFilterStore((state) => state.setFitsScheduleFilter);
+	const activeCalendarName = useCalendarStore((state) => state.activeCalendarName);
+	const loading = useCalendarStore((state) => state.loading);
+
+	let countText: string | null = null;
+	if (meta && (hasQuery || meta.count > 0)) {
+		const noun = meta.count === 1 ? 'course' : 'courses';
+		countText =
+			meta.truncated && meta.total
+				? `Showing ${meta.count} of ${meta.total} courses`
+				: `${meta.count} ${noun}`;
+	}
+
+	return (
+		<div className='mt-2 flex flex-col gap-1.5'>
+			{/* "No conflicts" filters the results (the badge toggles sit on the results' sort row) */}
+			<div className='flex items-center justify-between gap-2'>
+				<ToggleChip
+					label='No conflicts'
+					pressed={fitsScheduleFilter}
+					onChange={setFitsScheduleFilter}
+					disabled={!activeCalendarName}
+					title={
+						activeCalendarName
+							? `Hide courses that clash with the classes on "${activeCalendarName}"`
+							: 'Loading your calendar'
+					}
+				/>
+				<span className='flex-shrink-0 text-xs text-gray-500' aria-live='polite'>
+					{loading ? 'Searching…' : countText}
+				</span>
+			</div>
+			{fitsScheduleFilter && meta?.fitCheckFailed && (
+				// Neutral, not an error: the results are still useful, just not filtered
+				<p className='m-0 text-xs text-gray-600' role='status'>
+					Couldn&apos;t check your calendar, showing all courses.
+				</p>
+			)}
+			<ScheduleFilterChips value={timeDayFilter} onChange={setTimeDayFilter} />
+		</div>
+	);
+};
+
+// "No conflicts": an on/off toggle (aria-pressed) in the app blue, filled when on
+const ToggleChip: FC<{
+	label: string;
+	pressed: boolean;
+	onChange: (pressed: boolean) => void;
+	disabled?: boolean;
+	title?: string;
+}> = ({ label, pressed, onChange, disabled = false, title }) => (
+	<button
+		type='button'
+		aria-pressed={pressed}
+		onClick={() => onChange(!pressed)}
+		disabled={disabled}
+		title={title}
+		className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:opacity-50 motion-reduce:transition-none ${pressed ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-600 bg-white text-blue-700 hover:bg-blue-50'}`}
+	>
+		{pressed && (
+			<span aria-hidden='true' className='text-[10px] leading-none'>
+				✓
+			</span>
+		)}
+		{label}
+	</button>
+);

@@ -4,6 +4,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { type User } from '@auth0/nextjs-auth0/types';
 import 'evergreen-ui';
 
+import type { TimeDayFilterValue } from '@/utils/scheduleFilters';
+
 declare module 'evergreen-ui' {
 	interface DefaultTheme {
 		title: string;
@@ -81,6 +83,10 @@ export type Filter = {
 	distributionFilters: string[];
 	levelFilter: string[];
 	gradingFilter: string[];
+	// Optional time-of-day / weekday window (utils/scheduleFilters.ts)
+	timeDayFilter?: TimeDayFilterValue;
+	// Calendar id: to exclude conflicts with (backend no_conflict_with=id:<n>)
+	noConflictWith?: string | null;
 };
 
 export type CourseProps = {

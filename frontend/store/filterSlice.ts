@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { EMPTY_TIME_DAY_FILTER, type TimeDayFilterValue } from '@/utils/scheduleFilters';
 import { terms } from '@/utils/terms';
 
 interface FilterState {
@@ -8,11 +9,18 @@ interface FilterState {
 	distributionFilters: string[];
 	levelFilter: string[];
 	gradingFilter: string[];
+	// Time-of-day and weekday window (see utils/scheduleFilters.ts). Course Planner only:
+	// dashboard search never reads it, and it is not persisted (see partialize below).
+	timeDayFilter: TimeDayFilterValue;
+	// Only show courses that fit around the active calendar's committed classes
+	fitsScheduleFilter: boolean;
 	showPopup: boolean;
 	setTermFilter: (term: string) => void;
 	setDistributionFilters: (distribution: string[]) => void;
 	setLevelFilter: (level: string[]) => void;
 	setGradingFilter: (grading: string[]) => void;
+	setTimeDayFilter: (value: TimeDayFilterValue) => void;
+	setFitsScheduleFilter: (fits: boolean) => void;
 	setFilters: (filter: {
 		termFilter: string;
 		distributionFilters: string[];
@@ -31,6 +39,8 @@ export const useFilterStore = create<FilterState>()(
 			distributionFilters: [],
 			levelFilter: [],
 			gradingFilter: [],
+			timeDayFilter: EMPTY_TIME_DAY_FILTER,
+			fitsScheduleFilter: false,
 			showPopup: false,
 			setTermFilter: (term) => {
 				set({ termFilter: term });
@@ -38,6 +48,8 @@ export const useFilterStore = create<FilterState>()(
 			setDistributionFilters: (distribution) => set({ distributionFilters: distribution }),
 			setLevelFilter: (level) => set({ levelFilter: level }),
 			setGradingFilter: (grading) => set({ gradingFilter: grading }),
+			setTimeDayFilter: (value) => set({ timeDayFilter: value }),
+			setFitsScheduleFilter: (fits) => set({ fitsScheduleFilter: fits }),
 			setFilters: (filter) =>
 				set({
 					termFilter: filter.termFilter,
@@ -53,6 +65,8 @@ export const useFilterStore = create<FilterState>()(
 					distributionFilters: [],
 					levelFilter: [],
 					gradingFilter: [],
+					timeDayFilter: EMPTY_TIME_DAY_FILTER,
+					fitsScheduleFilter: false,
 				}),
 			areFiltersEmpty: (filter) =>
 				filter.termFilter === '' &&
@@ -62,6 +76,9 @@ export const useFilterStore = create<FilterState>()(
 		}),
 		{
 			name: 'filter-settings',
+			// Time/day and fits-schedule filters are per page visit; persisting them would
+			// silently filter the other page's search next time
+			partialize: ({ timeDayFilter: _time, fitsScheduleFilter: _fits, ...rest }) => rest,
 		}
 	)
 );

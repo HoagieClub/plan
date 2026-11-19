@@ -1,8 +1,11 @@
 import type { ChangeEvent, FC } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { MagnifyingGlassIcon } from '@heroicons/react/20/solid';
-import { AdjustmentsHorizontalIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
+import {
+	AdjustmentsHorizontalIcon,
+	ArrowUpTrayIcon,
+	MagnifyingGlassIcon,
+} from '@heroicons/react/24/outline';
 import {
 	Autocomplete,
 	AutocompleteOption,
@@ -17,7 +20,7 @@ import { createPortal } from 'react-dom';
 import { LRUCache } from 'typescript-lru-cache';
 
 import { FilterModal, Modal } from '@/components/Modal';
-import { RecentSearches } from '@/components/RecentSearches';
+import { TimeDayFilter } from '@/components/TimeDayFilter/TimeDayFilter';
 import { Button as SlateButton } from '@/components/ui/button';
 import {
 	getCalendars,
@@ -34,7 +37,12 @@ import {
 	loginUrl,
 	takeLastFailure,
 } from '@/services/requestFailure';
-import useCalendarStore, { DEFAULT_CALENDAR_NAME, whenWritesDone } from '@/store/calendarSlice';
+import useCalendarStore, {
+	DEFAULT_CALENDAR_NAME,
+	useCommittedScheduleSignature,
+	useTermEvents,
+	whenWritesDone,
+} from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import type { Course, Filter } from '@/types';
 import { announce } from '@/utils/announce';
@@ -55,10 +63,19 @@ import {
 } from '@/utils/exportSelection';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
+import {
+	EMPTY_TIME_DAY_FILTER,
+	isTimeDayFilterActive,
+	scheduleFilterQuery,
+	type TimeDayFilterValue,
+} from '@/utils/scheduleFilters';
+import { withoutAddedCourses } from '@/utils/searchResults';
 import { termsInverse } from '@/utils/terms';
 
-import CalendarSearchResults from './CalendarSearchResults';
+import { CalendarScheduleFilterBar, type SearchResultMeta } from './CalendarScheduleFilterBar';
+import CalendarSearchResults, { VIRTUALIZE_AFTER } from './CalendarSearchResults';
 import { CalendarTabs } from './CalendarTabs';
+import { RecentSearchesMenu, useRecentSearchesMenu } from './RecentSearchesMenu';
 import { SelectedCourses } from './SelectedCourses';
 
 import './CalendarSearch.css';
@@ -73,7 +90,8 @@ interface Schedule {
 }
 
 function buildQuery(searchQuery: string, filter: Filter): string {
-	let queryString = `course=${encodeURIComponent(searchQuery)}`;
+	// include_sections: meeting times for the hover preview and pre-add conflict check
+	let queryString = `course=${encodeURIComponent(searchQuery)}&include_sections=true`;
 
 	if (filter.termFilter) {
 		queryString += `&term=${encodeURIComponent(filter.termFilter)}`;
@@ -87,11 +105,9 @@ function buildQuery(searchQuery: string, filter: Filter): string {
 	if (filter.gradingFilter.length > 0) {
 		queryString += `&grading=${filter.gradingFilter.map(encodeURIComponent).join(',')}`;
 	}
-
-	/* test for time filtering
-	queryString += '&start=13:00:00';
-	queryString += '&end=16:00:00';
-	*/
+	queryString += scheduleFilterQuery(filter.timeDayFilter ?? EMPTY_TIME_DAY_FILTER, {
+		noConflictWith: filter.noConflictWith,
+	});
 
 	return queryString;
 }
@@ -244,6 +260,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const [localDistributionFilters, setLocalDistributionFilters] = useState<string[]>([]);
 	const [localGradingFilter, setLocalGradingFilter] = useState<string[]>([]);
 	const [localLevelFilter, setLocalLevelFilter] = useState<string[]>([]);
+	const [localTimeDayFilter, setLocalTimeDayFilter] =
+		useState<TimeDayFilterValue>(EMPTY_TIME_DAY_FILTER);
+	const [resultMeta, setResultMeta] = useState<SearchResultMeta | null>(null);
+	// Only the newest search may write results, so slow responses can't overwrite fresh ones
+	const searchSeqRef = useRef(0);
 
 	// Input value for the search box, updated immediately on user input
 	const [inputValue, setInputValue] = useState<string>('');
@@ -267,6 +288,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		? `You already have a calendar named "${nameCheck.name}".`
 		: (nameCheck.error ?? null);
 	const [activeScheduleId, setActiveScheduleId] = useState<string | null>(null);
+	// Term the active calendar belongs to, so a term switch never filters against the old one
+	const [activeScheduleTerm, setActiveScheduleTerm] = useState<string | null>(null);
 	const [scheduleActionPending, setScheduleActionPending] = useState(false);
 	// Mirrors scheduleActionPending synchronously so a second click lands in the same
 	// tick, before React has re-rendered the buttons as disabled, is still blocked
@@ -299,40 +322,88 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		distributionFilters,
 		levelFilter,
 		gradingFilter,
+		timeDayFilter,
+		fitsScheduleFilter,
 		showPopup,
 		setTermFilter,
 		setDistributionFilters,
 		setLevelFilter,
 		setGradingFilter,
+		setTimeDayFilter,
 		setShowPopup,
 		resetFilters,
 	} = useFilterStore();
 
+	const scheduleSignature = useCommittedScheduleSignature(termFilter, fitsScheduleFilter);
+
 	const areFiltersActive = () => {
-		return distributionFilters.length > 0 || levelFilter.length > 0 || gradingFilter.length > 0;
+		return (
+			distributionFilters.length > 0 ||
+			levelFilter.length > 0 ||
+			gradingFilter.length > 0 ||
+			isTimeDayFilterActive(timeDayFilter) ||
+			fitsScheduleFilter
+		);
 	};
 
 	const search = useCallback(
 		async (searchQuery: string, filter: Filter): Promise<void> => {
+			const seq = ++searchSeqRef.current;
+			// The backend only answers text-free searches for schedule filters; skip the round trip
+			const scheduleActive =
+				isTimeDayFilterActive(filter.timeDayFilter ?? EMPTY_TIME_DAY_FILTER) ||
+				Boolean(filter.noConflictWith);
+			if (!searchQuery.trim() && !scheduleActive) {
+				setCalendarSearchResults([]);
+				setResultMeta(null);
+				return;
+			}
 			setLoading(true);
 			try {
-				const queryString = buildQuery(searchQuery, filter);
-				const response = await fetch(`/api/hoagie/search?${queryString}`);
+				let response = await fetch(`/api/hoagie/search?${buildQuery(searchQuery, filter)}`);
+				let fitCheckFailed = false;
+				// The calendar may be gone or not loaded yet: show unfiltered results, not an error
+				if (
+					filter.noConflictWith &&
+					(response.status === 404 || response.status === 400) &&
+					seq === searchSeqRef.current
+				) {
+					const unfiltered = { ...filter, noConflictWith: null };
+					fitCheckFailed = true;
+					response = await fetch(`/api/hoagie/search?${buildQuery(searchQuery, unfiltered)}`);
+				}
 
 				if (!response.ok) {
 					throw new Error(`Server returned ${response.status}: ${response.statusText}`);
 				}
 
-				const data: { courses: Course[] } = await response.json();
+				const data: { courses: Course[]; truncated?: boolean; total?: number } =
+					await response.json();
+				if (seq !== searchSeqRef.current) {
+					return;
+				}
 				setCalendarSearchResults(data.courses);
-				if (data.courses.length > 0) {
+				setResultMeta({
+					count: data.courses.length,
+					truncated: data.truncated,
+					total: data.total,
+					fitCheckFailed,
+				});
+				if (data.courses.length > 0 && searchQuery) {
 					addRecentSearch(searchQuery);
-					searchCache.set(searchQuery, data.courses);
+					// Time/day/fit filters change results, so only cache plain searches
+					if (!scheduleActive) {
+						searchCache.set(searchQuery, data.courses);
+					}
 				}
 			} catch (error) {
-				setError(`There was an error fetching courses: ${error.message || ''}`);
+				if (seq === searchSeqRef.current) {
+					setError(`There was an error fetching courses: ${error.message || ''}`);
+				}
 			} finally {
-				setLoading(false);
+				if (seq === searchSeqRef.current) {
+					setLoading(false);
+				}
 			}
 		},
 		[setLoading, setCalendarSearchResults, addRecentSearch, setError]
@@ -346,24 +417,46 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	}, [resetFilters, setTermFilter]);
 
 	useEffect(() => {
-		const filters = {
+		const calendarReady =
+			fitsScheduleFilter &&
+			Boolean(scheduleSignature) &&
+			activeScheduleId !== null &&
+			activeScheduleTerm === termFilter;
+		const filters: Filter = {
 			termFilter: useFilterStore.getState().termFilter,
 			distributionFilters,
 			levelFilter,
 			gradingFilter,
+			timeDayFilter,
+			// scheduleSignature changes when the active calendar or its committed sections do
+			// Sent by id (names are only unique per term), and only once this term's calendar is active
+			noConflictWith: calendarReady ? `id:${activeScheduleId}` : null,
 		};
 		if (query) {
 			void search(query, filters);
 		} else {
 			void search('', filters);
 		}
-	}, [query, distributionFilters, levelFilter, gradingFilter, search, termFilter]);
+	}, [
+		query,
+		distributionFilters,
+		levelFilter,
+		gradingFilter,
+		timeDayFilter,
+		fitsScheduleFilter,
+		scheduleSignature,
+		activeScheduleId,
+		activeScheduleTerm,
+		search,
+		termFilter,
+	]);
 
 	// The single place that switches the active calendar: UI tab, store name, and events.
 	// Memoized so the term effect below can depend on it without re-running every render.
 	const selectCalendar = useCallback(
 		async (calendar: Schedule, term: string) => {
 			setActiveScheduleId(calendar.id);
+			setActiveScheduleTerm(term);
 			useCalendarStore.getState().setActiveCalendarId(calendar.id);
 			setActiveCalendarName(calendar.name);
 			rememberActiveCalendar(term, calendar.name);
@@ -383,6 +476,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		// Drop the previous term's calendars right away so nothing can act on them
 		setSchedules([]);
 		setActiveScheduleId(null);
+		setActiveScheduleTerm(null);
 		useCalendarStore.getState().setActiveCalendarId('');
 		setActiveCalendarName('');
 
@@ -442,6 +536,30 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			setCalendarSearchResults(cached);
 		}
 	}
+
+	// Results leave out the courses already on the active calendar; removing one from
+	// Selected Courses brings it back. The count says how many are shown.
+	const termEvents = useTermEvents(termFilter);
+	const shownResults = useMemo(
+		() => withoutAddedCourses(calendarSearchResults, termEvents),
+		[calendarSearchResults, termEvents]
+	);
+	const hiddenCount = calendarSearchResults.length - shownResults.length;
+	const shownMeta =
+		resultMeta && hiddenCount > 0
+			? {
+					...resultMeta,
+					count: Math.max(0, resultMeta.count - hiddenCount),
+					total: resultMeta.total ? Math.max(0, resultMeta.total - hiddenCount) : resultMeta.total,
+				}
+			: resultMeta;
+
+	// Recent searches: a dropdown when the empty search box has focus
+	const recentMenu = useRecentSearchesMenu({
+		searches: recentSearches,
+		inputValue,
+		onSelect: retrieveCachedSearch,
+	});
 
 	const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
 		const value = event.target.value;
@@ -558,14 +676,17 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setDistributionFilters(localDistributionFilters);
 		setLevelFilter(localLevelFilter);
 		setGradingFilter(localGradingFilter);
+		setTimeDayFilter(localTimeDayFilter);
 		setShowPopup(false);
 	}, [
 		localDistributionFilters,
 		localLevelFilter,
 		localGradingFilter,
+		localTimeDayFilter,
 		setDistributionFilters,
 		setLevelFilter,
 		setGradingFilter,
+		setTimeDayFilter,
 		setShowPopup,
 	]);
 
@@ -573,6 +694,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setLocalLevelFilter(useFilterStore.getState().levelFilter);
 		setLocalGradingFilter(useFilterStore.getState().gradingFilter);
 		setLocalDistributionFilters(useFilterStore.getState().distributionFilters);
+		setLocalTimeDayFilter(useFilterStore.getState().timeDayFilter);
 		setShowPopup(false);
 	}, [setShowPopup]);
 
@@ -580,6 +702,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setLocalLevelFilter([]);
 		setLocalGradingFilter([]);
 		setLocalDistributionFilters([]);
+		setLocalTimeDayFilter(EMPTY_TIME_DAY_FILTER);
 	}, []);
 
 	useEffect(() => {
@@ -605,6 +728,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 	const handleSettingsChange = (event) => {
 		event.stopPropagation();
+		// Chips can change these outside the modal, so start from the store. "No conflicts"
+		// is only the toggle under the search bar (no duplicate here).
+		setLocalTimeDayFilter(useFilterStore.getState().timeDayFilter);
 		setShowPopup(true);
 	};
 
@@ -804,8 +930,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				setGradingFilter={handleLocalGradingFilterChange}
 				handleSave={handleSave}
 				handleCancel={handleCancel}
+				fitScreen
 			>
-				<div className='grid grid-cols-1 gap-6'>
+				<div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
 					<div>
 						<FormLabel>Distribution area</FormLabel>
 						<Autocomplete
@@ -878,9 +1005,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							))}
 						</div>
 					</div>
+					<div className='lg:col-span-2'>
+						<TimeDayFilter value={localTimeDayFilter} onChange={setLocalTimeDayFilter} />
+					</div>
 				</div>
-				<footer className='mt-auto text-right'>
-					<div className='mt-5 text-right'>
+				<footer className='sticky bottom-0 -mx-6 mt-5 border-t border-gray-200 bg-white px-6 py-3 text-right'>
+					<div className='text-right'>
 						<Button variant='soft' color='primary' onClick={handleSave} size='md'>
 							Save
 						</Button>
@@ -927,7 +1057,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				<div className='search-header'>
 					<div className='search-input-container'>
 						<div className='search-icon'>
-							<MagnifyingGlassIcon className='icon' aria-hidden='true' />
+							<MagnifyingGlassIcon className='icon' strokeWidth={1.5} aria-hidden='true' />
 						</div>
 
 						<input
@@ -936,9 +1066,25 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							id='search'
 							className='search-input'
 							placeholder='Search courses'
+							aria-label='Search courses'
 							autoComplete='off'
 							value={inputValue}
 							onChange={handleInputChange}
+							{...recentMenu.inputProps}
+						/>
+						{/* Right after the input, so Tab reaches Clear before the settings button */}
+						<RecentSearchesMenu
+							visible={recentMenu.visible}
+							searches={recentMenu.shown}
+							activeIndex={recentMenu.activeIndex}
+							onSelect={recentMenu.select}
+							onClear={() => {
+								clearRecentSearches();
+								recentMenu.close();
+								recentMenu.focusInput();
+							}}
+							containerRef={recentMenu.containerRef}
+							onBlur={recentMenu.onMenuBlur}
 						/>
 						<button
 							type='button'
@@ -947,17 +1093,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							aria-label='Adjust search settings'
 						>
 							<AdjustmentsHorizontalIcon
-								className={`h-5 w-5 ${areFiltersActive() ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500'}`}
+								className={`h-4 w-4 ${areFiltersActive() ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500'}`}
+								strokeWidth={1.5}
 								aria-hidden='true'
 							/>
 						</button>
 					</div>
 
-					<RecentSearches
-						searches={recentSearches}
-						onSearch={retrieveCachedSearch}
-						onClear={clearRecentSearches}
-					/>
+					<CalendarScheduleFilterBar meta={shownMeta} hasQuery={query.trim() !== ''} />
 				</div>
 			</section>
 
@@ -980,11 +1123,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			/>
 
 			<section
-				className='calendar-search calendar-search--results calendar-search--fill'
+				className={`calendar-search calendar-search--results ${shownResults.length > VIRTUALIZE_AFTER ? 'calendar-search--fill' : ''}`}
 				aria-label='Search results'
 			>
 				<div className='search-results'>
-					<CalendarSearchResults courses={calendarSearchResults} />
+					<CalendarSearchResults courses={shownResults} />
 				</div>
 			</section>
 			<Snackbar
