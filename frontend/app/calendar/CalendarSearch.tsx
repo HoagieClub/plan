@@ -1009,7 +1009,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					{actionError}
 				</Alert>
 			</Snackbar>
-			{/* "Removed COS 226 · Undo" for 5 seconds after a remove or a section change */}
+			{/* "Removed COS 226 · Undo" for 10 seconds after a remove or a section change */}
 			<Snackbar
 				// Each change gets its own snackbar and timer (two removes have different times)
 				key={undo?.at ?? undo?.message}
