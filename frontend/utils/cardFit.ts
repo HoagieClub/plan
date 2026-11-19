@@ -1,7 +1,10 @@
 // Fit-based card text: from the room a block has (duration x px per hour, lane width), the
 // richest variant that fits with the current font, in this order (from a real-render matrix):
 // A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, B/B3/N4
-// with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226", or no text.
+// with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226". Below that,
+// for very narrow lanes, the text runs vertically (top to bottom): V2 the department and the
+// number as two columns, V1 the department alone. Never blank: if even V1 is too long for
+// the block it is still drawn (clipped, `overflows`) until a fallback is decided.
 // The section never shows without the class. Padding 3px/6px, tighter only when it helps.
 
 export type CardVariant =
@@ -17,10 +20,21 @@ export type CardVariant =
 	| 'N3'
 	| 'E'
 	| 'F'
-	| 'none';
+	| 'V2'
+	| 'V1';
 export type CardLine = { text: string; bold: boolean };
-/** `tight`: 1px top/bottom padding; `narrow`: 2px side padding (each only when needed). */
-export type CardText = { variant: CardVariant; lines: CardLine[]; tight: boolean; narrow: boolean };
+/**
+ * `tight`: 1px top/bottom padding; `narrow`: 2px side padding (each only when needed);
+ * `vertical`: each line is a column of top-to-bottom text; `overflows`: V1 longer than the block.
+ */
+export type CardText = {
+	variant: CardVariant;
+	lines: CardLine[];
+	tight: boolean;
+	narrow: boolean;
+	vertical?: boolean;
+	overflows?: boolean;
+};
 
 /**
  * Card text metrics (Calendar.scss): the course line 11px bold and the time line 10px, both
@@ -128,14 +142,45 @@ export function chooseCardText(
 		}
 	}
 	if (!chosen) {
-		// Too narrow for any text: the colour and the hover label carry the block
-		return { variant: 'none', lines: [], tight: false, narrow: true };
+		return chooseVerticalText(input, measure);
 	}
 	return {
 		variant: chosen.variant,
 		lines: chosen.lines,
 		tight: chosen.tight,
 		narrow: chosen.narrow,
+	};
+}
+
+/**
+ * Too narrow for any horizontal text: vertical columns (11px thick each, as long as the
+ * text). V2 "COS" | "226" when two columns fit across, else V1 "COS". V1 is drawn even when
+ * it is longer than the block (clipped) until the user picks a fallback for that case.
+ */
+function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
+	const b = (text: string): CardLine => ({ text, bold: true });
+	const candidates: [CardVariant, CardLine[]][] = [
+		['V2', [b(input.dept), b(input.number)]],
+		['V1', [b(input.dept)]],
+	];
+	for (const [variant, lines] of candidates) {
+		for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
+			const across = lines.length * CARD_LINE_PX + 2 * CARD_PAD_X_NARROW <= input.widthPx + 0.01;
+			const along = lines.every(
+				(line) => measure(line.text, line.bold) + 2 * padY <= input.heightPx + 0.5
+			);
+			if (across && along) {
+				return { variant, lines, tight: padY === CARD_PAD_Y_TIGHT, narrow: true, vertical: true };
+			}
+		}
+	}
+	return {
+		variant: 'V1',
+		lines: [b(input.dept)],
+		tight: true,
+		narrow: true,
+		vertical: true,
+		overflows: true,
 	};
 }
 
