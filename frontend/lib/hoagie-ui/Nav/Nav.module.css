@@ -1,4 +1,6 @@
-/* The nav bar's inner row: logo on the left, links, help and avatar on the right */
+/* The nav bar's inner row: logo on the left, links, help and avatar on the right. Full width
+   (no max-width): a 1200px cap centered the row, so on windows wider than 1200 CSS px (1440 and
+   up at 100%, or a smaller window zoomed out) the logo drifted toward the middle. */
 .row {
 	display: flex;
 	align-items: center;
@@ -6,7 +8,6 @@
 	gap: 16px;
 	width: 100%;
 	height: 100%;
-	max-width: 1200px;
 	padding: 0 40px;
 	font-size: 18px;
 	box-sizing: border-box;
