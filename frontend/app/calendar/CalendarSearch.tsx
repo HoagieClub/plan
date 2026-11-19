@@ -878,11 +878,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					<div className='flex flex-col gap-4'>
 						<div className='text-center'>
 							<h1 className='text-center text-3xl font-bold'>
-								Create <span style={{ color: '#7f23cf' }}>New Schedule</span>
+								Create <span style={{ color: '#7f23cf' }}>New Calendar</span>
 							</h1>
 							<hr className='mt-2 border-b-2 border-black' />
 						</div>
-						<span className='text-lg font-bold'>Schedule Name:</span>
+						<label htmlFor='calendar-name-input' className='text-lg font-bold'>
+							Calendar name:
+						</label>
 
 						<input
 							type='text'
@@ -897,10 +899,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									void handleCreateSchedule();
 								}
 							}}
-							placeholder='New Schedule'
+							id='calendar-name-input'
+							placeholder='New Calendar'
 							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
-							aria-invalid={!nameCheck.ok}
+							// Invalid only once something was typed (an empty new field is not an error yet)
+							aria-invalid={newScheduleName !== '' && !nameCheck.ok}
 							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
@@ -948,11 +952,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					<div className='flex flex-col gap-4'>
 						<div className='text-center'>
 							<h1 className='text-center text-3xl font-bold'>
-								Edit <span style={{ color: '#7f23cf' }}> Schedule</span>
+								Edit <span style={{ color: '#7f23cf' }}> Calendar</span>
 							</h1>
 							<hr className='mt-2 border-b-2 border-black' />
 						</div>
-						<span className='text-lg font-bold'>Schedule Name:</span>
+						<label htmlFor='calendar-name-input' className='text-lg font-bold'>
+							Calendar name:
+						</label>
 
 						<input
 							type='text'
@@ -967,10 +973,12 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									void handleUpdateSchedule(editingSchedule);
 								}
 							}}
-							placeholder='New Schedule'
+							id='calendar-name-input'
+							placeholder='New Calendar'
 							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
-							aria-invalid={!nameCheck.ok}
+							// Invalid only once something was typed (an empty new field is not an error yet)
+							aria-invalid={newScheduleName !== '' && !nameCheck.ok}
 							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
@@ -978,6 +986,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						{confirmingDelete ? (
 							<div
 								role='alertdialog'
+								// Esc closes only this confirm, not the Edit dialog under it
+								onKeyDown={(event) => {
+									if (event.key === 'Escape') {
+										event.preventDefault();
+										event.stopPropagation();
+										setConfirmingDelete(false);
+									}
+								}}
 								aria-labelledby='confirm-delete-title'
 								className='flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4'
 							>
@@ -1008,7 +1024,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							</div>
 						) : null}
 
-						<div className='flex justify-center gap-5'>
+						{/* Out of reach while the delete confirm is open, so Tab stays in the confirm */}
+						<div className='flex justify-center gap-5' inert={confirmingDelete || undefined}>
 							<button
 								style={{
 									backgroundColor: '#4b5563', // gray-600: white text 7.6:1 (was #9ca3af, 2.5:1)
