@@ -150,3 +150,25 @@
 		display: block;
 	}
 }
+
+/* "Skip to content": hidden until it has keyboard focus, then a small card at the top left
+   (Tailwind does not scan lib/, so this lives here) */
+.skipLink {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	z-index: 1000;
+	padding: 8px 12px;
+	border-radius: 6px;
+	background: #ffffff;
+	color: #0f172a;
+	font-size: 14px;
+	font-weight: 600;
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+	outline: 2px solid #2563eb;
+	transform: translateY(-200%);
+}
+
+.skipLink:focus {
+	transform: none;
+}

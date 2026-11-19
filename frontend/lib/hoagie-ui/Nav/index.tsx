@@ -152,6 +152,24 @@ export const Nav: FC<NavProps> = ({
 
 	return (
 		<Pane elevation={1}>
+			{/* First stop for the keyboard: jumps past the nav to the page's main content */}
+			<a
+				href='#main'
+				className={styles.skipLink}
+				onClick={(event) => {
+					const main = document.querySelector('main');
+					if (!main) {
+						return;
+					}
+					event.preventDefault();
+					if (!main.hasAttribute('tabindex')) {
+						main.setAttribute('tabindex', '-1');
+					}
+					main.focus();
+				}}
+			>
+				Skip to content
+			</a>
 			{HeaderComponent ? (
 				<HeaderComponent />
 			) : (
