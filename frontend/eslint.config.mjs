@@ -184,7 +184,7 @@ const eslintConfig = [
 
 	// node:test's describe/it return promises the runner tracks
 	{
-		files: ['**/*.test.ts'],
+		files: ['**/*.test.ts', '**/*.test.tsx'],
 		rules: {
 			'@typescript-eslint/no-floating-promises': 'off',
 		},
