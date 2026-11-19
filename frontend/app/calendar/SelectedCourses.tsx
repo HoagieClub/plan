@@ -27,8 +27,11 @@ const LIST_PADDING = 4;
 const MAX_SHARE = 0.4;
 // The height the divider chose (px), remembered; null = default
 const HEIGHT_STORAGE_KEY = 'hoagieplan.selectedCoursesHeight';
-// The list keeps at least one row; the results below keep at least their sort row
-const LIST_MIN_PX = ROW_HEIGHT + LIST_PADDING;
+// The list always shows at least two rows, by default and after a drag (also a height saved
+// earlier, which is clamped up), so it never hides almost every course; the results below
+// keep at least their sort row
+const MIN_ROWS = 2;
+const LIST_MIN_PX = MIN_ROWS * ROW_HEIGHT + LIST_PADDING;
 const RESULTS_MIN_PX = 40;
 // The box's top + bottom border, and the sidebar gap (keep in sync with the CSS gap and the
 // divider's -12px margin)
@@ -97,7 +100,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 		const update = () => {
 			const header = headerRef.current?.offsetHeight ?? 0;
 			const budget = sidebar.clientHeight * MAX_SHARE - header - LIST_PADDING;
-			setDefaultRows(Math.max(1, Math.min(MAX_ROWS, Math.floor(budget / ROW_HEIGHT))));
+			setDefaultRows(Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.floor(budget / ROW_HEIGHT))));
 			// Room from the list top to the sidebar bottom, leaving the results their sort row
 			const list = listRef.current;
 			const room = list
