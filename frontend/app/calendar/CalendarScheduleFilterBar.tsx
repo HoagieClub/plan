@@ -10,7 +10,7 @@ export interface SearchResultMeta {
 	// Set when the backend capped a filter-only search
 	total?: number;
 	truncated?: boolean;
-	// "No conflicts" was on but the server could not check the calendar, so these results are unfiltered
+	// "Fits my week" was on but the server could not check the calendar, so these results are unfiltered
 	fitCheckFailed?: boolean;
 	// Matches left out because they are already on the calendar
 	alreadyAdded?: number;
@@ -20,7 +20,7 @@ interface CalendarScheduleFilterBarProps {
 	meta: SearchResultMeta | null;
 }
 
-// "No conflicts" toggle, time/day chips and the result count
+// "Fits my week" toggle, time/day chips and the result count
 export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ meta }) => {
 	const timeDayFilter = useFilterStore((state) => state.timeDayFilter);
 	const setTimeDayFilter = useFilterStore((state) => state.setTimeDayFilter);
@@ -37,16 +37,16 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ 
 
 	return (
 		<div className='mt-2 flex flex-col gap-1.5'>
-			{/* "No conflicts" filters the results (the badge toggles sit on the results' sort row) */}
+			{/* "Fits my week" groups the results (the badge toggles sit on the results' sort row) */}
 			<div className='flex items-center justify-between gap-2'>
 				<ToggleChip
-					label='No conflicts'
+					label='Fits my week'
 					pressed={fitsScheduleFilter}
 					onChange={setFitsScheduleFilter}
 					disabled={!activeCalendarName}
 					title={
 						activeCalendarName
-							? `Hide courses that clash with the classes on "${activeCalendarName}"`
+							? `Show first the courses that fit around the classes on "${activeCalendarName}", and what the others clash with`
 							: 'Loading your calendar'
 					}
 				/>
@@ -70,7 +70,7 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ 
 	);
 };
 
-// "No conflicts": an on/off toggle (aria-pressed) in the app blue, filled when on
+// "Fits my week": an on/off toggle (aria-pressed) in the app blue, filled when on
 const ToggleChip: FC<{
 	label: string;
 	pressed: boolean;

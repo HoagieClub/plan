@@ -791,7 +791,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		event.stopPropagation();
 		// Start from the store: chips change filters outside the modal, and the persisted ones
 		// arrive after this component mounted (so the modal never shows them unset, and Save
-		// never wipes them). "No conflicts" is only the toggle under the search bar.
+		// never wipes them). "Fits my week" is only the toggle under the search bar.
 		const stored = useFilterStore.getState();
 		setLocalLevelFilter(stored.levelFilter);
 		setLocalGradingFilter(stored.gradingFilter);

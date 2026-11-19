@@ -14,7 +14,7 @@ const POPPINS = "var(--font-poppins), 'Poppins', sans-serif";
 // (the requirements tree's Typography, Accordion, Button) each get their own theme: the
 // Material one is scoped under its THEME_ID, so it never replaces Joy's. A plain Material
 // ThemeProvider did, and Joy components crashed reading typography, palette and variants.
-// Joy's primary is the app blue (#2952cc, as on the selected semester and "No conflicts"), so
+// Joy's primary is the app blue (#2952cc, as on the selected semester and "Fits my week"), so
 // Joy buttons, checkboxes, sliders and focus rings match the rest of the app
 const APP_BLUE = {
 	50: '#ebf0ff',
