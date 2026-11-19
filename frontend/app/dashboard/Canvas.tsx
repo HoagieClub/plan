@@ -48,7 +48,10 @@ import { createSaveTracker } from '@/utils/saveTracker';
 import { effectiveSortOrder, hasAnyRating, sortCourses } from '@/utils/sortCourses';
 
 import { DASHBOARD_COLUMN_HEIGHT, SEARCH_RESULTS_ID } from './constants';
-import { coordinateGetter as multipleContainersCoordinateGetter } from './multipleContainersKeyboardCoordinates';
+import {
+	isDroppableVisible,
+	coordinateGetter as multipleContainersCoordinateGetter,
+} from './multipleContainersKeyboardCoordinates';
 import { SortableItem } from './SortableItem';
 
 import type {
@@ -482,7 +485,16 @@ export function Canvas({
 	 *
 	 */
 	const collisionDetectionStrategy: CollisionDetection = useCallback(
-		(args) => {
+		(allArgs) => {
+			// Chips scrolled out of view in a "+N more" box lie over the box below: they never
+			// catch a drop meant for that box (the dragged chip itself always counts)
+			const args = {
+				...allArgs,
+				droppableContainers: allArgs.droppableContainers.filter(
+					(entry) =>
+						entry.id === allArgs.active.id || entry.id in items || isDroppableVisible(entry)
+				),
+			};
 			// Start by finding any intersecting droppable
 			const pointerIntersections = pointerWithin(args);
 			// A pointer over no semester (and not the search list): letting go there cancels the
