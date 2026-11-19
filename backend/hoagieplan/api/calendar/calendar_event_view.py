@@ -8,6 +8,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from hoagieplan.logger import logger
 from hoagieplan.api.model_getters import (
 	get_calendar,
 	get_course,
@@ -39,8 +40,10 @@ class CalendarEventView(APIView):
 		try:
 			term_id = get_term(term).id
 			calendar = get_calendar(user_inst, calendar_name, term_id)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			# Details go to the server log only, never to the client
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		queryset = (
 			CalendarEvent.objects.filter(calendar_configuration=calendar)
@@ -79,8 +82,10 @@ class CalendarEventView(APIView):
 			term_id: int = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			# Details go to the server log only, never to the client
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		sections = self._get_unique_class_meetings(term_id, course.id)
 		if not sections:
@@ -242,8 +247,10 @@ class CalendarEventView(APIView):
 			term_id = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			# Details go to the server log only, never to the client
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		try:
 			events_to_delete = CalendarEvent.objects.filter(
@@ -252,8 +259,10 @@ class CalendarEventView(APIView):
 			)
 			deleted_count, _ = events_to_delete.delete()
 			return Response({"detail": f"Deleted {deleted_count} events."}, status=status.HTTP_200_OK)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			# Details go to the server log only, never to the client
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 	def put(self, request, calendar_name: str, term: int) -> Response:
 		"""Inverts a calendar event (Activates an inactive event or deactivates an active event)."""
@@ -266,8 +275,10 @@ class CalendarEventView(APIView):
 		try:
 			term_id = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			# Details go to the server log only, never to the client
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		# Fetch all events for this course in one query, avoiding separate Course and Section lookups
 		events_for_course = list(
