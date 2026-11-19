@@ -330,13 +330,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		timeDayFilter,
 		fitsScheduleFilter,
 		showPopup,
-		setTermFilter,
 		setDistributionFilters,
 		setLevelFilter,
 		setGradingFilter,
 		setTimeDayFilter,
 		setShowPopup,
-		resetFilters,
 	} = useFilterStore();
 
 	const scheduleSignature = useCommittedScheduleSignature(termFilter, fitsScheduleFilter);
@@ -421,12 +419,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		[setLoading, setCalendarSearchResults, addRecentSearch, setError]
 	);
 
-	// Clear the other persisted filters on load, but keep the term that page.tsx set.
-	useEffect(() => {
-		const keepTerm = useFilterStore.getState().termFilter;
-		resetFilters();
-		setTermFilter(keepTerm);
-	}, [resetFilters, setTermFilter]);
+	// Distribution, level and grading filters are kept across reloads (filterSlice persists
+	// them); the time/day and fits-schedule filters start empty on each page load, as decided
+	// for PLAN-12, because filterSlice does not persist them.
 
 	useEffect(() => {
 		const calendarReady =
