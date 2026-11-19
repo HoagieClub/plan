@@ -273,6 +273,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
 		}));
 
+		// After this calendar's queued writes, so the answer includes them (a reload in the
+		// middle of a burst of clicks showed a mid-queue state)
+		await (writeQueues.get(name) ?? Promise.resolve());
 		const events = await getCalendarEvents(name, Number(semester));
 
 		// The active calendar changed while we were fetching; drop this stale response
