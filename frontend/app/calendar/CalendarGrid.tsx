@@ -1,5 +1,5 @@
 import { type FC } from 'react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { CalendarEvent } from '@/types';
 import { GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
@@ -59,10 +59,10 @@ const getHighlight = (highlightedGuid: string | null, guid: string): CalendarCar
 // column's outer edge instead of centering, so the grid edge never cuts it off.
 const FIRST_HOUR_END_ROW = minutesToGridRow((GRID_START_HOUR + 1) * 60);
 const slotLabelBelow = (event: CalendarEvent) => event.startRowIndex < FIRST_HOUR_END_ROW;
-function slotLabelClass(event: CalendarEvent, dayCount: number): string {
+function slotLabelClass(event: CalendarEvent, dayCount: number, below: boolean): string {
 	return [
 		'calendar-slot-label',
-		slotLabelBelow(event) ? 'calendar-slot-label--below' : '',
+		below ? 'calendar-slot-label--below' : '',
 		event.startColumnIndex === 1 ? 'calendar-slot-label--start' : '',
 		event.startColumnIndex === dayCount ? 'calendar-slot-label--end' : '',
 	]
@@ -157,6 +157,23 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 			return () => observer.disconnect();
 		}, []);
 		const hoveredEvent = hoveredKey ? events.find((event) => event.key === hoveredKey) : undefined;
+		// Zoomed and scrolled: a label drawn above a block near the top of the view would sit under
+		// the sticky day header, so it moves below the block (checked before it is painted)
+		const labelRef = useRef<HTMLDivElement>(null);
+		const [flippedKey, setFlippedKey] = useState<string | null>(null);
+		useLayoutEffect(() => {
+			const label = labelRef.current;
+			const header = firstDayRef.current;
+			if (!hoveredKey || flippedKey === hoveredKey || !label || !header) {
+				return;
+			}
+			if (label.getBoundingClientRect().top < header.getBoundingClientRect().bottom) {
+				setFlippedKey(hoveredKey);
+			}
+		}, [hoveredKey, flippedKey]);
+		const labelBelow =
+			hoveredEvent !== undefined &&
+			(slotLabelBelow(hoveredEvent) || flippedKey === hoveredEvent.key);
 		const totalRows = (endHour - startHour + 1) * 6; // 10-minute increments
 		// Day columns are minmax(0, 1fr) so long labels never push the grid wider than its column;
 		// the hour column is as wide as its labels and grows a little on wide screens
@@ -311,12 +328,13 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 				{/* Crowded slot: which section is selected, shown above the slot on hover/focus */}
 				{hoveredEvent?.detailLabel && (
 					<div
-						className={slotLabelClass(hoveredEvent, days.length)}
+						ref={labelRef}
+						className={slotLabelClass(hoveredEvent, days.length, labelBelow)}
 						aria-hidden='true'
 						onMouseEnter={() => window.clearTimeout(hideTimer.current)}
 						onMouseLeave={() => setHoveredKey(null)}
 						style={{
-							gridRow: slotLabelBelow(hoveredEvent)
+							gridRow: labelBelow
 								? `${hoveredEvent.endRowIndex} / span 1`
 								: `${hoveredEvent.startRowIndex} / span 1`,
 							gridColumn: `${hoveredEvent.startColumnIndex + 1} / span 1`,
