@@ -232,6 +232,7 @@ def parse_days_param(value):
 def course_fits_time_constraint(course, start_time, end_time, term_id=None, days=None, busy=None):
 	"""Check that every section type has a section meeting inside the window, on ``days`` and clear of ``busy``.
 
+	Built on PR #385's time filter: the same loop over sections and their meetings.
 	Per class_type (precepts and labs count), with a default for a missing bound (8:30 AM /
 	11 PM), days and calendar conflicts. TBA meetings never fail; a time/day search also needs
 	one fitting section with a real meeting.
