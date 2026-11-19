@@ -59,6 +59,9 @@ interface CourseDetails {
 
 const PANEL_WIDTH = 560;
 
+// The site header: 6px color strip + 52px nav bar (app/layout.tsx); the popover stays below it
+const NAV_BOTTOM_PX = 58;
+
 export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 	value,
 	children,
@@ -198,8 +201,10 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		}
 
 		const idealTop = rect.top + rect.height / 2 - estimatedHeight / 2;
+		// Never over the site header: at least a gap below the nav (its max height then shrinks)
+		const minTop = NAV_BOTTOM_PX + gap;
 		const top = Math.max(
-			viewportPadding,
+			minTop,
 			Math.min(idealTop, window.innerHeight - viewportPadding - estimatedHeight)
 		);
 
