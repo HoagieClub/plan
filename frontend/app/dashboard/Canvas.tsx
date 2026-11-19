@@ -36,6 +36,7 @@ import useSearchStore from '@/store/searchSlice';
 import { useSortStore } from '@/store/sortSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course, Profile } from '@/types';
+import { announce } from '@/utils/announce';
 import { courseCode, getPrimaryColor, getSecondaryColor } from '@/utils/courseColors';
 import {
 	dashboardId,
@@ -336,6 +337,9 @@ export function Canvas({
 				setSaveError(true);
 				setSessionExpired((was) => was || expired);
 				revertMove(id.toString(), from, semesterId);
+				// The drag's own announcement said it was dropped; say that it went back
+				const place = from === SEARCH_RESULTS_ID ? 'search results' : String(from);
+				announce(`Couldn't save, so ${crosslistings ?? courseId} was moved back to ${place}.`);
 			};
 			saveTracker.saveStarted();
 			setPendingSaves(saveTracker.pending());
