@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { usePathname } from 'next/navigation';
 
@@ -28,6 +28,8 @@ export function useTutorialModal() {
 	const [tutorialType, setTutorialType] = useState<string>('dashboard');
 	const profile = useUserSlice((state) => state.profile);
 	const pathname = usePathname();
+	// The stored "seen" status, once known: closing a tutorial already marked seen sends nothing
+	const hasSeen = useRef(false);
 
 	useEffect(() => {
 		if (pathname !== '/dashboard') {
@@ -42,6 +44,7 @@ export function useTutorialModal() {
 			try {
 				const response = await fetch(`/api/hoagie/tutorial/get-status`);
 				const data = await response.json();
+				hasSeen.current = data.hasSeenTutorial === true;
 				if (data.hasSeenTutorial === false) {
 					setIsModalOpen(true);
 				}
@@ -65,10 +68,14 @@ export function useTutorialModal() {
 	// Closes at once (Esc or Close never waits on, or is blocked by, the status request)
 	const finishTutorial = async () => {
 		setIsModalOpen(false);
+		if (hasSeen.current) {
+			return;
+		}
 		try {
-			await fetch(`/api/hoagie/tutorial/set-status`, {
+			const response = await fetch(`/api/hoagie/tutorial/set-status`, {
 				method: 'POST',
 			});
+			hasSeen.current = response.ok;
 		} catch (error) {
 			console.error('Error updating tutorial status:', error);
 		}
