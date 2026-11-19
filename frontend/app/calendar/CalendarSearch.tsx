@@ -1138,6 +1138,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							id='search'
 							className='search-input'
 							placeholder='Search courses'
+							// The same cap the recent searches and the server use
+							maxLength={120}
 							aria-label='Search courses'
 							autoComplete='off'
 							value={inputValue}
