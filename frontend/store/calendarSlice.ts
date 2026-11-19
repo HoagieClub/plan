@@ -343,7 +343,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 	},
 
-	setActiveCalendarName: (name: string) => set({ activeCalendarName: name }),
+	// A different calendar (tab, term switch or rename): the last change's undo belongs to the
+	// old one, so it is dropped rather than replayed here
+	setActiveCalendarName: (name: string) => set({ activeCalendarName: name, undo: null }),
 	setActiveCalendarId: (id: string) => set({ activeCalendarId: id }),
 	setPreviewCourse: (course) => {
 		if (get().previewCourse?.guid !== course?.guid) {
