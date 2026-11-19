@@ -18,6 +18,9 @@ export type ContainerProps = {
 	placeholder?: boolean;
 	unstyled?: boolean;
 	height?: string | number;
+	// The children bring their own list (react-window's role="list"): the box's <ul> is then
+	// only a frame (role none), so a list never sits directly inside a list
+	listInside?: boolean;
 	onClick?(): void;
 	onRemove?(): void;
 };
@@ -37,6 +40,7 @@ export const Container = forwardRef<HTMLDivElement | HTMLButtonElement, Containe
 			shadow,
 			unstyled,
 			height,
+			listInside,
 			...props
 		}: ContainerProps,
 		ref: Ref<HTMLDivElement | HTMLButtonElement>
@@ -72,7 +76,7 @@ export const Container = forwardRef<HTMLDivElement | HTMLButtonElement, Containe
 				tabIndex={onClick ? 0 : undefined}
 			>
 				{label ? <div className={styles.Header}>{label}</div> : null}
-				{placeholder ? children : <ul>{children}</ul>}
+				{placeholder ? children : <ul role={listInside ? 'none' : undefined}>{children}</ul>}
 			</Component>
 		);
 	}

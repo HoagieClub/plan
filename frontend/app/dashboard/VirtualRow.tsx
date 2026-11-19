@@ -11,6 +11,7 @@ import type { DynamicRowHeight } from 'react-window';
 
 // Props that come from the List component (automatically injected by react-window)
 type RowComponentProps = {
+	ariaAttributes: { 'aria-posinset': number; 'aria-setsize': number; role: 'listitem' };
 	index: number;
 	style: CSSProperties;
 };
@@ -28,6 +29,7 @@ export type CustomRowProps = {
 type VirtualRowProps = RowComponentProps & CustomRowProps;
 
 export function VirtualRow({
+	ariaAttributes,
 	index,
 	style,
 	staticSearchResults,
@@ -56,7 +58,8 @@ export function VirtualRow({
 	};
 
 	return (
-		<div ref={rowRef} style={rowStyle} data-react-window-index={index}>
+		// The row is the list item of react-window's role="list" (as react-window intends)
+		<div ref={rowRef} style={rowStyle} data-react-window-index={index} {...ariaAttributes}>
 			<SortableItem
 				disabled={!isIncluded}
 				key={isIncluded ? courseId : index}

@@ -143,6 +143,7 @@ export function DashboardSearchResults({
 				scrollable={scrollable}
 				style={containerStyle}
 				height={searchGridHeight}
+				listInside
 			>
 				<SortableContext items={items} strategy={staticRectSortingStrategy}>
 					<List<CustomRowProps>
