@@ -933,6 +933,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				fitScreen
 			>
 				<div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
+					{/* Time first, as in the PLAN-10 Figma */}
+					<div className='lg:col-span-2'>
+						<TimeDayFilter value={localTimeDayFilter} onChange={setLocalTimeDayFilter} />
+					</div>
 					<div>
 						<FormLabel>Distribution area</FormLabel>
 						<Autocomplete
@@ -1006,9 +1010,6 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								</div>
 							))}
 						</div>
-					</div>
-					<div className='lg:col-span-2'>
-						<TimeDayFilter value={localTimeDayFilter} onChange={setLocalTimeDayFilter} />
 					</div>
 				</div>
 				<footer className='sticky bottom-0 -mx-6 mt-5 border-t border-gray-200 bg-white px-6 py-3 text-right'>

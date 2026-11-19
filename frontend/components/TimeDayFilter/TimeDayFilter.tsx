@@ -1,11 +1,20 @@
 import { type FC, useId, useState } from 'react';
 
 import { XMarkIcon } from '@heroicons/react/20/solid';
+import { Slider } from '@mui/joy';
 
 import {
 	describeDays,
 	describeTimeRange,
+	formatClock,
 	matchingPresetId,
+	rangeToTimes,
+	SLIDER_MARKS,
+	SLIDER_MAX,
+	SLIDER_MIN,
+	SLIDER_PAGE_STEP,
+	SLIDER_STEP,
+	sliderRange,
 	TIME_PRESETS,
 	timeRangeError,
 	type TimeDayFilterValue,
@@ -72,32 +81,7 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 						</label>
 					))}
 				</div>
-				{selected === 'custom' && (
-					<div className='mt-2 flex flex-wrap items-end gap-3'>
-						<label className='flex flex-col text-xs text-gray-700'>
-							Starts at or after
-							<input
-								type='time'
-								step={300}
-								className={`mt-0.5 rounded-md border border-gray-300 px-2 py-1 text-sm ${focusRing}`}
-								value={value.startTime ?? ''}
-								aria-describedby={error ? `${id}-time-error` : undefined}
-								onChange={(e) => onChange({ ...value, startTime: e.target.value || null })}
-							/>
-						</label>
-						<label className='flex flex-col text-xs text-gray-700'>
-							Ends by
-							<input
-								type='time'
-								step={300}
-								className={`mt-0.5 rounded-md border border-gray-300 px-2 py-1 text-sm ${focusRing}`}
-								value={value.endTime ?? ''}
-								aria-describedby={error ? `${id}-time-error` : undefined}
-								onChange={(e) => onChange({ ...value, endTime: e.target.value || null })}
-							/>
-						</label>
-					</div>
-				)}
+				{selected === 'custom' && <TimeRangeSlider value={value} onChange={onChange} />}
 				{error && (
 					<p id={`${id}-time-error`} role='alert' className='mt-1 text-xs text-red-600'>
 						{error}
@@ -142,6 +126,62 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 				</div>
 				<p className='mt-1 text-xs text-gray-500'>Selected days only. Leave empty for any day.</p>
 			</fieldset>
+		</div>
+	);
+};
+
+// Custom time window (PLAN-10 Figma): the two times above a two-handle slider over
+// 8 AM-11 PM, ticks every 3 hours. A thumb at either end of the scale means no bound there.
+const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
+	const id = useId();
+	const [start, end] = sliderRange(value);
+	const readout = 'rounded-md bg-gray-100 px-2.5 py-1 text-sm tabular-nums text-gray-900';
+	return (
+		<div className='mt-3 max-w-xl'>
+			<div className='flex items-center gap-2' aria-hidden='true'>
+				<span className={readout}>{formatClock(start)}</span>
+				<span className='text-gray-500'>:</span>
+				<span className={readout}>{formatClock(end)}</span>
+			</div>
+			<p id={`${id}-hint`} className='sr-only'>
+				Drag the handles to choose the earliest start and the latest end. A handle at either end of
+				the scale means no limit on that side.
+			</p>
+			<Slider
+				value={[start, end]}
+				min={SLIDER_MIN}
+				max={SLIDER_MAX}
+				step={SLIDER_STEP}
+				shiftStep={SLIDER_PAGE_STEP}
+				marks={SLIDER_MARKS}
+				disableSwap
+				getAriaLabel={(index) => (index === 0 ? 'Earliest start' : 'Latest end')}
+				getAriaValueText={(minutes) => formatClock(minutes)}
+				slotProps={{ input: { 'aria-describedby': `${id}-hint` } }}
+				onChange={(_, next) => {
+					const [a, b] = next as number[];
+					onChange({ ...value, ...rangeToTimes([a, b]) });
+				}}
+				sx={{
+					mt: 1,
+					mx: 1,
+					width: 'calc(100% - 16px)',
+					'--Slider-trackSize': '4px',
+					'--Slider-thumbSize': '18px',
+					'--Slider-thumbWidth': '18px',
+					'--Slider-markSize': '4px',
+					'--Slider-trackBackground': '#6b7280',
+					'--Slider-railBackground': '#e5e7eb',
+					'--Slider-thumbBackground': '#ffffff',
+					'--Slider-thumbColor': '#6b7280',
+					'& .MuiSlider-thumb': { border: '2px solid #4b5563' },
+					'& .MuiSlider-thumb.Mui-focusVisible': {
+						outline: '2px solid #7e22ce',
+						outlineOffset: '2px',
+					},
+					'& .MuiSlider-markLabel': { fontSize: '0.7rem', color: '#4b5563' },
+				}}
+			/>
 		</div>
 	);
 };

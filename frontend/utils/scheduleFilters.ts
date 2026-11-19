@@ -77,6 +77,65 @@ export function describeTimeRange(value: TimeDayFilterValue): string | null {
 	return null;
 }
 
+// ---------------------------------------------------------------------------
+// Custom range slider (PLAN-10): 8 AM to 11 PM in minutes since midnight
+// ---------------------------------------------------------------------------
+
+export const SLIDER_MIN = 8 * 60;
+export const SLIDER_MAX = 23 * 60;
+// 10-minute steps: classes start on :00/:30 and end on :20/:50
+export const SLIDER_STEP = 10;
+// PageUp / PageDown (and Shift + arrow) move an hour
+export const SLIDER_PAGE_STEP = 60;
+// Labelled ticks every 3 hours, as in the Figma
+export const SLIDER_MARKS = [8, 11, 14, 17, 20, 23].map((hour) => ({
+	value: hour * 60,
+	label: formatClock(hour * 60),
+}));
+
+// "HH:MM" -> minutes since midnight (null for an empty or malformed time)
+export function timeToMinutes(time: string | null): number | null {
+	if (!time) {
+		return null;
+	}
+	const [h, m] = time.split(':').map(Number);
+	return Number.isInteger(h) && Number.isInteger(m) ? h * 60 + m : null;
+}
+
+// Minutes since midnight -> "HH:MM"
+export function minutesToTime(minutes: number): string {
+	return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// Minutes since midnight -> "10:30 AM" (the slider readouts and aria-valuetext)
+export function formatClock(minutes: number): string {
+	const h = Math.floor(minutes / 60);
+	const m = minutes % 60;
+	const period = h >= 12 && h < 24 ? 'PM' : 'AM';
+	const hour = h % 12 === 0 ? 12 : h % 12;
+	return `${hour}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+const clamp = (minutes: number) => Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, minutes));
+
+// The slider's two thumbs for a filter: a missing bound sits at the end of the scale
+export function sliderRange(value: TimeDayFilterValue): [number, number] {
+	const start = timeToMinutes(value.startTime);
+	const end = timeToMinutes(value.endTime);
+	return [clamp(start ?? SLIDER_MIN), clamp(end ?? SLIDER_MAX)];
+}
+
+// The filter's times for slider thumbs: a thumb at the end of the scale means no bound
+export function rangeToTimes([start, end]: readonly number[]): Pick<
+	TimeDayFilterValue,
+	'startTime' | 'endTime'
+> {
+	return {
+		startTime: start <= SLIDER_MIN ? null : minutesToTime(start),
+		endTime: end >= SLIDER_MAX ? null : minutesToTime(end),
+	};
+}
+
 export function describeDays(value: TimeDayFilterValue): string | null {
 	if (value.days.length === 0) {
 		return null;
