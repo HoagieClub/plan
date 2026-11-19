@@ -421,3 +421,9 @@
 	outline-offset: -2px;
 	border-radius: 4px;
 }
+
+/* The ring sits inside the segment: on the selected (blue) one the navy ring was 1.64:1, white
+   is 6.6:1 */
+.sem-switch__segment[aria-checked='true']:focus-visible {
+	outline-color: #ffffff;
+}
