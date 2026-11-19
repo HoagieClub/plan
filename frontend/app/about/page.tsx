@@ -336,6 +336,18 @@ const About = () => {
 									application extends its capabilities by also accommodating minor requirements and
 									offering additional planning features tailored to user needs.
 								</p>
+								<p className='mt-6 text-center text-sm text-gray-600'>
+									Made by{' '}
+									<a
+										href='https://club.hoagie.io'
+										target='_blank'
+										rel='noopener noreferrer'
+										className='font-semibold text-blue-500 underline hover:text-blue-700'
+									>
+										Hoagie Club
+									</a>
+									.
+								</p>
 							</div>
 						</div>
 					</div>

@@ -85,8 +85,8 @@ export const Nav: FC<NavProps> = ({
 			{HeaderComponent ? (
 				<HeaderComponent />
 			) : (
-				// inline style avoids CSS-in-JS timing — header strip was rendering 0px then growing to 20px, shifting the nav bar down
-				<div style={{ width: '100%', height: '20px', background: theme.title }} />
+				// inline style avoids CSS-in-JS timing — header strip was rendering 0px then growing to 6px, shifting the nav bar down
+				<div style={{ width: '100%', height: '6px', background: theme.title }} />
 			)}
 			{/* inline styles avoid CSS-in-JS timing CLS — these three layout panes were
 			    shifting as Evergreen injected their styles after first paint */}
@@ -95,7 +95,7 @@ export const Nav: FC<NavProps> = ({
 					display: 'flex',
 					justifyContent: 'center',
 					width: '100%',
-					height: '72px',
+					height: '52px',
 					background: 'white',
 				}}
 			>

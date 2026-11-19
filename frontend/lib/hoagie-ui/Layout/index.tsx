@@ -16,7 +16,6 @@ import type { FC, ReactNode } from 'react';
 
 import { Pane } from 'evergreen-ui';
 
-import { Footer } from '@/lib/hoagie-ui/Footer';
 import { hoagieUI } from '@/lib/hoagie-ui/Theme/themes';
 
 interface LayoutProps {
@@ -34,7 +33,6 @@ export const Layout: FC<LayoutProps> = ({ children }) => {
 			background={theme.colors.slate160}
 		>
 			<Pane flex={1}>{children}</Pane>
-			<Footer />
 		</Pane>
 	);
 };

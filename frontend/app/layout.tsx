@@ -33,6 +33,7 @@ const poppins = Poppins({
 	weight: ['400', '500', '600', '700'],
 	subsets: ['latin'],
 	display: 'optional', // prevents font-swap CLS; uses fallback permanently on uncached visits
+	variable: '--font-poppins',
 });
 
 import type { Metadata } from 'next';
@@ -66,10 +67,10 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
 		<Auth0Provider user={user}>
 			<Theme palette='plan'>
 				<Layout>
-					{/* height 92px = Nav's 20px header strip + 72px (majorScale(9)) nav bar.
+					{/* height 58px = Nav's 6px header strip + 52px nav bar.
 					    Inline style avoids ui-box CSS-in-JS timing: if Evergreen styles load after first paint,
-					    Nav shrinks from auto-height to 92px and shifts `main` — this wrapper prevents that. */}
-					<div style={{ height: '92px', overflow: 'visible' }}>
+					    Nav shrinks from auto-height to 58px and shifts `main` — this wrapper prevents that. */}
+					<div style={{ height: '58px', overflow: 'visible' }}>
 						<Nav name='plan' tabs={tabs} user={user} />
 					</div>
 					{children}
@@ -90,7 +91,7 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	return (
-		<html lang='en' className={`bg-white ${poppins.className}`}>
+		<html lang='en' className={`bg-white ${poppins.className} ${poppins.variable}`}>
 			{/* Background to match up-scroll */}
 			<body className='antialiased'>
 				{/* Uncomment this to see components re-render. Used for debugging. */}

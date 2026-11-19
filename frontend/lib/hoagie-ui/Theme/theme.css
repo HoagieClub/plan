@@ -19,7 +19,9 @@ body {
 }
 
 body {
-	font-family: 'Poppins', sans-serif;
+	/* The bundled Poppins from next/font (app/layout.tsx); the name alone only works where
+	   Poppins is installed locally */
+	font-family: var(--font-poppins), 'Poppins', sans-serif;
 	margin: 0;
 	font-size: 90%;
 }
@@ -35,7 +37,7 @@ a {
 
 /* TODO: Deprecated way of styling, should generally be done in layout.tsx and tailwind configs. */
 .hoagie {
-	font-family: 'Poppins', sans-serif !important;
+	font-family: var(--font-poppins), 'Poppins', sans-serif !important;
 }
 
 .logo {
