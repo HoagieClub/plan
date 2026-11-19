@@ -66,6 +66,18 @@ export function minutesToGridRow(minutes: number): number {
 	return Math.floor((minutes - GRID_START_HOUR * 60) / GRID_MINUTES_PER_ROW) + GRID_HEADER_ROWS;
 }
 
+/** Last hour line drawn on the grid (the grid runs from GRID_START_HOUR to 11 PM). */
+export const GRID_END_HOUR = 23;
+
+/**
+ * A row kept on the drawn grid: a class starting before 8 AM starts at the top (instead of a
+ * negative row, which filled the whole day column) and one running past 11 PM ends at the
+ * bottom line (instead of running off the grid).
+ */
+export function clampGridRow(row: number): number {
+	return Math.min(Math.max(row, GRID_HEADER_ROWS), minutesToGridRow(GRID_END_HOUR * 60));
+}
+
 /** "M,W" or "T, Th" to calendar columns. Weekend and unknown codes are skipped. */
 export function parseDays(days: string | null | undefined): number[] {
 	if (!days) {

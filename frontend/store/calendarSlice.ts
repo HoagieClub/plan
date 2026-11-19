@@ -22,6 +22,7 @@ import type {
 import {
 	committedMeetings,
 	findEventConflicts,
+	clampGridRow,
 	minutesToGridRow,
 	timeToMinutes,
 } from '@/utils/calendarConflicts';
@@ -102,7 +103,7 @@ const convertTo12HourFormat = (time24: string): string => {
 // An unparseable time gives row 0, which Calendar.tsx treats as "not drawable".
 const calculateGridRow = (timeString: string) => {
 	const minutes = timeToMinutes(timeString);
-	return minutes === null ? 0 : minutesToGridRow(minutes);
+	return minutes === null ? 0 : clampGridRow(minutesToGridRow(minutes));
 };
 
 function transformToOldCalendarEvent(event: CalendarEvent): OldCalendarEvent {

@@ -16,6 +16,7 @@ import { useFilterStore } from '@/store/filterSlice';
 import { useModalStore } from '@/store/modalSlice';
 import type { CalendarEvent } from '@/types';
 import {
+	GRID_END_HOUR,
 	GRID_HEADER_ROWS,
 	formatMinutes12h,
 	layoutColumns,
@@ -23,6 +24,7 @@ import {
 	searchCourseMeetings,
 	blockDetailLabel,
 	categoryChoiceState,
+	clampGridRow,
 	categoryKey,
 	meetingRoom,
 	sharedSlotKeys,
@@ -36,7 +38,7 @@ import CalendarBody from './CalendarBody';
 import { CalendarZoomControl, useCalendarZoom } from './CalendarZoom';
 
 const START_HOUR: number = 9;
-const END_HOUR: number = 23;
+const END_HOUR: number = GRID_END_HOUR;
 
 // Helper function to check if an event is valid
 const isEventValid = (event: CalendarEvent): boolean => {
@@ -140,7 +142,7 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 				endTime: formatMinutes12h(meeting.end),
 				startColumnIndex: meeting.day,
 				startRowIndex: minutesToGridRow(meeting.start),
-				endRowIndex: minutesToGridRow(meeting.end),
+				endRowIndex: clampGridRow(minutesToGridRow(meeting.end)),
 				striped: stripedTypes.has(section?.class_type ?? ''),
 				colorSlot,
 				isActive: true,
