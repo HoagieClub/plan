@@ -93,10 +93,13 @@
 	padding: 6px 0 6px 12px;
 	overflow: hidden;
 	border-radius: 8px;
+	/* Soft outline in a darker shade of the course color, then the resting shadow */
 	box-shadow:
+		inset 0 0 0 1px var(--course-border, transparent),
 		0 2px 4px rgba(0, 0, 0, 0.1),
 		0 4px 12px rgba(0, 0, 0, 0.1);
-	color: #fff;
+	/* Ink comes inline with the level */
+	color: inherit;
 	/* Course colors switch at once (a --course-c1/c2 transition stuck in Chromium, see Calendar.scss); text color fades */
 	transition: color 120ms ease;
 }
@@ -236,7 +239,7 @@
 	background-color: #093e70;
 }
 
-/* Unpicked (striped) bars use the same text weights as picked ones: white passes 4.5:1 on
+/* Unpicked (striped) bars use the same text weights as picked ones: the ink passes 4.5:1 on
    both stripe parts, so no bolder weight or shadow is needed */
 
 @media (prefers-reduced-motion: reduce) {
