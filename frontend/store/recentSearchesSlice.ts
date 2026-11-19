@@ -36,7 +36,7 @@ export function readRecentSearches(key: string): string[] {
 	}
 }
 
-export function writeRecentSearches(key: string, searches: string[]): void {
+function writeRecentSearches(key: string, searches: string[]): void {
 	try {
 		if (searches.length === 0) {
 			localStorage.removeItem(key);

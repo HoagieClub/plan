@@ -19,7 +19,7 @@ function focusables(root: HTMLElement): HTMLElement[] {
  * inside it, Esc closes it when it can be closed, and focus goes back to where it was when it
  * closes.
  */
-export function useDialogFocus(
+function useDialogFocus(
 	ref: RefObject<HTMLElement | null>,
 	onClose?: () => void,
 	// Focus the dialog box itself first (its buttons may be disabled until something is chosen)

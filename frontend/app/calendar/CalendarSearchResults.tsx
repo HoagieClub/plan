@@ -44,7 +44,7 @@ const BadgeToggle: FC<{
 );
 
 // Which badges the result cards show (remembered)
-export const SearchCardBadgeToggles: FC = () => {
+const SearchCardBadgeToggles: FC = () => {
 	const showRating = useSearchCardPrefs((state) => state.showRating);
 	const showDistribution = useSearchCardPrefs((state) => state.showDistribution);
 	const setShowRating = useSearchCardPrefs((state) => state.setShowRating);
