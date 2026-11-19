@@ -23,6 +23,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Poppins } from 'next/font/google';
 
+import { MuiTheme } from '@/components/MuiTheme';
 import { Toaster } from '@/components/ui/toaster';
 import { auth0 } from '@/lib/auth0';
 import { Layout } from '@/lib/hoagie-ui/Layout';
@@ -66,16 +67,18 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
 	return (
 		<Auth0Provider user={user}>
 			<Theme palette='plan'>
-				<Layout>
-					{/* height 58px = Nav's 6px header strip + 52px nav bar.
+				<MuiTheme>
+					<Layout>
+						{/* height 58px = Nav's 6px header strip + 52px nav bar.
 					    Inline style avoids ui-box CSS-in-JS timing: if Evergreen styles load after first paint,
 					    Nav shrinks from auto-height to 58px and shifts `main` — this wrapper prevents that. */}
-					<div style={{ height: '58px', overflow: 'visible' }}>
-						<Nav name='plan' tabs={tabs} user={user} />
-					</div>
-					{children}
-					<Toaster />
-				</Layout>
+						<div style={{ height: '58px', overflow: 'visible' }}>
+							<Nav name='plan' tabs={tabs} user={user} />
+						</div>
+						{children}
+						<Toaster />
+					</Layout>
+				</MuiTheme>
 			</Theme>
 		</Auth0Provider>
 	);
