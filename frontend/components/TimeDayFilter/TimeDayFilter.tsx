@@ -3,10 +3,10 @@ import { type FC, useId, useState } from 'react';
 import { XMarkIcon } from '@heroicons/react/20/solid';
 import { Slider } from '@mui/joy';
 
+import { formatMinutes12h } from '@/utils/calendarConflicts';
 import {
 	describeDays,
 	describeTimeRange,
-	formatClock,
 	matchingPresetId,
 	rangeToTimes,
 	SLIDER_MARKS,
@@ -139,9 +139,9 @@ const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 	return (
 		<div className='mt-3 max-w-xl'>
 			<div className='flex items-center gap-2' aria-hidden='true'>
-				<span className={readout}>{formatClock(start)}</span>
+				<span className={readout}>{formatMinutes12h(start)}</span>
 				<span className='text-gray-500'>:</span>
-				<span className={readout}>{formatClock(end)}</span>
+				<span className={readout}>{formatMinutes12h(end)}</span>
 			</div>
 			<p id={`${id}-hint`} className='sr-only'>
 				Drag the handles to choose the earliest start and the latest end. A handle at either end of
@@ -156,7 +156,7 @@ const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 				marks={SLIDER_MARKS}
 				disableSwap
 				getAriaLabel={(index) => (index === 0 ? 'Earliest start' : 'Latest end')}
-				getAriaValueText={(minutes) => formatClock(minutes)}
+				getAriaValueText={(minutes) => formatMinutes12h(minutes)}
 				slotProps={{ input: { 'aria-describedby': `${id}-hint` } }}
 				onChange={(_, next) => {
 					const [a, b] = next as number[];

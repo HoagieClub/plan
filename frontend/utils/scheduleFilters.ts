@@ -1,6 +1,8 @@
 // Time-of-day and day-of-week search filters for Course Planner search.
 // Times are 24-hour "HH:MM" strings, which is what the backend's start/end params take.
 
+import { formatMinutes12h, timeToMinutes } from './calendarConflicts';
+
 export type Weekday = 'M' | 'T' | 'W' | 'Th' | 'F';
 
 export interface TimeDayFilterValue {
@@ -90,30 +92,12 @@ export const SLIDER_PAGE_STEP = 60;
 // Labelled ticks every 3 hours, as in the Figma
 export const SLIDER_MARKS = [8, 11, 14, 17, 20, 23].map((hour) => ({
 	value: hour * 60,
-	label: formatClock(hour * 60),
+	label: formatMinutes12h(hour * 60),
 }));
-
-// "HH:MM" -> minutes since midnight (null for an empty or malformed time)
-export function timeToMinutes(time: string | null): number | null {
-	if (!time) {
-		return null;
-	}
-	const [h, m] = time.split(':').map(Number);
-	return Number.isInteger(h) && Number.isInteger(m) ? h * 60 + m : null;
-}
 
 // Minutes since midnight -> "HH:MM"
 export function minutesToTime(minutes: number): string {
 	return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
-// Minutes since midnight -> "10:30 AM" (the slider readouts and aria-valuetext)
-export function formatClock(minutes: number): string {
-	const h = Math.floor(minutes / 60);
-	const m = minutes % 60;
-	const period = h >= 12 && h < 24 ? 'PM' : 'AM';
-	const hour = h % 12 === 0 ? 12 : h % 12;
-	return `${hour}:${String(m).padStart(2, '0')} ${period}`;
 }
 
 const clamp = (minutes: number) => Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, minutes));
