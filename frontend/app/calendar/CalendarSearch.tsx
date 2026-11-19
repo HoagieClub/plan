@@ -881,7 +881,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
 							aria-invalid={!nameCheck.ok}
-							className='rounded-full border border-black px-3 py-2'
+							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
 
@@ -938,7 +938,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
 							aria-invalid={!nameCheck.ok}
-							className='rounded-full border border-black px-3 py-2'
+							className='rounded-full border border-black px-3 py-2 placeholder:text-gray-500'
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameCheck.error ?? null} />
 

@@ -372,18 +372,19 @@
 	color: #343434;
 }
 
-/* Selected: exactly the top nav's active tab ("Course Planner"; evergreen secondary Tab,
-   current): blue50 background, blue500 text */
+/* Selected: the top nav's active-tab pill (blue50 background), with blue600 text instead of
+   the nav's blue500: #3366ff on #ebf0ff is 4.11:1, below WCAG 1.4.3; #2952cc is 5.81:1.
+   Hover: #1f3d99 on #dce5ff, 7.64:1 */
 .top-tab[aria-current='true'],
 .top-tab--pencil {
 	background-color: #ebf0ff;
-	color: #3366ff;
+	color: #2952cc;
 }
 
 .top-tab[aria-current='true']:hover,
 .top-tab--pencil:hover {
 	background-color: #dce5ff;
-	color: #2952cc;
+	color: #1f3d99;
 }
 
 /* The selected calendar tab and its pencil read as one pill */
