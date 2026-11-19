@@ -83,10 +83,15 @@
 	text-decoration: none;
 }
 
-.menuLink:hover,
+.menuLink:hover {
+	background: #f3f4f6;
+}
+
+/* Visible keyboard focus (the hover fill alone was too faint) */
 .menuLink:focus-visible {
 	background: #f3f4f6;
-	outline: none;
+	outline: 2px solid #2952cc;
+	outline-offset: -2px;
 }
 
 .menuLink[aria-current='page'] {
