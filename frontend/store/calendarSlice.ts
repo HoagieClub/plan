@@ -195,6 +195,14 @@ function reloadAfterWrites(get: () => CalendarStore, name: string, term: string)
 	});
 }
 
+/**
+ * Resolves once the writes queued for this calendar have finished (failed ones included).
+ * Rename, delete and duplicate wait for it, so a queued save never goes to an old name.
+ */
+export function whenWritesDone(calendarName: string): Promise<void> {
+	return (writeQueues.get(calendarName) ?? Promise.resolve()).then(() => undefined);
+}
+
 /** Writes still queued or in flight, for any calendar (the page warns before unload). */
 export function hasPendingWrites(): boolean {
 	return pendingWrites > 0;

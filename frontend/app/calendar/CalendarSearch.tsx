@@ -33,7 +33,7 @@ import {
 	isFailedResponse,
 	takeLastFailure,
 } from '@/services/requestFailure';
-import useCalendarStore, { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
+import useCalendarStore, { DEFAULT_CALENDAR_NAME, whenWritesDone } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import type { Course, Filter } from '@/types';
 import { announce } from '@/utils/announce';
@@ -635,6 +635,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		}
 
 		try {
+			await whenWritesDone(schedule.name);
 			const deleted = await deleteCalendar(schedule.name, Number(termFilter));
 			if (!deleted) {
 				reportActionFailure(
@@ -678,6 +679,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				schedules.map((s) => s.name)
 			);
 
+			// The copy includes the saves still on their way
+			await whenWritesDone(schedule.name);
 			const duplicate = await duplicateCalendar(schedule.name, newCalendarName, Number(termFilter));
 			if (!duplicate) {
 				reportActionFailure(
@@ -716,6 +719,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		}
 
 		try {
+			// A queued save to the old name would 404 after the rename
+			await whenWritesDone(schedule.name);
 			const updated = await renameCalendar(schedule.name, newName, Number(termFilter));
 			if (!updated) {
 				reportActionFailure(
