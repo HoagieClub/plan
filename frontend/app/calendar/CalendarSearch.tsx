@@ -863,7 +863,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			</Snackbar>
 			{modalContent}
 			{showCreateModal && (
-				<Modal onClose={() => setShowCreateModal(false)}>
+				<Modal label='Create new calendar' onClose={() => setShowCreateModal(false)}>
 					<div className='flex flex-col gap-4'>
 						<div className='text-center'>
 							<h1 className='text-center text-3xl font-bold'>
@@ -878,6 +878,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							value={newScheduleName}
 							onChange={(e) => {
 								setNewScheduleName(e.target.value);
+							}}
+							onKeyDown={(e) => {
+								// Enter creates, as the Create button would
+								if (e.key === 'Enter' && !scheduleActionPending && nameCheck.ok) {
+									e.preventDefault();
+									void handleCreateSchedule();
+								}
 							}}
 							placeholder='New Schedule'
 							maxLength={CALENDAR_NAME_MAX}
@@ -921,6 +928,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 			{showEditModal && editingSchedule && (
 				<Modal
+					label='Edit calendar'
 					onClose={() => {
 						setConfirmingDelete(false);
 						setShowEditModal(false);
@@ -940,6 +948,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							value={newScheduleName}
 							onChange={(e) => {
 								setNewScheduleName(e.target.value);
+							}}
+							onKeyDown={(e) => {
+								// Enter saves the new name, as the Save button would
+								if (e.key === 'Enter' && !scheduleActionPending && nameCheck.ok) {
+									e.preventDefault();
+									void handleUpdateSchedule(editingSchedule);
+								}
 							}}
 							placeholder='New Schedule'
 							maxLength={CALENDAR_NAME_MAX}
