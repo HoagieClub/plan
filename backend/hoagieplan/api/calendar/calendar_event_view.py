@@ -2,6 +2,7 @@ import re
 from enum import Enum
 from typing import List, Set
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models.query import Prefetch
 from rest_framework import status
@@ -28,6 +29,14 @@ DAYS_TO_START_COLUMN_INDEX = {
 EXCEPTIONS_FOR_NEEDS_CHOICE = ["Seminar", "Lecture"]
 
 
+def log_lookup_failure(error: Exception) -> None:
+	"""A missing term, calendar or course is an expected 404: one warning line, no traceback."""
+	if isinstance(error.__cause__, ObjectDoesNotExist):
+		logger.warning("Calendar event lookup: not found")
+	else:
+		logger.exception("Calendar event lookup failed")
+
+
 class CalendarEventPostAction(Enum):
 	AddAllCalendarEventsForCourse = "ADD_ALL_CALENDAR_EVENTS_FOR_COURSE"
 	BulkAddCalendarEvents = "BULK_ADD_CALENDAR_EVENTS"
@@ -40,9 +49,9 @@ class CalendarEventView(APIView):
 		try:
 			term_id = get_term(term).id
 			calendar = get_calendar(user_inst, calendar_name, term_id)
-		except Exception:
+		except Exception as error:
 			# Details go to the server log only, never to the client
-			logger.exception("Calendar event lookup failed")
+			log_lookup_failure(error)
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		queryset = (
@@ -82,9 +91,9 @@ class CalendarEventView(APIView):
 			term_id: int = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
-		except Exception:
+		except Exception as error:
 			# Details go to the server log only, never to the client
-			logger.exception("Calendar event lookup failed")
+			log_lookup_failure(error)
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		sections = self._get_unique_class_meetings(term_id, course.id)
@@ -252,9 +261,9 @@ class CalendarEventView(APIView):
 			term_id = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
-		except Exception:
+		except Exception as error:
 			# Details go to the server log only, never to the client
-			logger.exception("Calendar event lookup failed")
+			log_lookup_failure(error)
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		try:
@@ -284,9 +293,9 @@ class CalendarEventView(APIView):
 		try:
 			term_id = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
-		except Exception:
+		except Exception as error:
 			# Details go to the server log only, never to the client
-			logger.exception("Calendar event lookup failed")
+			log_lookup_failure(error)
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		# Fetch all events for this course in one query, avoiding separate Course and Section lookups
