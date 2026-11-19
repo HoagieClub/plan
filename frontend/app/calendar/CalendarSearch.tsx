@@ -221,6 +221,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		message: string;
 	} | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
+	// The last search failed: said in the count line (with Try again) until the next search,
+	// after the toast has gone
+	const [searchFailed, setSearchFailed] = useState(false);
 	// Deleting a calendar asks first ("This can't be undone")
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const deleteButtonRef = useRef<HTMLButtonElement>(null);
@@ -377,6 +380,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			const scheduleActive =
 				isTimeDayFilterActive(filter.timeDayFilter ?? EMPTY_TIME_DAY_FILTER) ||
 				Boolean(filter.noConflictWith);
+			setSearchFailed(false);
 			if (!searchQuery.trim() && !scheduleActive) {
 				setCalendarSearchResults([]);
 				setResultMeta(null);
@@ -449,6 +453,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						});
 					} else {
 						setActionError(SEARCH_FAILED);
+						setSearchFailed(true);
 					}
 				}
 			} finally {
@@ -1225,7 +1230,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						</button>
 					</div>
 
-					<CalendarScheduleFilterBar meta={shownMeta} />
+					<CalendarScheduleFilterBar
+						meta={shownMeta}
+						searchFailed={searchFailed}
+						onRetry={() => {
+							setActionError(null);
+							retrySearch();
+						}}
+					/>
 				</div>
 			</section>
 

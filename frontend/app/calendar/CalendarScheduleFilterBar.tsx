@@ -18,10 +18,17 @@ export interface SearchResultMeta {
 
 interface CalendarScheduleFilterBarProps {
 	meta: SearchResultMeta | null;
+	// The last search failed (shown in place of the count until the next search)
+	searchFailed?: boolean;
+	onRetry?: () => void;
 }
 
 // "Fits my week" toggle, time/day chips and the result count
-export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ meta }) => {
+export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
+	meta,
+	searchFailed = false,
+	onRetry,
+}) => {
 	const timeDayFilter = useFilterStore((state) => state.timeDayFilter);
 	const setTimeDayFilter = useFilterStore((state) => state.setTimeDayFilter);
 	const fitsScheduleFilter = useFilterStore((state) => state.fitsScheduleFilter);
@@ -51,13 +58,26 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({ 
 					}
 				/>
 				{/* The count gives way (truncates) before the chip ever wraps */}
-				<span
-					className='min-w-0 truncate whitespace-nowrap text-xs text-gray-600'
-					aria-live='polite'
-					title={capped ? 'Add search text or a filter to see the rest' : undefined}
-				>
-					{loading ? 'Searching…' : countText}
-				</span>
+				{searchFailed && !loading ? (
+					<span className='min-w-0 truncate whitespace-nowrap text-xs text-red-700'>
+						Search failed ·{' '}
+						<button
+							type='button'
+							className='font-semibold underline underline-offset-2 hover:text-red-900'
+							onClick={onRetry}
+						>
+							Try again
+						</button>
+					</span>
+				) : (
+					<span
+						className='min-w-0 truncate whitespace-nowrap text-xs text-gray-600'
+						aria-live='polite'
+						title={capped ? 'Add search text or a filter to see the rest' : undefined}
+					>
+						{loading ? 'Searching…' : countText}
+					</span>
+				)}
 			</div>
 			{fitsScheduleFilter && meta?.fitCheckFailed && (
 				// Neutral, not an error: the results are still useful, just not filtered
