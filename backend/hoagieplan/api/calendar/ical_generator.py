@@ -7,6 +7,8 @@ from django.http import HttpResponse, JsonResponse
 from icalendar import Calendar, Event
 from rest_framework.decorators import api_view
 
+from hoagieplan.logger import logger
+
 # Maps from day abbreviations to days used in ical rrule
 DAY_DICT = {"M": "MO", "T": "TU", "W": "WE", "Th": "TH", "F": "FR"}
 
@@ -95,8 +97,10 @@ def export_calendar_view(request):
 
 	except json.JSONDecodeError:
 		return JsonResponse({"error": "Invalid JSON"}, status=400)
-	except Exception as e:
-		return JsonResponse({"error": str(e)}, status=500)
+	except Exception:
+		# Details go to the server log only, never to the client
+		logger.exception("Calendar export failed")
+		return JsonResponse({"error": "Could not export the calendar."}, status=500)
 
 
 def generate_class_ical(cal: Calendar, calendar_event: Dict, semester_code: str) -> Calendar:

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import time as dtime
-from re import IGNORECASE, compile, split, sub
+from re import IGNORECASE, compile
 
 from django.db.models import Prefetch, Q
 from django.http import JsonResponse
@@ -44,10 +44,20 @@ GRADING_OPTIONS = {
 # A search with no text but with filters can match a whole term's catalog. Cap what we
 # serialize; the response says when it was cut so the UI can ask for more text.
 FILTER_ONLY_RESULT_LIMIT = 500
+# Longer search text is cut before any parsing (course codes and titles are far shorter)
+MAX_QUERY_CHARS = 200
 
 
 class SearchParamError(ValueError):
-	"""A query parameter could not be understood. The message is safe to show users."""
+	"""A query parameter could not be understood.
+
+	``user_message`` is written by our own validation and safe to show users; responses use it
+	instead of the exception text itself.
+	"""
+
+	def __init__(self, user_message: str):
+		super().__init__(user_message)
+		self.user_message = user_message
 
 
 def make_sort_key(dept):
@@ -282,9 +292,9 @@ def search_courses(request):
 			term = term or (calendar.term.term_code if calendar.term else None)
 			schedule_filter.busy = busy_slots_from_events(committed_events(calendar))
 	except SearchParamError as error:
-		return JsonResponse({"error": str(error)}, status=400)
-	except LookupError as error:
-		return JsonResponse({"error": str(error)}, status=404)
+		return JsonResponse({"error": error.user_message}, status=400)
+	except LookupError:
+		return JsonResponse({"error": "Calendar not found."}, status=404)
 
 	has_text = bool(query and query.strip())
 	# Text-free search only for schedule filters. Distribution/level/grading alone stay
@@ -368,21 +378,17 @@ def search_courses_helper(
 		if schedule_filter is None:
 			schedule_filter = build_schedule_filter(start_time_str, end_time_str, days_str)
 	except SearchParamError as error:
-		return JsonResponse({"error": str(error)}, status=400)
+		return JsonResponse({"error": error.user_message}, status=400)
 	serializer_class = CourseSearchSerializer if include_sections else CourseSerializer
 	prefetch_sections = include_sections or schedule_filter.active
 
 	query = query or ""
-	trimmed_query = sub(r"\s", "", query)
-	if DEPT_NUM_SUFFIX_REGEX.match(trimmed_query):
-		result = split(r"(\d+[a-zA-Z])", string=trimmed_query, maxsplit=1)
-		dept = result[0]
-		num = result[1]
-		search_key = dept + " " + num
-	elif DEPT_NUM_REGEX.match(trimmed_query):
-		result = split(r"(\d+)", string=trimmed_query, maxsplit=1)
-		dept = result[0]
-		num = result[1]
+	# No regex splitting on user input: whitespace removed by str.split, and once an anchored,
+	# bounded pattern has matched (three letters, then the number) the parts are plain slices
+	trimmed_query = "".join(query.split())[:MAX_QUERY_CHARS]
+	if DEPT_NUM_SUFFIX_REGEX.match(trimmed_query) or DEPT_NUM_REGEX.match(trimmed_query):
+		dept = trimmed_query[:3]
+		num = trimmed_query[3:]
 		search_key = dept + " " + num
 	elif NUM_ONLY_REGEX.match(trimmed_query) or NUM_SUFFIX_ONLY_REGEX.match(trimmed_query):
 		dept = ""
