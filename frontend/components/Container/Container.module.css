@@ -13,14 +13,16 @@
 	background-color: #fff;
 	border: 1px solid #e2e8f0;
 	width: 24vw;
-	min-width: 270px;
+	/* 240px keeps the three dashboard columns inside a 1024px-wide window */
+	min-width: 240px;
 	overflow: hidden; /* IMPORTANT: prevents dynamic resizing of container + makes scrollbars cleaner */
 }
 
 .Container ul {
 	display: grid;
 	gap: 0.5vw;
-	grid-template-columns: repeat(var(--columns, 1), 1fr);
+	/* minmax(0, 1fr) lets the course chips shrink with the box instead of being clipped */
+	grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
 	align-content: start; /* Starts aligning the content from the beginning of the container */
 	padding-top: 0.8vh;
 	padding-left: 0.4vw;
@@ -116,8 +118,10 @@
 
 .gridContainer {
 	flex-grow: 1;
+	/* min-width 0 and minmax(0, 1fr) let the semester columns shrink instead of pushing the page wider */
+	min-width: 0;
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	grid-template-rows: repeat(4, 1fr); /* same as '1fr 1fr 1fr 1fr' */
 }
 

@@ -9,6 +9,7 @@ import { ReviewMenu } from '@/components/ReviewMenu';
 import { CourseDetailSection } from '@/components/ui/CourseDetailSection';
 import { CourseSetup } from '@/components/ui/CourseSetup';
 import { ExternalLink } from '@/components/ui/ExternalLink';
+import { GradingBreakdown, type GradingBreakdownItem } from '@/components/ui/GradingBreakdown';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import SemesterTag, { SemesterType } from '@/components/ui/SemesterTag';
 import { cn } from '@/lib/utils';
@@ -353,35 +354,9 @@ export const InfoComponent: FC<InfoComponentProps> = ({ value }) => {
 									<div>
 										<SectionTitle label='Grading' iconSrc='/icons/description.svg' />
 										<CourseDetailSection>
-											<div
-												style={{
-													fontSize: '0.85rem',
-													fontWeight: 500,
-													display: 'flex',
-													flexDirection: 'column',
-												}}
-											>
-												{(
-													courseDetails['Grading'] as unknown as {
-														label: string;
-														percent: number;
-													}[]
-												)
-													.slice()
-													.sort((a, b) => b.percent - a.percent)
-													.map(({ label, percent }, index, arr) => (
-														<div
-															key={label}
-															style={{
-																paddingBottom: index !== arr.length - 1 ? '5px' : '0px',
-																marginBottom: index !== arr.length - 1 ? '5px' : '0px',
-																borderBottom: index !== arr.length - 1 ? '1px solid #ccc' : 'none',
-															}}
-														>
-															{percent}% {label}
-														</div>
-													))}
-											</div>
+											<GradingBreakdown
+												grading={courseDetails['Grading'] as unknown as GradingBreakdownItem[]}
+											/>
 										</CourseDetailSection>
 									</div>
 								)}

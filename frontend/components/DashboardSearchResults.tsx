@@ -6,6 +6,7 @@ import { AcademicCapIcon, CloudArrowUpIcon } from '@heroicons/react/20/solid';
 import { Pane } from 'evergreen-ui';
 import { List, useDynamicRowHeight } from 'react-window';
 
+import { DASHBOARD_COLUMN_HEIGHT } from '@/app/dashboard/constants';
 import { VirtualRow } from '@/app/dashboard/VirtualRow';
 import type { CustomRowProps } from '@/app/dashboard/VirtualRow';
 import { DroppableContainer } from '@/components/DashboardDroppableContainer';
@@ -24,8 +25,7 @@ const staticRectSortingStrategy = () => {
 	};
 };
 
-// Heights are relative to viewport height
-const containerGridHeight = '87vh';
+const containerGridHeight = DASHBOARD_COLUMN_HEIGHT;
 const searchGridHeight = '85vh';
 
 type Props = {

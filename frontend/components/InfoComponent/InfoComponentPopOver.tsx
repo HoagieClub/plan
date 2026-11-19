@@ -9,12 +9,14 @@ import { ReviewMenu } from '@/components/ReviewMenu';
 import { CourseDetailSection } from '@/components/ui/CourseDetailSection';
 import { CourseSetup } from '@/components/ui/CourseSetup';
 import { ExternalLink } from '@/components/ui/ExternalLink';
+import { GradingBreakdown } from '@/components/ui/GradingBreakdown';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import SemesterTag, { SemesterType } from '@/components/ui/SemesterTag';
 import { getAuditColor, getAuditTag } from '@/utils/auditTag';
-import { getDepartmentGradient } from '@/utils/departmentColors';
+import { getCourseLook, preferredSlot } from '@/utils/courseColors';
 import { distributionAreasInverse } from '@/utils/distributionAreas';
 import { getDistributionColors } from '@/utils/distributionColors';
+import { pickGradingTermIndex } from '@/utils/gradingFallback';
 import { getPdfColor, getPdfTag } from '@/utils/pdfTag';
 import { getRatingBackground } from '@/utils/ratingColors';
 
@@ -69,9 +71,15 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 	dept: deptProp,
 	coursenum: coursenumProp,
 	courseId,
+	colorSlot,
 }) => {
 	const dept = deptProp ?? value.split(' ')[0];
 	const coursenum = coursenumProp ?? value.split(' ')[1];
+	// Header chip in the course's own color (the same palette as its cards and chips)
+	const headerLook = getCourseLook(colorSlot ?? preferredSlot(`${dept} ${coursenum}`), {
+		level: 4,
+		angle: 180,
+	});
 
 	const [showPopover, setShowPopover] = useState(false);
 	const [isVisible, setIsVisible] = useState(false);
@@ -127,7 +135,11 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 
 	// Description is course-level; grading breakdown is per-term.
 	const selectedDescription = courseDetails?.['Description'];
-	const selectedGrading: GradingItem[] = selectedTerm?.grading ?? [];
+	// If the selected term has no grading rows, show the nearest term that does and say so.
+	const gradingTerm: TermEntry | undefined = terms[pickGradingTermIndex(terms, selectedTermIdx)];
+	const selectedGrading: GradingItem[] = gradingTerm?.grading ?? [];
+	const gradingFromOtherTerm =
+		gradingTerm && gradingTerm !== selectedTerm ? gradingTerm.label : null;
 
 	// Per-term student feedback (stars)
 	const selectedQuality = selectedTerm?.quality_of_course ?? null;
@@ -368,8 +380,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 							<div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
 								<div
 									style={{
-										backgroundImage: getDepartmentGradient(dept, 180),
-										color: 'white',
+										...headerLook,
 										padding: '6px 16px',
 										borderRadius: '6px',
 										fontWeight: 600,
@@ -684,33 +695,16 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 						<div>
 							<SectionTitle label='Grading' iconSrc='/icons/description.svg' />
 							<CourseDetailSection>
-								{selectedGrading.length > 0 ? (
-									<div
-										style={{
-											fontSize: '0.85rem',
-											fontWeight: 600,
-											display: 'flex',
-											flexDirection: 'column',
-										}}
-									>
-										{selectedGrading.map((item, index, arr) => (
-											<div
-												key={item.label}
-												style={{
-													paddingBottom: index !== arr.length - 1 ? '5px' : '0px',
-													marginBottom: index !== arr.length - 1 ? '5px' : '0px',
-													borderBottom: index !== arr.length - 1 ? '1px solid #ccc' : 'none',
-												}}
-											>
-												{item.percent}% {item.label}
-											</div>
-										))}
-									</div>
-								) : (
-									<div style={{ fontSize: '0.85rem', color: '#999' }}>
-										No grading information for this term.
+								{gradingFromOtherTerm && (
+									<div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '6px' }}>
+										Grading from {gradingFromOtherTerm}
+										{selectedTerm?.label ? ` (none listed for ${selectedTerm.label})` : ''}
 									</div>
 								)}
+								<GradingBreakdown
+									grading={selectedGrading}
+									emptyMessage='No grading information for this course.'
+								/>
 							</CourseDetailSection>
 						</div>
 
@@ -760,7 +754,13 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 							alignItems: 'center',
 						}}
 					>
-						<CircularProgress size={30} sx={{ color: '#9e9e9e' }} />
+						{fetchError ? (
+							<div style={{ fontSize: '0.85rem', color: '#999', textAlign: 'center' }}>
+								Could not load course details. Close this and try again.
+							</div>
+						) : (
+							<CircularProgress size={30} sx={{ color: '#9e9e9e' }} />
+						)}
 					</div>
 				)}
 			</div>
