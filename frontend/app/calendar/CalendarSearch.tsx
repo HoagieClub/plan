@@ -643,7 +643,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				reportActionFailure(
 					`create "${name}"`,
 					`Could not create "${name}". Please try again.`,
-					`Could not create "${name}". A schedule with that name may already exist.`
+					`Could not create "${name}". A calendar with that name may already exist.`
 				);
 				return;
 			}
