@@ -292,7 +292,7 @@ export function Canvas({
 	);
 	const [retrying, setRetrying] = useState(false);
 	const retryLabel = coursesLoadError ? 'Retry' : 'Reload';
-	let alertText = "Couldn't save that change. Your plan here may not match what is saved.";
+	let alertText = "Couldn't save that change, so it was undone. Please try again.";
 	if (sessionExpired) {
 		alertText = SESSION_EXPIRED_MESSAGE;
 	} else if (coursesLoadError) {
@@ -304,10 +304,37 @@ export function Canvas({
 	const [pendingSaves, setPendingSaves] = useState(0);
 	const reloadBusy = retrying || pendingSaves > 0;
 
-	// Saves a course's semester; flags an error when the request fails or is rejected
+	// The latest search results, for putting back a course whose save failed
+	const searchResultsRef = useRef<Course[]>([]);
+	// A failed save puts the course back where it was (`from`), unless it was moved again since
+	const revertMove = useCallback((id: string, from: UniqueIdentifier, to: UniqueIdentifier) => {
+		setItems((current) => {
+			const where =
+				Object.keys(current).find(
+					(key) => key !== SEARCH_RESULTS_ID && current[key].includes(id)
+				) ?? SEARCH_RESULTS_ID;
+			if (where !== String(to)) {
+				return current;
+			}
+			const next = { ...current, [where]: current[where].filter((item) => item !== id) };
+			if (from !== SEARCH_RESULTS_ID) {
+				next[from] = [...next[from], id];
+			}
+			next[SEARCH_RESULTS_ID] = searchIdsNotPlanned(plannedIds(next), searchResultsRef.current);
+			return next;
+		});
+	}, []);
+
+	// Saves a course's semester; when the request fails or is rejected the move is undone and
+	// the error flagged (with Log in for an expired session)
 	const saveCourseSemester = useCallback(
-		(id: UniqueIdentifier, semesterId: UniqueIdentifier) => {
+		(id: UniqueIdentifier, semesterId: UniqueIdentifier, from: UniqueIdentifier) => {
 			const [courseId, crosslistings] = id.toString().split('|');
+			const failed = (expired = false) => {
+				setSaveError(true);
+				setSessionExpired((was) => was || expired);
+				revertMove(id.toString(), from, semesterId);
+			};
 			saveTracker.saveStarted();
 			setPendingSaves(saveTracker.pending());
 			// With a time limit: a save that never answers would hold back every reload
@@ -317,12 +344,13 @@ export function Canvas({
 				signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
 			})
 				.then((response) => {
-					if (!response.ok) {
-						setSaveError(true);
+					// Also a login redirect (it answers 200 with the login page)
+					if (isFailedResponse(response)) {
+						failed(failureFromResponse(response).sessionExpired);
 					}
 					void updateRequirements();
 				})
-				.catch(() => setSaveError(true))
+				.catch(() => failed())
 				.finally(() => {
 					const reloadNow = saveTracker.saveFinished();
 					setPendingSaves(saveTracker.pending());
@@ -332,7 +360,7 @@ export function Canvas({
 					}
 				});
 		},
-		[saveTracker, updateRequirements]
+		[revertMove, saveTracker, updateRequirements]
 	);
 
 	// Returns null, and flags the error, when the request fails or returns an error body
@@ -371,6 +399,7 @@ export function Canvas({
 		[rawSearchResults, sortOrder]
 	);
 	const [searchResults, setSearchResults] = useState(staticSearchResults);
+	searchResultsRef.current = searchResults;
 
 	// Loads the user's courses into the semester boxes and rechecks requirements. Also the
 	// "Retry" action of the error message, and the refresh after a transcript import.
@@ -659,7 +688,7 @@ export function Canvas({
 					const overContainerId = findContainer(overId);
 
 					if (overContainerId && activeContainerId !== overContainerId && !coursesLoadError) {
-						saveCourseSemester(active.id, overContainerId);
+						saveCourseSemester(active.id, overContainerId, activeContainerId);
 					}
 
 					setActiveId(null);
@@ -828,6 +857,6 @@ export function Canvas({
 			[containerId]: items[containerId].filter((course) => course !== value.toString()),
 		}));
 
-		saveCourseSemester(value, SEARCH_RESULTS_ID);
+		saveCourseSemester(value, SEARCH_RESULTS_ID, containerId);
 	}
 }
