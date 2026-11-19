@@ -573,13 +573,16 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			}
 
 			announce(`Deleted calendar ${schedule.name}`);
+			const deletedIndex = schedules.findIndex((s) => s.id === schedule.id);
 			const remaining = schedules.filter((s) => s.id !== schedule.id);
 			setSchedules(remaining);
 			setShowEditModal(false);
 
-			// If we deleted the active calendar, switch to the first remaining one (and load its events)
+			// If we deleted the active calendar, switch to its neighbour: the tab now in its place,
+			// or the one before when it was the last (and load its events)
 			if (activeScheduleId === schedule.id && remaining.length > 0) {
-				await selectCalendar(remaining[0], termFilter);
+				const neighbour = remaining[Math.min(Math.max(deletedIndex, 0), remaining.length - 1)];
+				await selectCalendar(neighbour, termFilter);
 			}
 			// The deleted tab's pencil opened the dialog and is gone: focus the selected tab
 			focusSelectedTab();
