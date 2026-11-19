@@ -121,7 +121,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 
 	const content = (
 		<span
-			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''}`}
+			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''} ${text.small ? 'calendar-card__body--small' : ''}`}
 			data-variant={text.variant}
 			data-overflows={text.overflows ? 'true' : undefined}
 		>

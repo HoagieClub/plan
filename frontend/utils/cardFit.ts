@@ -3,8 +3,8 @@
 // A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, B/B3/N4
 // with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226". Below that,
 // for very narrow lanes, the text runs vertically (top to bottom): V2 the department and the
-// number as two columns, V1 the department alone. Never blank: if even V1 is too long for
-// the block it is still drawn (clipped, `overflows`) until a fallback is decided.
+// number as two columns, V1 the department alone, at 9px (`small`) when 11px is too long.
+// Never blank: if even 9px doesn't fit, V1 is still drawn (clipped, `overflows`).
 // The section never shows without the class. Padding 3px/6px, tighter only when it helps.
 
 export type CardVariant =
@@ -25,7 +25,8 @@ export type CardVariant =
 export type CardLine = { text: string; bold: boolean };
 /**
  * `tight`: 1px top/bottom padding; `narrow`: 2px side padding (each only when needed);
- * `vertical`: each line is a column of top-to-bottom text; `overflows`: V1 longer than the block.
+ * `vertical`: each line is a column of top-to-bottom text; `small`: V1 at 9px;
+ * `overflows`: V1 longer than the block even at 9px.
  */
 export type CardText = {
 	variant: CardVariant;
@@ -33,8 +34,12 @@ export type CardText = {
 	tight: boolean;
 	narrow: boolean;
 	vertical?: boolean;
+	small?: boolean;
 	overflows?: boolean;
 };
+
+/** The vertical department's minimum size, when 11px is too long for the block (never smaller). */
+export const CARD_SMALL_FONT_PX = 9;
 
 /**
  * Card text metrics (Calendar.scss): the course line 11px bold and the time line 10px, both
@@ -174,13 +179,16 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 			}
 		}
 	}
+	// The department at 9px (measured as 9/11 of its 11px length)
+	const small = (measure(input.dept, true) * CARD_SMALL_FONT_PX) / CARD_LINE_PX;
 	return {
 		variant: 'V1',
 		lines: [b(input.dept)],
 		tight: true,
 		narrow: true,
 		vertical: true,
-		overflows: true,
+		small: true,
+		...(small + 2 * CARD_PAD_Y_TIGHT > input.heightPx + 0.5 ? { overflows: true } : {}),
 	};
 }
 
