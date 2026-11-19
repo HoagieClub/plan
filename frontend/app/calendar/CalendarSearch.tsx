@@ -941,6 +941,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							options={Object.keys(distributionAreas)}
 							placeholder='Distribution area'
 							variant='soft'
+							// Placeholder at full opacity: Joy's default (0.64) is about 3.8:1, below 4.5:1
+							sx={{ '& input::placeholder': { color: '#555e68', opacity: 1 } }}
 							value={localDistributionFilters
 								.map((distribution) => distributionAreasInverse[distribution])
 								.filter(Boolean)}
@@ -1093,7 +1095,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							aria-label='Adjust search settings'
 						>
 							<AdjustmentsHorizontalIcon
-								className={`h-4 w-4 ${areFiltersActive() ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500'}`}
+								className={`h-4 w-4 ${areFiltersActive() ? 'text-blue-500' : 'text-gray-500 group-hover:text-gray-600'}`}
 								strokeWidth={1.5}
 								aria-hidden='true'
 							/>
