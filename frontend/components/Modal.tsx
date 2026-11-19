@@ -117,7 +117,7 @@ export const Modal: FC<ModalProps> = ({ children, className = '', onClose, label
 					aria-modal
 					aria-label={label}
 					tabIndex={-1}
-					className={`m-auto w-2/3 max-w-2xl rounded-xl border border-gray-400 bg-white p-8 shadow-2xl outline-none ${className}`}
+					className={`hp-dialog m-auto w-2/3 max-w-2xl rounded-xl border border-gray-400 bg-white p-8 shadow-2xl outline-none ${className}`}
 					onClick={(e) => e.stopPropagation()}
 				>
 					{children}
@@ -148,8 +148,8 @@ export const FilterModal: FC<ModalProps & { fitScreen?: boolean }> = ({
 					tabIndex={-1}
 					className={
 						fitScreen
-							? 'relative m-auto max-h-[90vh] w-[min(92vw,760px)] overflow-y-auto rounded-xl border border-gray-400 bg-white px-6 pt-6 shadow-2xl outline-none'
-							: 'm-auto w-1/3 rounded-xl border border-gray-400 bg-white p-8 shadow-2xl outline-none'
+							? 'hp-dialog relative m-auto max-h-[90vh] w-[min(92vw,760px)] overflow-y-auto rounded-xl border border-gray-400 bg-white px-6 pt-6 shadow-2xl outline-none'
+							: 'hp-dialog m-auto w-1/3 rounded-xl border border-gray-400 bg-white p-8 shadow-2xl outline-none'
 					}
 				>
 					{children}
