@@ -403,19 +403,19 @@ export function uniqueLabels(meetings: Pick<Meeting, 'label'>[]): string[] {
 }
 
 /** "Conflicts with COS 217 L01", "… and ECO 100 L01", "… and 2 more". */
-export function describeConflicts(labels: string[], max = 2): string {
+export function describeConflicts(labels: string[], max = 2, lead = 'Conflicts with'): string {
 	if (labels.length === 0) {
 		return '';
 	}
 	const shown = labels.slice(0, max);
 	const rest = labels.length - shown.length;
 	if (rest > 0) {
-		return `Conflicts with ${shown.join(', ')} and ${rest} more`;
+		return `${lead} ${shown.join(', ')} and ${rest} more`;
 	}
 	if (shown.length === 2) {
-		return `Conflicts with ${shown[0]} and ${shown[1]}`;
+		return `${lead} ${shown[0]} and ${shown[1]}`;
 	}
-	return `Conflicts with ${shown[0]}`;
+	return `${lead} ${shown[0]}`;
 }
 
 /** Meetings for every section of a search result, one per weekday, de-duplicated. */
@@ -652,4 +652,25 @@ export function sharedSlotKeys(realBlocks: LayoutItem[]): Set<string> {
 		}
 	}
 	return shared;
+}
+
+/**
+ * Screen-reader text for a search card's fit ("+" button description). Course codes keep
+ * their casing: "Some sections conflict with COS 226 L01. Fits with P02."
+ */
+export function describeCourseFit(
+	fit: Pick<CourseFit, 'status' | 'conflictsWith' | 'fittingSections'> | null
+): string {
+	if (fit?.status === 'conflicts') {
+		return describeConflicts(fit.conflictsWith, fit.conflictsWith.length);
+	}
+	if (fit?.status === 'partial') {
+		const conflicts = describeConflicts(
+			fit.conflictsWith,
+			fit.conflictsWith.length,
+			'Some sections conflict with'
+		);
+		return `${conflicts}. Fits with ${fit.fittingSections.join(', ')}.`;
+	}
+	return '';
 }
