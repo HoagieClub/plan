@@ -21,9 +21,10 @@ function getSemesterIcon(semester: SemesterType) {
 	return <Sun size={18} color='white' />;
 }
 
+// White text on each is at least 4.5:1 (WCAG AA)
 const COLORS: Record<SemesterType, string> = {
-	[SemesterType.Spring]: '#f0a030',
-	[SemesterType.Fall]: '#47aad4',
+	[SemesterType.Spring]: '#ad6200', // was #f0a030
+	[SemesterType.Fall]: '#007da5', // was #47aad4
 	[SemesterType.Multiple]: '#7c3aed',
 };
 
