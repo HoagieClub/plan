@@ -127,7 +127,9 @@ const CalendarCard: FC<CalendarCardProps> = ({
 
 	const content = (
 		<span
-			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''} ${text.small ? 'calendar-card__body--small' : ''}`}
+			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''} ${text.fontPx ? 'calendar-card__body--small' : ''}`}
+			// Below 11px only when the text would not fit otherwise (utils/cardFit.ts)
+			style={text.fontPx ? ({ '--card-font-px': `${text.fontPx}px` } as CSSProperties) : undefined}
 			data-variant={text.variant}
 			data-overflows={text.overflows ? 'true' : undefined}
 		>

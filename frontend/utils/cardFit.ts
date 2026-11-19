@@ -3,8 +3,9 @@
 // A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, B/B3/N4
 // with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226". Below that,
 // for very narrow lanes, the text runs vertically (top to bottom): V2 the department and the
-// number as two columns, V1 the department alone, at 9px (`small`) when 11px is too long.
-// Never blank: if even 9px doesn't fit, V1 is still drawn (clipped, `overflows`).
+// number as two columns, V1 the department alone. Text stays 11px whenever it fits; only when
+// V1 is too long at 11px does it step down 1px at a time (10, 9, 8px: `fontPx`) to the largest
+// size that fits. Below 8px, I: the department's initial at 8px. Never blank, never cut.
 // The section never shows without the class. Padding 3px/6px, tighter only when it helps.
 
 export type CardVariant =
@@ -21,12 +22,13 @@ export type CardVariant =
 	| 'E'
 	| 'F'
 	| 'V2'
-	| 'V1';
+	| 'V1'
+	| 'I';
 export type CardLine = { text: string; bold: boolean };
 /**
  * `tight`: 1px top/bottom padding; `narrow`: 2px side padding (each only when needed);
- * `vertical`: each line is a column of top-to-bottom text; `small`: V1 at 9px;
- * `overflows`: V1 longer than the block even at 9px.
+ * `vertical`: each line is a column of top-to-bottom text; `fontPx`: V1 or I below 11px (10 to
+ * 8); `overflows`: I taller than the block (a block under 10px tall; the letter is still drawn).
  */
 export type CardText = {
 	variant: CardVariant;
@@ -34,12 +36,12 @@ export type CardText = {
 	tight: boolean;
 	narrow: boolean;
 	vertical?: boolean;
-	small?: boolean;
+	fontPx?: number;
 	overflows?: boolean;
 };
 
-/** The vertical department's minimum size, when 11px is too long for the block (never smaller). */
-export const CARD_SMALL_FONT_PX = 9;
+/** The smallest text size (V1 stepped down, and the initial), when 11px is too long for the block. */
+export const CARD_MIN_FONT_PX = 8;
 
 /**
  * Card text metrics (Calendar.scss): the course line 11px bold and the time line 10px, both
@@ -140,7 +142,7 @@ export function chooseCardText(
 				const width = input.widthPx - 2 * padX;
 				const slack = padY === CARD_PAD_Y_TIGHT ? CARD_TIGHT_SLACK_PX : 0;
 				const tall = lines.length * linePx + 2 * padY <= input.heightPx + slack + 0.01;
-				if (tall && lines.every((line) => measure(line.text, line.bold) <= width + 0.5)) {
+				if (tall && lines.every((line) => measure(line.text, line.bold) <= width)) {
 					return { index, variant, lines, tight: padY === CARD_PAD_Y_TIGHT };
 				}
 			}
@@ -170,20 +172,20 @@ export function chooseCardText(
 
 /**
  * Too narrow for any horizontal text: vertical columns (11px thick each, as long as the
- * text). V2 "COS" | "226" when two columns fit across, else V1 "COS". V1 is drawn even when
- * it is longer than the block (clipped) until the user picks a fallback for that case.
+ * text). V2 "COS" | "226" when two columns fit across, else V1 "COS". When V1 is too long at
+ * 11px it steps down 1px at a time to the largest size that fits (down to 8px); when even 8px
+ * is too long, the department's initial at 8px (the full name is in the hover label).
  */
 function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
 	const b = (text: string): CardLine => ({ text, bold: true });
+	const linePx = input.linePx ?? CARD_LINE_PX;
 	const candidates: [CardVariant, CardLine[]][] = [
 		['V2', [b(input.dept), b(input.number)]],
 		['V1', [b(input.dept)]],
 	];
 	for (const [variant, lines] of candidates) {
 		for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
-			const across =
-				lines.length * (input.linePx ?? CARD_LINE_PX) + 2 * CARD_PAD_X_NARROW <=
-				input.widthPx + 0.01;
+			const across = lines.length * linePx + 2 * CARD_PAD_X_NARROW <= input.widthPx + 0.01;
 			const along = lines.every(
 				(line) => measure(line.text, line.bold) + 2 * padY <= input.heightPx + 0.5
 			);
@@ -192,16 +194,30 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 			}
 		}
 	}
-	// The department at 9px (measured as 9/11 of its 11px length)
-	const small = (measure(input.dept, true) * CARD_SMALL_FONT_PX) / CARD_LINE_PX;
+	// V1 smaller, 1px at a time (measured as size/11 of its 11px length, on a line that size)
+	const dept11 = measure(input.dept, true);
+	for (let fontPx = CARD_LINE_PX - 1; fontPx >= CARD_MIN_FONT_PX; fontPx--) {
+		const along = (dept11 * fontPx) / CARD_LINE_PX + 2 * CARD_PAD_Y_TIGHT <= input.heightPx + 0.5;
+		const across = (linePx * fontPx) / CARD_LINE_PX + 2 * CARD_PAD_X_NARROW <= input.widthPx + 0.01;
+		if (along && across) {
+			return {
+				variant: 'V1',
+				lines: [b(input.dept)],
+				tight: true,
+				narrow: true,
+				vertical: true,
+				fontPx,
+			};
+		}
+	}
+	// The initial, upright at 8px: one letter, never cut mid-glyph
 	return {
-		variant: 'V1',
-		lines: [b(input.dept)],
+		variant: 'I',
+		lines: [b(input.dept.charAt(0))],
 		tight: true,
 		narrow: true,
-		vertical: true,
-		small: true,
-		...(small + 2 * CARD_PAD_Y_TIGHT > input.heightPx + 0.5 ? { overflows: true } : {}),
+		fontPx: CARD_MIN_FONT_PX,
+		...(CARD_MIN_FONT_PX + 2 * CARD_PAD_Y_TIGHT > input.heightPx + 0.5 ? { overflows: true } : {}),
 	};
 }
 
