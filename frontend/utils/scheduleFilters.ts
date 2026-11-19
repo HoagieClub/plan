@@ -110,6 +110,26 @@ export function sliderRange(value: TimeDayFilterValue): [number, number] {
 }
 
 // The filter's times for slider thumbs: a thumb at the end of the scale means no bound
+/**
+ * The slider's two handles at least one step apart (a zero-length window is never offered).
+ * The handle being moved gives way at the other one; at an end of the scale both shift.
+ */
+export function keepSliderGap(
+	[start, end]: readonly number[],
+	movedThumb: number
+): [number, number] {
+	if (end - start >= SLIDER_STEP) {
+		return [start, end];
+	}
+	let [a, b] = movedThumb === 0 ? [end - SLIDER_STEP, end] : [start, start + SLIDER_STEP];
+	if (a < SLIDER_MIN) {
+		[a, b] = [SLIDER_MIN, SLIDER_MIN + SLIDER_STEP];
+	} else if (b > SLIDER_MAX) {
+		[a, b] = [SLIDER_MAX - SLIDER_STEP, SLIDER_MAX];
+	}
+	return [a, b];
+}
+
 export function rangeToTimes([start, end]: readonly number[]): Pick<
 	TimeDayFilterValue,
 	'startTime' | 'endTime'

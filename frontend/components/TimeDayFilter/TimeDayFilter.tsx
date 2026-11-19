@@ -8,6 +8,7 @@ import {
 	describeDays,
 	describeTimeRange,
 	matchingPresetId,
+	keepSliderGap,
 	rangeToTimes,
 	SLIDER_MARKS,
 	SLIDER_MAX,
@@ -144,7 +145,7 @@ const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 				<span className={readout}>{formatMinutes12h(end)}</span>
 			</div>
 			<p id={`${id}-hint`} className='sr-only'>
-				Drag the handles to choose the earliest start and the latest end. A handle at either end of
+				Move the handles to choose the earliest start and the latest end. A handle at either end of
 				the scale means no limit on that side.
 			</p>
 			<Slider
@@ -158,8 +159,9 @@ const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 				getAriaLabel={(index) => (index === 0 ? 'Earliest start' : 'Latest end')}
 				getAriaValueText={(minutes) => formatMinutes12h(minutes)}
 				slotProps={{ input: { 'aria-describedby': `${id}-hint` } }}
-				onChange={(_, next) => {
-					const [a, b] = next as number[];
+				onChange={(_, next, activeThumb) => {
+					// Never an empty window: the handles stay at least one step apart
+					const [a, b] = keepSliderGap(next as number[], activeThumb);
 					onChange({ ...value, ...rangeToTimes([a, b]) });
 				}}
 				sx={{
