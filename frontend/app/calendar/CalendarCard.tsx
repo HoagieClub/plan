@@ -73,11 +73,8 @@ const CalendarCard: FC<CalendarCardProps> = ({
 	// the overlap is only read out in the block's accessible name
 	const conflictText = describeConflicts(event.conflictLabels ?? [], 3);
 
-	// Card text: the richest variant that fits this block (utils/cardFit.ts), from its height
-	// (duration x px per hour) and its lane width. Class first, then section, then time:
-	// "COS 226 P01" / "10:40–12:00" -> "COS 226 P01" / "10:40" -> "COS 226 P01" ->
-	// "COS 226" / "P01" -> "COS 226" -> "COS" / "226". The detail label (hover/focus) and the
-	// accessible name always have class, section, day, full time and room.
+	// Card text: the richest variant that fits this block (utils/cardFit.ts). The detail label
+	// (hover/focus) and the accessible name always have class, section, day, full time and room.
 
 	const className = [
 		'calendar-card',
