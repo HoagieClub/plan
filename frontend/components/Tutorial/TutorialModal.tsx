@@ -67,7 +67,7 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 	};
 
 	const modalContent = (
-		<TutorialModal>
+		<TutorialModal label='Tutorial' onClose={onClose}>
 			<div className={styles.modal}>
 				<div className={styles.header}>
 					<span dangerouslySetInnerHTML={{ __html: headers[currentPage] }} />

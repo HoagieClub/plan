@@ -19,7 +19,12 @@ function focusables(root: HTMLElement): HTMLElement[] {
  * inside it, Esc closes it when it can be closed, and focus goes back to where it was when it
  * closes.
  */
-export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose?: () => void) {
+export function useDialogFocus(
+	ref: RefObject<HTMLElement | null>,
+	onClose?: () => void,
+	// Focus the dialog box itself first (its buttons may be disabled until something is chosen)
+	focusDialog = false
+) {
 	// The latest onClose, without re-running the effect (that would move focus again)
 	const onCloseRef = useRef(onClose);
 	useEffect(() => {
@@ -32,11 +37,15 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose?: () 
 			return;
 		}
 		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-		if (!dialog.contains(document.activeElement)) {
+		if (focusDialog && !dialog.contains(document.activeElement)) {
+			dialog.focus({ preventScroll: true });
+		} else if (!dialog.contains(document.activeElement)) {
+			// Only visible controls (a hidden file input can't take focus)
+			const visible = focusables(dialog);
 			const first =
 				dialog.querySelector<HTMLElement>('[autofocus]') ??
-				dialog.querySelector<HTMLElement>('input:not([type="hidden"]):not([disabled]), textarea') ??
-				focusables(dialog)[0];
+				visible.find((element) => element.matches('input:not([type="file"]), textarea')) ??
+				visible[0];
 			(first ?? dialog).focus({ preventScroll: true });
 		}
 
@@ -81,7 +90,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose?: () 
 				opener.focus({ preventScroll: true });
 			}
 		};
-	}, [ref]);
+	}, [ref, focusDialog]);
 }
 
 // The page behind every dialog
@@ -150,16 +159,26 @@ export const FilterModal: FC<ModalProps & { fitScreen?: boolean }> = ({
 	);
 };
 
-export const TutorialModal: FC<ModalProps> = ({ children, onClose }) => {
+// The tutorial and the transcript upload: their own box styles, the same dialog behavior
+export const TutorialModal: FC<ModalProps> = ({ children, onClose, label }) => {
+	const dialogRef = useRef<HTMLDivElement>(null);
+	useDialogFocus(dialogRef, onClose, true);
 	return createPortal(
 		<>
 			{/* TODO: Need an equivalent fade out animation when 'Close' is pressed */}
 			<Backdrop />
-			<div
-				className='modal-entrance fixed inset-0 z-50 flex items-center justify-center'
-				onClick={onClose}
-			>
-				<div onClick={(e) => e.stopPropagation()}>{children}</div>
+			<div className={OVERLAY} onClick={onClose}>
+				<div
+					ref={dialogRef}
+					role='dialog'
+					aria-modal
+					aria-label={label}
+					tabIndex={-1}
+					className='m-auto outline-none'
+					onClick={(e) => e.stopPropagation()}
+				>
+					{children}
+				</div>
 			</div>
 		</>,
 		document.body
