@@ -99,6 +99,27 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const setHighlightedCourse = useCalendarStore((state) => state.setHighlightedCourse);
 	const clearHighlightedCourse = useCalendarStore((state) => state.clearHighlightedCourse);
 
+	// One row per course, in add order (its lowest event id, the order colors use), so a reload
+	// or a duplicated calendar lists the courses the same way
+	const uniqueCourses = useMemo(() => {
+		const firstEvent = new Map<string, (typeof selectedCourses)[number]>();
+		const addOrder = new Map<string, number>();
+		for (const event of selectedCourses) {
+			const guid = event.course.guid;
+			if (!firstEvent.has(guid)) {
+				firstEvent.set(guid, event);
+			}
+			const id = event.eventId ?? Number.POSITIVE_INFINITY;
+			addOrder.set(guid, Math.min(addOrder.get(guid) ?? Number.POSITIVE_INFINITY, id));
+		}
+		// Stable: courses without ids (not saved yet) keep their place among themselves, last
+		return [...firstEvent.values()].sort(
+			(a, b) =>
+				(addOrder.get(a.course.guid) ?? Number.POSITIVE_INFINITY) -
+					(addOrder.get(b.course.guid) ?? Number.POSITIVE_INFINITY) || 0
+		);
+	}, [selectedCourses]);
+
 	// Default: whole rows within 40% of the sidebar (max five); a moved divider sets an exact height
 	const sectionRef = useRef<HTMLElement>(null);
 	const headerRef = useRef<HTMLDivElement>(null);
@@ -198,20 +219,6 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 			}
 		};
 	}, [clampHeight]);
-
-	const uniqueCourses = useMemo(() => {
-		const seenGuids = new Set();
-
-		return selectedCourses.filter((course) => {
-			const isNew = !seenGuids.has(course.course.guid);
-
-			if (isNew) {
-				seenGuids.add(course.course.guid);
-			}
-
-			return isNew;
-		});
-	}, [selectedCourses]);
 
 	// Course guid -> the sections it is taking, "L01 · P05" ("P?" while undecided)
 	const sectionsByCourse = useMemo(() => {
