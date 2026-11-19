@@ -211,7 +211,8 @@ function computeLevel(slot: number, level: CourseLevel, muted: boolean): LevelCo
 //   L2  unpicked highlighted: the same stripes, a step deeper
 //   L3  picked at rest: a solid pastel, deeper than L2
 //   L4  picked highlighted: a clearly deeper pastel (>= 1.25:1 from L3), plus the raise
-// The ink passes 4.5:1 on every part of every level; the border is the L3 color 0.14 darker
+// The ink passes 4.5:1 (WCAG) and APCA Lc 60 on every part of every level; the border is
+// the L3 color 0.14 darker
 // (OKLCH L). Made in OKLCH: per-slot hue, fixed lightness and chroma per level, and small
 // per-slot lightness offsets that keep neighbouring hues apart. Generated, then frozen here
 // so a designer can adjust a slot by hand; courseColors.test.ts checks every rule.
@@ -232,7 +233,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#ffcbc5', '#fed7d2'],
 		l3: ['#ffc1ba', '#ffc8c2'],
 		l4: ['#f89a91', '#f8a299'],
-		ink: '#742e2a',
+		ink: '#3f0003',
 		border: '#e8877e',
 	},
 	// orange, hue 58
@@ -241,7 +242,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#ffd7b9', '#ffe2cc'],
 		l3: ['#ffceaa', '#ffd4b5'],
 		l4: ['#f5ab71', '#f6b27d'],
-		ink: '#733b00',
+		ink: '#4f2700',
 		border: '#e5985c',
 	},
 	// amber, hue 90
@@ -250,7 +251,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#f2e2b6', '#f7ebca'],
 		l3: ['#f6da8e', '#f8df9d'],
 		l4: ['#debe64', '#e0c373'],
-		ink: '#614b00',
+		ink: '#4b3900',
 		border: '#cdac4d',
 	},
 	// lime, hue 130
@@ -259,7 +260,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#d3e8bf', '#deeecf'],
 		l3: ['#c3e7a1', '#cbeaad'],
 		l4: ['#a5cd7c', '#acd087'],
-		ink: '#395611',
+		ink: '#284200',
 		border: '#93bc68',
 	},
 	// emerald, hue 165
@@ -268,7 +269,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#bbedd6', '#cdf2e0'],
 		l3: ['#97efc9', '#a6f1d0'],
 		l4: ['#6ed5ab', '#7cd8b2'],
-		ink: '#005a40',
+		ink: '#004530',
 		border: '#56c499',
 	},
 	// cyan, hue 205
@@ -277,7 +278,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#b1ecf3', '#c6f1f6'],
 		l3: ['#82edf8', '#95effa'],
 		l4: ['#4ed3e1', '#63d6e3'],
-		ink: '#00565e',
+		ink: '#004349',
 		border: '#29c2d0',
 	},
 	// indigo, hue 272
@@ -286,7 +287,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#dbe4ff', '#e6ecff'],
 		l3: ['#d2ddff', '#d9e2ff'],
 		l4: ['#adbfff', '#b4c5ff'],
-		ink: '#3c4985',
+		ink: '#2a366f',
 		border: '#96acfe',
 	},
 	// blue, hue 240
@@ -295,7 +296,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#bbe2ff', '#cce9ff'],
 		l3: ['#adddff', '#b8e1ff'],
 		l4: ['#71c4fd', '#7dc9fc'],
-		ink: '#004e76',
+		ink: '#003552',
 		border: '#5ab3ed',
 	},
 	// violet, hue 300
@@ -304,7 +305,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#e0d2fd', '#e7ddfd'],
 		l3: ['#dbcaff', '#dfd0ff'],
 		l4: ['#c4a8f8', '#c8aef8'],
-		ink: '#523a76',
+		ink: '#311852',
 		border: '#b396e8',
 	},
 	// fuchsia, hue 348
@@ -313,7 +314,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#facbe2', '#fbd7e8'],
 		l3: ['#ffbede', '#ffc6e2'],
 		l4: ['#f09ac6', '#f0a2ca'],
-		ink: '#6f2f52',
+		ink: '#42042b',
 		border: '#df87b5',
 	},
 	// pink, hue 4
@@ -322,7 +323,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#ffd9e1', '#ffe5ea'],
 		l3: ['#ffd0da', '#ffd7df'],
 		l4: ['#ffa4ba', '#ffacc0'],
-		ink: '#7b3549',
+		ink: '#5f1c32',
 		border: '#f190a8',
 	},
 	// purple, hue 324
@@ -331,7 +332,7 @@ export const COURSE_PALETTE_LIGHT: readonly PastelSlot[] = [
 		l2: ['#f8d6fa', '#fbe2fd'],
 		l3: ['#fbc8ff', '#fcd0ff'],
 		l4: ['#e6a7eb', '#e8afec'],
-		ink: '#69396d',
+		ink: '#4f2153',
 		border: '#d595db',
 	},
 ];

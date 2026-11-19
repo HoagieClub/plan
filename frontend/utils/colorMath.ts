@@ -44,6 +44,28 @@ export function contrastRatio(a: RGB, b: RGB): number {
 	return (high + 0.05) / (low + 0.05);
 }
 
+/**
+ * APCA lightness contrast (Lc) of `text` on `background`, APCA-W3 0.0.98G-4g constants.
+ * Positive for dark text on a light background, negative for light text on dark. A secondary
+ * check next to WCAG 2 contrastRatio (the legal AA test); see https://git.apcacontrast.com/.
+ */
+export function apcaContrast(text: RGB, background: RGB): number {
+	const screenY = ([r, g, b]: RGB) =>
+		0.2126729 * (r / 255) ** 2.4 + 0.7151522 * (g / 255) ** 2.4 + 0.072175 * (b / 255) ** 2.4;
+	const softClamp = (y: number) => (y > 0.022 ? y : y + (0.022 - y) ** 1.414);
+	const textY = softClamp(screenY(text));
+	const backgroundY = softClamp(screenY(background));
+	if (Math.abs(backgroundY - textY) < 0.0005) {
+		return 0;
+	}
+	if (backgroundY > textY) {
+		const c = (backgroundY ** 0.56 - textY ** 0.57) * 1.14;
+		return c < 0.1 ? 0 : (c - 0.027) * 100;
+	}
+	const c = (backgroundY ** 0.65 - textY ** 0.62) * 1.14;
+	return c > -0.1 ? 0 : (c + 0.027) * 100;
+}
+
 export function rgbToOklch(rgb: RGB): OKLCH {
 	const [r, g, b] = rgb.map(toLinear);
 	const l_ = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
