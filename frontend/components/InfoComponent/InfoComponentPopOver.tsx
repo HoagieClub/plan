@@ -780,7 +780,11 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 								Could not load course details. Close this and try again.
 							</div>
 						) : (
-							<CircularProgress size={30} sx={{ color: '#9e9e9e' }} />
+							<CircularProgress
+								size={30}
+								sx={{ color: '#9e9e9e' }}
+								aria-label='Loading course details'
+							/>
 						)}
 					</div>
 				)}
