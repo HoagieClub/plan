@@ -177,3 +177,9 @@
 		@apply bg-background text-foreground;
 	}
 }
+
+/* Poppins is the app font: `html body` outranks theme.css's body rule. The Hoagie wordmark
+   (.hoagie) keeps its own font. */
+html body {
+	font-family: var(--font-poppins), 'Poppins', sans-serif;
+}
