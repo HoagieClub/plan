@@ -23,7 +23,7 @@ import type { Course, Filter } from '@/types';
 import { distributionAreas, distributionAreasInverse } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
-import { hasAnyRating, searchCacheKey, type SortOrder, sortQuery } from '@/utils/sortCourses';
+import { DEFAULT_SORT_ORDER, hasAnyRating, type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { terms, termsInverse } from '@/utils/terms';
 
 import { FilterModal } from './Modal';
@@ -38,6 +38,12 @@ export const Search: FC = () => {
 	const [inputValue, setInputValue] = useState<string>('');
 	// Query used for triggering searches, updated after debounce
 	const [query, setQuery] = useState<string>('');
+	// The latest search (stale answers are dropped) and its filters (for the cache key)
+	const searchSeqRef = useRef(0);
+	const lastQueryRef = useRef<{ filter: Filter | null; order: SortOrder }>({
+		filter: null,
+		order: DEFAULT_SORT_ORDER,
+	});
 	// Rating order comes from the server (sort=rating), so a sort change searches again
 	const sortOrder = useSortStore((state) => state.sortOrder);
 	const timerRef = useRef<number>(undefined);
@@ -113,6 +119,8 @@ export const Search: FC = () => {
 
 	const search = useCallback(
 		async (searchQuery: string, filter: Filter, order: SortOrder) => {
+			// Only the latest search may show its results (an older, slower answer is dropped)
+			const seq = ++searchSeqRef.current;
 			// Text-free searches return nothing here (time/day filters are Planner-only)
 			if (!searchQuery.trim()) {
 				setSearchResults([]);
@@ -121,15 +129,23 @@ export const Search: FC = () => {
 			setLoading(true);
 			try {
 				const queryString = buildQuery(searchQuery, filter, order);
+				lastQueryRef.current = { filter, order };
 
 				const response = await fetch(`/api/hoagie/search?${queryString}`);
+				if (seq !== searchSeqRef.current) {
+					return;
+				}
 
 				if (response.ok) {
 					const data: { courses: Course[] } = await response.json();
+					if (seq !== searchSeqRef.current) {
+						return;
+					}
 					setSearchResults(data.courses);
 					if (data.courses.length > 0) {
 						addRecentSearch(searchQuery);
-						searchCache.set(searchCacheKey(searchQuery, order), data.courses);
+						// Keyed by the whole request: text, term, every filter and the sort
+						searchCache.set(queryString, data.courses);
 					}
 				} else {
 					setError(`Server returned ${response.status}: ${response.statusText}`);
@@ -139,7 +155,9 @@ export const Search: FC = () => {
 					err instanceof Error ? err.message : 'There was an error fetching courses.';
 				setError(errorMessage);
 			} finally {
-				setLoading(false);
+				if (seq === searchSeqRef.current) {
+					setLoading(false);
+				}
 			}
 		},
 		[addRecentSearch, setError, setLoading, setSearchResults]
@@ -149,7 +167,8 @@ export const Search: FC = () => {
 		setInputValue(search);
 		setQuery(search);
 		addRecentSearch(search);
-		const cached = searchCache.get(searchCacheKey(search, sortOrder));
+		const { filter, order } = lastQueryRef.current;
+		const cached = filter ? searchCache.get(buildQuery(search, filter, order)) : undefined;
 		if (cached) {
 			setSearchResults(cached);
 		}
