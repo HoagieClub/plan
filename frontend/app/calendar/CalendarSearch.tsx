@@ -30,7 +30,12 @@ import useCalendarStore, { DEFAULT_CALENDAR_NAME } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
 import type { Course, Filter } from '@/types';
 import { announce } from '@/utils/announce';
-import { CALENDAR_NAME_MAX, checkCalendarName, getUniqueCopyName } from '@/utils/calendarName';
+import {
+	CALENDAR_NAME_MAX,
+	calendarNameLength,
+	checkCalendarName,
+	getUniqueCopyName,
+} from '@/utils/calendarName';
 import { distributionAreas } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
@@ -110,7 +115,8 @@ function rememberActiveCalendar(term: string, name: string) {
 	}
 }
 
-// Live name counter (CALENDAR_NAME_MAX at most) and the reason a name can't be used
+// Live name counter (CALENDAR_NAME_MAX at most, in characters as the server counts them: an emoji
+// is one) and the reason a name can't be used
 // Typing past the limit is ignored by the field, so say why once the counter is full
 const CalendarNameHint: FC<{ name: string; error: string | null }> = ({ name, error }) => (
 	<div id='calendar-name-hint' className='-mt-2 flex justify-between gap-2 px-3 text-xs'>
@@ -120,7 +126,7 @@ const CalendarNameHint: FC<{ name: string; error: string | null }> = ({ name, er
 				: ''}
 		</span>
 		<span className='tabular-nums text-gray-500'>
-			{name.trim().length}/{CALENDAR_NAME_MAX}
+			{calendarNameLength(name.trim())}/{CALENDAR_NAME_MAX}
 		</span>
 	</div>
 );
