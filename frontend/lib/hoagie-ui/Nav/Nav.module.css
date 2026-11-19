@@ -35,6 +35,13 @@
 	color: #2952cc !important;
 }
 
+/* Keyboard focus on the page links (Evergreen's tab removes the outline) */
+.tabs a:focus-visible,
+.tabs [role='tab']:focus-visible {
+	outline: 2px solid #2952cc !important;
+	outline-offset: 2px;
+}
+
 .menu {
 	position: relative;
 	display: none;
