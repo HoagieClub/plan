@@ -1,0 +1,71 @@
+// Height math for the calendar zoom (app/calendar/CalendarZoom.tsx).
+import { GRID_MINUTES_PER_ROW, GRID_START_HOUR } from './calendarConflicts';
+
+export type CalendarZoom = 'fit' | 'comfortable';
+
+/** Hours on the grid: 8 AM to 11 PM. */
+export const HOURS_SHOWN = 15;
+/** First hour on the grid, in minutes since midnight. */
+export const GRID_START_MINUTES = GRID_START_HOUR * 60;
+/** The day header row above the hours (CalendarGrid). */
+export const DAY_HEADER_PX = 28;
+/** Comfortable, and Fit day on short windows: this tall per hour, scrolling inside. */
+export const COMFORTABLE_HOUR_PX = 44;
+/** Fit day keeps fitting the whole day while hours are at least this tall. */
+export const MIN_FIT_HOUR_PX = 26;
+/** Hysteresis: once scrolling, Fit day only fits again with this much more room. */
+export const FIT_HYSTERESIS_PX = 16;
+/** The calendar box never goes below this, even on a tiny window. */
+export const MIN_BOX_PX = 160;
+
+const gridHeightFor = (hourPx: number) => HOURS_SHOWN * hourPx + DAY_HEADER_PX;
+/** The box height at which Fit day hours are exactly MIN_FIT_HOUR_PX. */
+export const FIT_THRESHOLD_PX = gridHeightFor(MIN_FIT_HOUR_PX);
+
+/**
+ * Heights for `available` px (from the top of the calendar box to the bottom of the
+ * window). The box always fits the window.
+ * - Fit day: the grid is the box (hour = (box - header) / 15) while hours are at least
+ *   26px; below that the grid switches to 44px hours and scrolls inside. Coming back needs
+ *   16px more room than going (`wasScrolling`), so it doesn't flicker at the edge.
+ * - Comfortable: at least 44px per hour, scrolling inside when taller than the box.
+ */
+export function zoomHeights(available: number, zoom: CalendarZoom, wasScrolling = false) {
+	const box = Math.max(MIN_BOX_PX, Math.floor(available));
+	const comfortable = gridHeightFor(COMFORTABLE_HOUR_PX);
+	if (zoom === 'comfortable') {
+		const grid = Math.max(box, comfortable);
+		return { box, grid, scrollsInside: grid > box };
+	}
+	const threshold = wasScrolling ? FIT_THRESHOLD_PX + FIT_HYSTERESIS_PX : FIT_THRESHOLD_PX;
+	if (box < threshold) {
+		const grid = Math.max(box, comfortable);
+		return { box, grid, scrollsInside: grid > box };
+	}
+	return { box, grid: box, scrollsInside: false };
+}
+
+// Height of one grid row (GRID_MINUTES_PER_ROW minutes) in a grid of `gridPx`
+const rowPx = (gridPx: number) =>
+	(gridPx - DAY_HEADER_PX) / ((HOURS_SHOWN * 60) / GRID_MINUTES_PER_ROW);
+
+/** Pixel offset inside a grid of `gridPx` where `minutes` (since midnight) starts. */
+export function minutesToGridPx(minutes: number, gridPx: number): number {
+	return DAY_HEADER_PX + ((minutes - GRID_START_MINUTES) / GRID_MINUTES_PER_ROW) * rowPx(gridPx);
+}
+
+/** The time (minutes since midnight) at pixel offset `px` inside a grid of `gridPx`. */
+export function gridPxToMinutes(px: number, gridPx: number): number {
+	return GRID_START_MINUTES + ((px - DAY_HEADER_PX) / rowPx(gridPx)) * GRID_MINUTES_PER_ROW;
+}
+
+/**
+ * Where an inner-scrolling grid should open: 30 minutes before the first class, or at the
+ * start of the day when there are none (the header stays pinned above).
+ */
+export function initialScrollMinutes(firstClassMinutes: number | null): number {
+	if (firstClassMinutes === null) {
+		return GRID_START_MINUTES;
+	}
+	return Math.max(GRID_START_MINUTES, firstClassMinutes - 30);
+}

@@ -12,6 +12,10 @@ interface CalendarBodyProps {
 	startHour: number;
 	endHour: number;
 	events: CalendarEvent[];
+	previewEvents?: CalendarEvent[];
+	highlightedCourseGuid?: string | null;
+	// Drawn height of one hour (px, rounded), for the cards' fit-based text
+	hourPx?: number | null;
 	onEventClick: (event: CalendarEvent) => void;
 }
 
@@ -21,6 +25,9 @@ const CalendarBody: FC<CalendarBodyProps> = ({
 	startHour,
 	endHour,
 	events,
+	previewEvents,
+	highlightedCourseGuid = null,
+	hourPx = null,
 	onEventClick,
 }) => {
 	const today: Date = new Date();
@@ -49,6 +56,9 @@ const CalendarBody: FC<CalendarBodyProps> = ({
 							startHour={startHour}
 							endHour={endHour}
 							events={events}
+							previewEvents={previewEvents}
+							highlightedCourseGuid={highlightedCourseGuid}
+							hourPx={hourPx}
 							onEventClick={onEventClick}
 						/>
 					</div>

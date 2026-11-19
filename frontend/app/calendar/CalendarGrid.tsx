@@ -1,9 +1,11 @@
 import { type FC } from 'react';
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 import type { CalendarEvent } from '@/types';
+import { GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
+import { createCanvasMeasure, estimateTextWidth, type MeasureText } from '@/utils/cardFit';
 
-import CalendarCard from './CalendarCard';
+import CalendarCard, { type CalendarCardHighlight } from './CalendarCard';
 // import CalendarTime from "./CalendarTime";
 
 interface CalendarGridProps {
@@ -11,6 +13,10 @@ interface CalendarGridProps {
 	startHour: number;
 	endHour: number;
 	events: CalendarEvent[];
+	previewEvents?: CalendarEvent[];
+	highlightedCourseGuid?: string | null;
+	// Drawn height of one hour (px, rounded)
+	hourPx?: number | null;
 	onEventClick: (event: CalendarEvent) => void;
 }
 
@@ -20,17 +26,96 @@ const formatHour = (hour: number): string => {
 	return `${formattedHour}:00 ${period}`;
 };
 
+const NO_PREVIEW: CalendarEvent[] = [];
+
 const calendarColors = {
 	gridBorder: '#E2E8F0',
 	dayLabelBg: '#FFFFFF',
 	timeLabelText: '#0A0A0A',
 };
 
+// The day header row stays on top while the grid scrolls inside its box ("Comfortable" zoom).
+// Above raised cards (z-index 2) so a lifted card slides under it.
+const STICKY_HEADER = {
+	position: 'sticky',
+	top: 0,
+	zIndex: 5,
+	backgroundColor: calendarColors.dayLabelBg,
+} as const;
+
+// A highlighted course's blocks are raised
+const getHighlight = (highlightedGuid: string | null, guid: string): CalendarCardHighlight =>
+	highlightedGuid !== null && highlightedGuid === guid ? 'raised' : null;
+
+// The slot label normally sits above the slot. In the first hour it would cover the day
+// header, so it goes below the slot instead; on the first and last day it lines up with the
+// column's outer edge instead of centering, so the grid edge never cuts it off.
+const FIRST_HOUR_END_ROW = minutesToGridRow((GRID_START_HOUR + 1) * 60);
+const slotLabelBelow = (event: CalendarEvent) => event.startRowIndex < FIRST_HOUR_END_ROW;
+function slotLabelClass(event: CalendarEvent, dayCount: number): string {
+	return [
+		'calendar-slot-label',
+		slotLabelBelow(event) ? 'calendar-slot-label--below' : '',
+		event.startColumnIndex === 1 ? 'calendar-slot-label--start' : '',
+		event.startColumnIndex === dayCount ? 'calendar-slot-label--end' : '',
+	]
+		.filter(Boolean)
+		.join(' ');
+}
+
 const CalendarGrid: FC<CalendarGridProps> = memo(
-	({ days, startHour, endHour, events, onEventClick }) => {
+	({
+		days,
+		startHour,
+		endHour,
+		events,
+		previewEvents = NO_PREVIEW,
+		highlightedCourseGuid = null,
+		hourPx = null,
+		onEventClick,
+	}) => {
+		const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+		// Escape dismisses the detail label (WCAG 1.4.13)
+		useEffect(() => {
+			if (!hoveredKey) {
+				return;
+			}
+			const onKey = (e: KeyboardEvent) => {
+				if (e.key === 'Escape') {
+					setHoveredKey(null);
+				}
+			};
+			document.addEventListener('keydown', onKey);
+			return () => document.removeEventListener('keydown', onKey);
+		}, [hoveredKey]);
+		// Day column width (px), for the cards' fit-based text: one observer on the first day
+		// header, re-measured on window resize and zoom changes
+		const firstDayRef = useRef<HTMLDivElement>(null);
+		const [columnPx, setColumnPx] = useState<number | null>(null);
+		useEffect(() => {
+			const element = firstDayRef.current;
+			if (!element || typeof ResizeObserver === 'undefined') {
+				return;
+			}
+			const update = () => setColumnPx(Math.round(element.getBoundingClientRect().width));
+			update();
+			const observer = new ResizeObserver(update);
+			observer.observe(element);
+			return () => observer.disconnect();
+		}, []);
+		// Canvas text measuring with the page font (cached per string); estimate until mounted
+		const [measure, setMeasure] = useState<MeasureText>(() => estimateTextWidth);
+		useEffect(() => {
+			const font = getComputedStyle(document.body).fontFamily;
+			setMeasure(() => createCanvasMeasure(font));
+		}, []);
+		const hoveredEvent = hoveredKey ? events.find((event) => event.key === hoveredKey) : undefined;
 		const totalRows = (endHour - startHour + 1) * 6; // 10-minute increments
-		const gridTemplateColumns: string = `minmax(10%, auto) repeat(${days.length}, 1fr)`;
-		const gridTemplateRows: string = `auto repeat(${totalRows}, 1fr)`;
+		// Day columns are minmax(0, 1fr) so long labels never push the grid wider than its column;
+		// the hour column is as wide as its labels and grows a little on wide screens
+		const gridTemplateColumns: string = `minmax(max-content, 7%) repeat(${days.length}, minmax(0, 1fr))`;
+		// minmax(0, 1fr): every 10-minute row is the same height whatever the blocks contain
+		const gridTemplateRows: string = `auto repeat(${totalRows}, minmax(0, 1fr))`;
 
 		const headerRows = 2; // Rows taken up by the header
 
@@ -46,6 +131,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						borderTop: `1px solid ${calendarColors.gridBorder}`,
 						borderLeft: `1px solid ${calendarColors.gridBorder}`,
 						borderTopLeftRadius: '10px',
+						...STICKY_HEADER,
 					}}
 				/>
 
@@ -54,6 +140,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 				{days.map((day, index) => (
 					<div
 						key={`day-label-${index}`}
+						ref={index === 0 ? firstDayRef : undefined}
 						className='border-b border-r border-t text-center'
 						style={{
 							display: 'flex',
@@ -65,6 +152,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 							borderColor: calendarColors.gridBorder,
 							borderTop: `1px solid ${calendarColors.gridBorder}`,
 							borderTopRightRadius: index === days.length - 1 ? '10px' : '0',
+							...STICKY_HEADER,
 						}}
 					>
 						{day}
@@ -79,6 +167,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						style={{
 							fontSize: '0.75rem',
 							fontWeight: 'normal',
+							fontVariantNumeric: 'tabular-nums',
 							gridRow: `${rowIndex * 6 + headerRows} / span 6`,
 							gridColumn: '1',
 							borderColor: calendarColors.gridBorder,
@@ -129,13 +218,51 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						key={event.key}
 						event={event}
 						onSectionClick={() => onEventClick(event)}
+						onHoverChange={setHoveredKey}
+						hourPx={hourPx}
+						columnPx={columnPx}
+						measure={measure}
+						highlight={getHighlight(highlightedCourseGuid, event.course.guid)}
 						width={event.width}
 						offsetLeft={event.offsetLeft}
 						startIndex={event.startRowIndex}
 						endIndex={event.endRowIndex}
-						dept={event.course.department_code}
 					/>
 				))}
+				{/* Ghost preview of a hovered or focused search result */}
+				{previewEvents.map((preview) => (
+					<CalendarCard
+						key={preview.key}
+						event={preview}
+						variant='preview'
+						hourPx={hourPx}
+						columnPx={columnPx}
+						measure={measure}
+						width={preview.width}
+						offsetLeft={preview.offsetLeft}
+						startIndex={preview.startRowIndex}
+						endIndex={preview.endRowIndex}
+					/>
+				))}
+				{/* Crowded slot: which section is selected, shown above the slot on hover/focus */}
+				{hoveredEvent?.detailLabel && (
+					<div
+						className={slotLabelClass(hoveredEvent, days.length)}
+						aria-hidden='true'
+						style={{
+							gridRow: slotLabelBelow(hoveredEvent)
+								? `${hoveredEvent.endRowIndex} / span 1`
+								: `${hoveredEvent.startRowIndex} / span 1`,
+							gridColumn: `${hoveredEvent.startColumnIndex + 1} / span 1`,
+						}}
+					>
+						{hoveredEvent.detailLabel.map((line) => (
+							<span key={line} className='calendar-slot-label__line'>
+								{line}
+							</span>
+						))}
+					</div>
+				)}
 				{/* <CalendarTime startHour={startHour} endHour={endHour} /> */}
 			</div>
 		);

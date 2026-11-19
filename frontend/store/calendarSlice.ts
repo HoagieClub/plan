@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useState } from 'react';
+
 import { create } from 'zustand';
 
 import {
@@ -7,19 +9,54 @@ import {
 	invertSectionInCalendar,
 } from '@/services/calendarService';
 import type { CalendarEvent } from '@/services/calendarService';
+import {
+	failureMessage,
+	failureOf,
+	takeLastFailure,
+	type RequestFailure,
+} from '@/services/requestFailure';
 import type {
 	CalendarEvent as OldCalendarEvent,
 	/* ClassMeeting, */ Course /* Section */,
 } from '@/types';
+import {
+	committedMeetings,
+	findEventConflicts,
+	minutesToGridRow,
+	timeToMinutes,
+} from '@/utils/calendarConflicts';
+import type { Meeting } from '@/utils/calendarConflicts';
+import { assignCourseSlots, courseCode, type ColorableCourse } from '@/utils/courseColors';
 
 import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
 
+export type SaveError = { message: string; sessionExpired: boolean };
+
+/** The alert for a failed save: what failed, or "log in again" for an expired session. */
+function saveErrorFor(action: string, failure: RequestFailure | null): SaveError {
+	return {
+		message: failureMessage(action, failure),
+		sessionExpired: Boolean(failure?.sessionExpired),
+	};
+}
+
 interface CalendarStore extends RecentSearchesSlice {
+	// Database id of the active calendar ('' while none)
+	activeCalendarId: string;
 	activeCalendarName: string;
 	calendarSearchResults: Course[];
+	// Search result being hovered or focused; Calendar.tsx draws its sections as ghosts
+	previewCourse: Course | null;
+	// Course whose blocks are emphasized (hovering or focusing it in Selected Courses or on the grid)
+	highlightedCourseGuid: string | null;
 	// Map of term id to (guid, section id, column) to calendar event
 	selectedCourses: Record<string, Record<string, OldCalendarEvent>>;
+	// Term id -> id of the calendar whose events selectedCourses[term] holds.
+	eventsCalendarId: Record<string, string>;
 	error: string | null;
+	// A save that failed (shown in the calendar page's alert strip; never silent). With
+	// sessionExpired, the login expired: changes are not attempted until the user logs in.
+	saveError: SaveError | null;
 	loading: boolean;
 	eventsLoading: boolean;
 
@@ -29,16 +66,20 @@ interface CalendarStore extends RecentSearchesSlice {
 	removeCourse: (sectionKey: string) => void; // Removes all instances of a course from selectedCourses and selectedSections
 	activateSection: (event: OldCalendarEvent) => void; // Activates a selected section
 	setError: (error: string | null) => void;
+	setSaveError: (saveError: SaveError | null) => void;
 	setLoading: (loading: boolean) => void;
 	setActiveCalendarName: (name: string) => void;
+	setActiveCalendarId: (id: string) => void;
+	setPreviewCourse: (course: Course | null) => void;
+	clearPreviewCourse: (guid: string) => void; // Clears the preview only if it is this course
+	setHighlightedCourse: (guid: string | null) => void;
+	clearHighlightedCourse: (guid: string) => void; // Clears the highlight only if it is this course
 
 	// Getters
 	getSelectedCourses: (semester: string) => OldCalendarEvent[];
 }
 
 export const DEFAULT_CALENDAR_NAME = 'New Calendar';
-
-const startHour = 8;
 
 // Converts 24-hour time "HH:MM:SS" to 12-hour time "H:MM AM/PM"
 const convertTo12HourFormat = (time24: string): string => {
@@ -56,22 +97,12 @@ const convertTo12HourFormat = (time24: string): string => {
 	return `${hour}:${minute} ${period}`;
 };
 
-const headerRows = 2; // Rows taken up by the header
+// Grid row for a 12-hour time string. The row math lives in utils/calendarConflicts.ts
+// so the hover preview places ghosts on exactly the same rows.
+// An unparseable time gives row 0, which Calendar.tsx treats as "not drawable".
 const calculateGridRow = (timeString: string) => {
-	const [time, period] = timeString.split(' ');
-	const [hour, minute] = time.split(':').map(Number);
-
-	let adjustedHour = hour;
-	if (period === 'PM' && hour !== 12) {
-		adjustedHour += 12;
-	} else if (period === 'AM' && hour === 12) {
-		adjustedHour = 0;
-	}
-
-	const rowsPerHour = 6; // 10-minute increments (60 minutes / 10 minutes)
-	const minuteOffset = Math.floor(minute / 10);
-
-	return (adjustedHour - startHour) * rowsPerHour + minuteOffset + headerRows;
+	const minutes = timeToMinutes(timeString);
+	return minutes === null ? 0 : minutesToGridRow(minutes);
 };
 
 function transformToOldCalendarEvent(event: CalendarEvent): OldCalendarEvent {
@@ -80,6 +111,7 @@ function transformToOldCalendarEvent(event: CalendarEvent): OldCalendarEvent {
 
 	return {
 		key: `guid: ${event.course.guid}, section id: ${event.section.id}, column: ${event.start_column_index}`,
+		eventId: event.id,
 		course: event.course,
 		section: event.section,
 		startTime: startTime12h,
@@ -93,12 +125,30 @@ function transformToOldCalendarEvent(event: CalendarEvent): OldCalendarEvent {
 	};
 }
 
+// Logged out: re-show the alert (a new object, even if dismissed) and block the change
+function blockedByExpiredLogin(
+	get: () => CalendarStore,
+	set: (partial: Partial<CalendarStore>) => void
+): boolean {
+	const error = get().saveError;
+	if (!error?.sessionExpired) {
+		return false;
+	}
+	set({ saveError: { ...error } });
+	return true;
+}
+
 const useCalendarStore = create<CalendarStore>()((set, get) => ({
+	activeCalendarId: '',
 	activeCalendarName: '',
 	calendarSearchResults: [],
+	previewCourse: null,
+	highlightedCourseGuid: null,
 	selectedCourses: {},
+	eventsCalendarId: {},
 	recentSearches: [],
 	error: null,
+	saveError: null,
 	loading: false,
 	eventsLoading: false,
 	clearRecentSearches: () => set({ recentSearches: [] }),
@@ -107,6 +157,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 
 	loadCourses: async (semester: string) => {
 		const name = get().activeCalendarName;
+		const calendarId = get().activeCalendarId;
 		if (!name) {
 			return;
 		}
@@ -117,6 +168,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			eventsLoading: true,
 			error: null,
 			selectedCourses: { ...state.selectedCourses, [semester]: {} },
+			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
 		}));
 
 		const events = await getCalendarEvents(name, Number(semester));
@@ -131,7 +183,12 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 
 		if (!events) {
-			set({ loading: false, eventsLoading: false, error: 'Failed to load calendar' });
+			set({
+				loading: false,
+				eventsLoading: false,
+				error: 'Failed to load calendar',
+				saveError: saveErrorFor('load your calendar', takeLastFailure()),
+			});
 			return;
 		}
 
@@ -145,12 +202,14 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				...state.selectedCourses,
 				[semester]: eventsRecord,
 			},
+			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
 			loading: false,
 			eventsLoading: false,
 		}));
 	},
 	setCalendarSearchResults: (results) => set({ calendarSearchResults: results }),
 	setError: (error) => set({ error }),
+	setSaveError: (saveError) => set({ saveError }),
 	setLoading: (loading) => set({ loading }),
 
 	addCourse: async (course: Course) => {
@@ -165,6 +224,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 
 		if (Object.values(termCourses).some((event) => event.course.guid === course.guid)) {
 			// TODO: Return a snackbar/toast or something nice if the course is already added
+			return;
+		}
+		if (blockedByExpiredLogin(get, set)) {
 			return;
 		}
 		set({ loading: true, error: null });
@@ -197,16 +259,42 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		} catch {
 			set({
 				error: 'Failed to add course. Please try again.',
+				saveError: saveErrorFor(`add ${courseCode(course)}`, takeLastFailure()),
 				loading: false,
 			});
 		}
 	},
 
 	setActiveCalendarName: (name: string) => set({ activeCalendarName: name }),
+	setActiveCalendarId: (id: string) => set({ activeCalendarId: id }),
+	setPreviewCourse: (course) => {
+		if (get().previewCourse?.guid !== course?.guid) {
+			set({ previewCourse: course });
+		}
+	},
+	clearPreviewCourse: (guid) => {
+		if (get().previewCourse?.guid === guid) {
+			set({ previewCourse: null });
+		}
+	},
+	setHighlightedCourse: (guid) => {
+		if (get().highlightedCourseGuid !== guid) {
+			set({ highlightedCourseGuid: guid });
+		}
+	},
+	clearHighlightedCourse: (guid) => {
+		if (get().highlightedCourseGuid === guid) {
+			set({ highlightedCourseGuid: null });
+		}
+	},
 
 	activateSection: (clickedSection) => {
 		const name = get().activeCalendarName;
 		if (!name) {
+			return;
+		}
+
+		if (blockedByExpiredLogin(get, set)) {
 			return;
 		}
 
@@ -269,9 +357,14 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		const guid = clickedSection.course.guid;
 		const classSection = clickedSection.section.class_section;
 
-		invertSectionInCalendar(name, Number(term), guid, classSection).catch(() => {
+		invertSectionInCalendar(name, Number(term), guid, classSection).catch((reason: unknown) => {
+			const saveError = saveErrorFor(
+				`save the ${courseCode(clickedSection.course)} section change`,
+				failureOf(reason)
+			);
 			// Only roll back if the user is still on the same calendar
 			if (get().activeCalendarName !== name) {
+				set({ saveError });
 				return;
 			}
 			set((state) => ({
@@ -280,6 +373,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 					[term]: { ...(state.selectedCourses[term] ?? {}), ...rollback },
 				},
 				error: 'Failed to save section change',
+				saveError,
 			}));
 		});
 	},
@@ -305,6 +399,10 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		if (!courseToRemove) {
 			return;
 		}
+		if (blockedByExpiredLogin(get, set)) {
+			return;
+		}
+		const removedCode = courseCode(termCourses[sectionKey].course);
 
 		// Capture the events being removed for rollback
 		const removedEvents: Record<string, OldCalendarEvent> = {};
@@ -328,13 +426,18 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 					...state.selectedCourses,
 					[term]: updatedCourses,
 				},
+				// Its row unmounts without a mouse leave, so drop its highlight here
+				highlightedCourseGuid:
+					state.highlightedCourseGuid === courseToRemove ? null : state.highlightedCourseGuid,
 			};
 		});
 
 		// Persist to DB in background
-		deleteCourseFromCalendar(name, Number(term), courseToRemove).catch(() => {
+		deleteCourseFromCalendar(name, Number(term), courseToRemove).catch((reason: unknown) => {
+			const saveError = saveErrorFor(`remove ${removedCode}`, failureOf(reason));
 			// Only roll back if the user is still on the same calendar
 			if (get().activeCalendarName !== name) {
+				set({ saveError });
 				return;
 			}
 			set((state) => ({
@@ -343,6 +446,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 					[term]: { ...(state.selectedCourses[term] ?? {}), ...removedEvents },
 				},
 				error: 'Failed to remove course',
+				saveError,
 			}));
 		});
 	},
@@ -350,5 +454,92 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 	// Getters
 	getSelectedCourses: (semester) => Object.values(get().selectedCourses[semester] ?? {}),
 }));
+
+const NO_EVENTS: Record<string, OldCalendarEvent> = {};
+
+// Events of the active calendar for one term. The array only changes when that
+// term's events change, so it is safe to use as a memo dependency.
+export function useTermEvents(semester: string): OldCalendarEvent[] {
+	const record = useCalendarStore((state) => state.selectedCourses[semester] ?? NO_EVENTS);
+	return useMemo(() => Object.values(record), [record]);
+}
+
+// One computed list per events record (the store replaces the record on every change),
+// so all search cards and the grid share a single computation
+const committedMeetingsCache = new WeakMap<Record<string, OldCalendarEvent>, Meeting[]>();
+
+// Committed meetings (chosen or single sections) of the active calendar for one term
+export function useTermCommittedMeetings(semester: string): Meeting[] {
+	const record = useCalendarStore((state) => state.selectedCourses[semester] ?? NO_EVENTS);
+	let meetings = committedMeetingsCache.get(record);
+	if (!meetings) {
+		meetings = committedMeetings(Object.values(record));
+		committedMeetingsCache.set(record, meetings);
+	}
+	return meetings;
+}
+
+// Changes whenever the active calendar's committed sections change; debounced so a backend
+// write still in flight lands before the search runs against it
+export function useCommittedScheduleSignature(
+	term: string,
+	enabled: boolean,
+	delayMs = 600
+): string {
+	const signature = useCalendarStore((state) => {
+		if (!enabled) {
+			return '';
+		}
+		const events = Object.values(state.selectedCourses[term] ?? {});
+		const committed = events
+			.filter((e) => !e.needsChoice || e.isChosen)
+			.map((e) => e.key)
+			.sort();
+		return `${state.activeCalendarName}|${committed.join(';')}`;
+	});
+	const [debounced, setDebounced] = useState(signature);
+	// Turning the filter on/off or switching calendars takes effect at once (adjusting state
+	// during render, so the search effect sees it in the same commit). Only edits to the
+	// committed sections are debounced.
+	const calendarOf = (sig: string) => sig.split('|')[0];
+	const immediate = !signature || !debounced || calendarOf(signature) !== calendarOf(debounced);
+	if (immediate && signature !== debounced) {
+		setDebounced(signature);
+	}
+	useEffect(() => {
+		if (signature === debounced) {
+			return;
+		}
+		const timer = window.setTimeout(() => setDebounced(signature), delayMs);
+		return () => window.clearTimeout(timer);
+	}, [signature, debounced, delayMs]);
+	return immediate ? signature : debounced;
+}
+
+/** The courses of a calendar for color assignment. */
+function colorableCourses(events: readonly OldCalendarEvent[]): ColorableCourse[] {
+	return events.map((event) => ({ guid: event.course.guid, code: courseCode(event.course) }));
+}
+
+const courseSlotsCache = new WeakMap<Record<string, OldCalendarEvent>, Map<string, number>>();
+
+// Course guid -> slot for the active calendar's courses in one term: each course's own slot,
+// the same on every calendar and after a reload
+export function useCourseSlots(semester: string): Map<string, number> {
+	const record = useCalendarStore((state) => state.selectedCourses[semester] ?? NO_EVENTS);
+
+	let slots = courseSlotsCache.get(record);
+	if (!slots) {
+		slots = assignCourseSlots(colorableCourses(Object.values(record)));
+		courseSlotsCache.set(record, slots);
+	}
+	return slots;
+}
+
+// Conflicts for one term, recomputed only when its events change
+export function useTermConflicts(semester: string): Map<string, Meeting[]> {
+	const events = useTermEvents(semester);
+	return useMemo(() => findEventConflicts(events), [events]);
+}
 
 export default useCalendarStore;

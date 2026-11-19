@@ -1,289 +1,224 @@
-@use '../../components/Container/Container.module.css' as container;
-
-$primary-color: #666;
-$font-size-base: 0.9rem;
-$hover-transition: 0.3s ease;
-$box-shadow-base:
+// Calendar card tokens: the original HoagiePlan values (81831295)
+$card-radius: 8px;
+$card-transition: 0.3s ease;
+$card-shadow-rest:
 	0 2px 4px rgba(0, 0, 0, 0.1),
 	0 4px 12px rgba(0, 0, 0, 0.1);
-$box-shadow-hover:
+$card-shadow-raised:
 	0 6px 12px rgba(0, 0, 0, 0.2),
 	0 12px 24px rgba(0, 0, 0, 0.2);
 
-@mixin box-shadow($shadow) {
-	box-shadow: $shadow;
-}
+// Course colors (getCourseLook) go through two custom properties, --course-c1/--course-c2,
+// set inline. They are deliberately NOT transitioned: a transition on them (as
+// registered <color> properties) left the computed colour stuck at the rest value in
+// Chromium when the course was highlighted, so hover showed no colour change. The colour
+// now switches at once; the raise, shadow and text colour still animate.
+$course-color-transition: color 120ms ease;
 
-@mixin transition($properties: all, $duration: 0.3s, $ease: ease) {
-	transition: $properties $duration $ease;
-}
-
-@mixin ellipsis {
-	max-width: 100%;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-@mixin media-query($breakpoint) {
-	@media (max-width: $breakpoint) {
-		@content;
-	}
-}
-
-.SearchContainer {
-	@extend .Container;
-	width: 30%;
-	padding: 1rem;
-
-	@include media-query(1024px) {
-		width: 40%;
-	}
-
-	@include media-query(768px) {
-		width: 100%;
-		height: auto;
-		padding: 0.5rem;
-	}
-
-	.ResultsWrapper {
-		flex-grow: 1;
-		overflow-y: auto;
-	}
-}
-
-.carouselTab {
-	transition:
-		background-color 0.2s ease,
-		color 0.2s ease;
-
-	&:hover {
-		background-color: rgba(0, 0, 0, 0.05);
-	}
-
-	&:active {
-		background-color: rgba(0, 0, 0, 0.1);
-	}
-
-	&.selected {
-		background-color: #2196f3;
-		color: white;
-
-		&:hover {
-			background-color: #1976d2;
-		}
-
-		&:active {
-			background-color: #1565c0;
-		}
-	}
-}
-.fade-in {
-	animation: fadeIn 0.5s ease-in;
-}
-
-@keyframes fadeIn {
-	0% {
-		opacity: 0;
-	}
-	100% {
-		opacity: 1;
-	}
-}
-
+// ---------------------------------------------------------------------------
+// Calendar card (CalendarCard.tsx): the original HoagiePlan card, kept in this one
+// section so the visual direction can be changed in one place. Colors come inline from
+// getCourseLook (utils/courseColors.ts), at one of four levels: L1 unpicked / L3 picked at
+// rest, L2 / L4 while the course is highlighted. Text passes WCAG AA on every level.
+// ---------------------------------------------------------------------------
 .calendar-card {
-	font-size: clamp(0.7rem, 1vw, 1rem);
+	position: relative;
+	box-sizing: border-box;
+	display: block;
+	min-width: 0;
+	// No min-height: blocks must never stretch the 10-minute rows (hours stay uniform)
+	min-height: 0;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	border-radius: $card-radius;
+	box-shadow: $card-shadow-rest;
+	color: #fff;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	// Not `all`: animating every property made lane changes (e.g. a ghost appearing)
+	// reflow slowly; widths slide quickly, the raise keeps the original 0.3s
+	transition:
+		transform $card-transition,
+		box-shadow $card-transition,
+		opacity $card-transition,
+		width 140ms ease,
+		margin-left 140ms ease,
+		$course-color-transition;
+
+	// Original hover: raise 4px with the bigger shadow, drawn over neighbouring lanes
+	&:hover {
+		z-index: 2;
+		transform: translateY(-4px);
+		box-shadow: $card-shadow-raised;
+	}
+
+	// Highlighted course (its Selected Courses bar or one of its blocks is hovered/focused):
+	// every block moves up one level (L1 -> L2; L3 -> L4, today's solid with white text),
+	// raises 3px with the bigger shadow and gets a 1.5px outline in the course color at
+	// L3 - 0.15 L (--ring-color, set inline).
+	// No white lines anywhere. One shadow list: the outline first, the raise
+	// shadow outside it.
+	&.calendar-card--raised {
+		z-index: 2;
+		transform: translateY(-3px);
+		box-shadow:
+			0 0 0 1.5px var(--ring-color, #0f172a),
+			$card-shadow-raised;
+	}
+
+	&:focus-visible {
+		outline: 2px solid #093e70;
+		outline-offset: 2px;
+	}
+}
+
+// Card text: CalendarCard picks the richest text that FITS the block, from its
+// height (duration x px per hour) and lane width, measured with the card font
+// (utils/cardFit.ts has the order, from a real-render matrix): the full range before a
+// start-only time, the class before the section. 11px lines; the course line 11px bold,
+// times 10px.
+.calendar-card__body {
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
-	border-radius: 8px;
-	@include box-shadow($box-shadow-base);
-	padding: 8px;
-	margin: 1px;
-	min-height: 50px;
-	box-sizing: border-box;
-	@include transition;
+	height: 100%;
+	padding: 3px 6px;
 	overflow: hidden;
-	cursor: pointer;
-	position: relative;
-	width: 100%;
-	height: auto;
-	flex-grow: 1;
+}
+
+// Two lines fit a 50-minute block at Full day on a ~600px window: 11px lines,
+// the time line 10px, and 1px vertical padding when needed (utils/cardFit.ts, CARD_*)
+.calendar-card__body--tight {
+	padding-top: 1px;
+	padding-bottom: 1px;
+}
+
+// Very narrow lanes (3+ overlaps): 2px side padding when that is what lets the text fit
+.calendar-card__body--narrow {
+	padding-right: 2px;
+	padding-left: 2px;
+}
+
+.calendar-card__line {
+	display: block;
+	overflow: hidden;
+	font-size: 10px;
+	font-weight: 400;
+	line-height: 11px;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	// White, black or the dark ink, from the card's level
+	color: inherit;
+}
+
+.calendar-card__line--bold {
+	font-size: 11px;
+	font-weight: 700;
+}
+
+// Unpicked (striped) blocks: white text on the softer tint, so the time line is
+// 600 weight and the text has a soft shadow to carry it over the stripe's lighter band
+// (white >= 3:1 there, >= 4.5:1 on the rest of the stripe)
+.calendar-card--striped .calendar-card__line {
+	font-weight: 600;
+	text-shadow:
+		0 0 2px rgba(0, 0, 0, 0.35),
+		0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+.calendar-card--striped .calendar-card__line--bold {
+	font-weight: 700;
+}
+
+// Crowded slot: the chosen section stays solid while the options next to it are lighter
+// (striped); no check mark and no white line. It sits above its neighbours.
+.calendar-card.calendar-card--chosen {
+	z-index: 1;
+
+	&:hover,
+	&.calendar-card--raised {
+		z-index: 2;
+	}
+}
+
+// Detail label above a block on hover/focus (every block): "COS 126 P05 · Th
+// 3:30–4:20 PM · Friend 101 · Selected", and "Selected: COS 126 P03" on a second line when
+// another section is the chosen one
+.calendar-slot-label {
+	z-index: 6;
+	align-self: start;
+	justify-self: center;
+	width: max-content;
+	// Never cut the details: up to 320px wide, then the text wraps
+	max-width: 320px;
+	margin-top: -4px;
+	padding: 3px 8px;
+	transform: translateY(-100%);
+	border-radius: 6px;
+	background-color: #0f172a;
+	color: #ffffff;
+	font-size: 11px;
+	line-height: 14px;
+	white-space: normal;
+	overflow-wrap: break-word;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+	pointer-events: none;
+
+	// First hour: below the slot (above it would cover the day header)
+	// (placed in the row right after the slot's last row)
+	&.calendar-slot-label--below {
+		margin-top: 4px;
+		transform: none;
+	}
+
+	// First and last day: aligned to the outer edge of the column, never past the grid
+	&.calendar-slot-label--start {
+		justify-self: start;
+	}
+
+	&.calendar-slot-label--end {
+		justify-self: end;
+	}
+}
+
+// Ghost preview of a search result (hover or keyboard focus): the same card at 55%
+// opacity with the resting shadow, no raise, not clickable, fading in over 120ms
+.calendar-card.calendar-card--preview {
+	opacity: 0.55;
+	cursor: default;
+	pointer-events: none;
+	animation: calendarPreviewIn 120ms ease-in;
 
 	&:hover {
-		transform: translateY(-4px);
-		@include box-shadow($box-shadow-hover);
-
-		&::before {
-			opacity: 1;
-		}
-
-		.options-button {
-			opacity: 1;
-		}
+		transform: none;
+		box-shadow: $card-shadow-rest;
 	}
+}
 
-	&::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 6px;
-		background: linear-gradient(to right, var(--tw-gradient-stops));
+// No "to" frame: the animation ends at the card's own opacity
+@keyframes calendarPreviewIn {
+	from {
 		opacity: 0;
-		@include transition(opacity, $hover-transition);
-	}
-
-	.card-header,
-	.event-details,
-	.event-time {
-		font-size: clamp(0.6rem, 0.8vw, 0.9rem);
-	}
-
-	.card-header {
-		display: flex;
-		align-items: center;
-		margin-bottom: 12px;
-	}
-
-	.course-code,
-	.course-title,
-	.time,
-	.location {
-		font-size: clamp(0.6rem, 0.8vw, 0.9rem);
-		@include ellipsis;
-	}
-
-	.course-title {
-		color: $primary-color;
-		flex-grow: 1;
-	}
-
-	.card-body {
-		display: flex;
-		align-items: flex-start;
-	}
-
-	.event-details {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.event-time {
-		margin-bottom: 4px;
-	}
-
-	.options-button {
-		position: absolute;
-		top: 12px;
-		right: 12px;
-		border: none;
-		border-radius: 50%;
-		width: 18px;
-		height: 18px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-		@include transition(background-color $hover-transition, transform $hover-transition);
-		opacity: 0;
-
-		&:hover {
-			transform: scale(1.1);
-		}
-	}
-
-	.options-icon {
-		color: #fff;
-	}
-
-	.capacity-container {
-		display: flex;
-		align-items: center;
-	}
-
-	.capacity {
-		text-align: left;
-		width: 100%;
-		@include ellipsis;
 	}
 }
 
-@include media-query(768px) {
-	.SearchContainer {
-		width: 100%;
-		height: 50vh;
-		flex-direction: column;
-
-		.SearchWrapper,
-		.ResultsWrapper {
-			margin-bottom: 0;
-		}
-	}
-
+@media (prefers-reduced-motion: reduce) {
 	.calendar-card {
-		padding: 8px;
-		margin: 3px;
-
-		.course-title,
-		.time,
-		.location {
-			font-size: clamp(0.5rem, 0.7vw, 0.8rem);
-		}
-
-		.capacity-container {
-			font-size: clamp(0.5rem, 0.7vw, 0.8rem);
-		}
+		transition: none;
 	}
 
-	:root {
-		--grid-row-height: 8px;
+	.calendar-card:hover,
+	.calendar-card.calendar-card--raised {
+		transform: none;
+	}
+
+	.calendar-card.calendar-card--preview {
+		animation: none;
 	}
 }
 
-@include media-query(480px) {
-	.calendar-card {
-		flex-direction: row;
-
-		.card-header,
-		.card-body {
-			flex: 1;
-		}
-	}
-}
-
-.calendar-container {
-	position: relative;
-	display: grid;
-	grid-template-rows: repeat(24, minmax(50px, auto));
-	grid-template-columns:
-		[time-col-start] auto [time-col-end grid-start] repeat(var(--days-length), 1fr)
-		[grid-end];
-	overflow: hidden;
-	height: 100vh;
-}
-
-.calendar-time {
-	grid-column: time-col-start / time-col-end;
-	display: flex;
-	flex-direction: column;
-	background-color: #ffffff;
-	border-right: 1px solid #e2e8f0;
-	padding: 8px 0;
-}
-
-.time-slot {
-	flex: 1;
-	text-align: right;
-	padding-right: 10px;
-}
-
-.calendar-main {
-	grid-column: grid-start / grid-end;
-	display: flex;
-	flex-direction: column;
-	overflow: auto;
-	height: 100vh;
-	background-color: #fff;
+.calendar-slot-label__line {
+	display: block;
 }
