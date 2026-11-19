@@ -73,7 +73,7 @@ import {
 	timeRangeError,
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
-import { addedCourseCodes, withoutAddedCourses } from '@/utils/searchResults';
+import { addedCourseCodes, totalWithoutAdded, withoutAddedCourses } from '@/utils/searchResults';
 import { type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { termsInverse } from '@/utils/terms';
 
@@ -609,13 +609,18 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		() => (hiddenCount > 0 ? addedCourseCodes(calendarSearchResults, shownResults) : []),
 		[hiddenCount, calendarSearchResults, shownResults]
 	);
+	const coursesOnCalendar = useMemo(
+		() => new Set(termEvents.map((event) => event.course.guid)).size,
+		[termEvents]
+	);
+	const shownCount = resultMeta ? Math.max(0, resultMeta.count - hiddenCount) : 0;
 	const shownMeta =
-		resultMeta && hiddenCount > 0
+		resultMeta && (hiddenCount > 0 || (resultMeta.truncated && coursesOnCalendar > 0))
 			? {
 					...resultMeta,
 					alreadyAdded: hiddenCount,
-					count: Math.max(0, resultMeta.count - hiddenCount),
-					total: resultMeta.total ? Math.max(0, resultMeta.total - hiddenCount) : resultMeta.total,
+					count: shownCount,
+					total: totalWithoutAdded(resultMeta.total, shownCount, hiddenCount, coursesOnCalendar),
 				}
 			: resultMeta;
 

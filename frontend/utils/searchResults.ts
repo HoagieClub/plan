@@ -40,6 +40,22 @@ export function resultCountText(
 	return `${count} ${count === 1 ? 'course' : 'courses'}`;
 }
 
+// The total of a capped search ("First 499 of 1,071") without the courses already on the
+// calendar: the server counts every match, including calendar courses past the first 500 that
+// the client never sees, so take off all of the calendar's courses (each one fits around
+// itself), or at least the ones left out of this page. Never below the count shown.
+export function totalWithoutAdded(
+	total: number | undefined,
+	shownCount: number,
+	hiddenCount: number,
+	coursesOnCalendar: number
+): number | undefined {
+	if (!total) {
+		return total;
+	}
+	return Math.max(shownCount, total - Math.max(hiddenCount, coursesOnCalendar));
+}
+
 // "Fits my week": the results in their sorted order, split into the ones that fit the week and
 // the ones that clash. Courses with no times to check (TBA) go last among the fitting ones.
 export function groupByFit<T>(
