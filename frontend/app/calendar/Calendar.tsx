@@ -22,6 +22,8 @@ import {
 	minutesToGridRow,
 	searchCourseMeetings,
 	blockDetailLabel,
+	categoryChoiceState,
+	categoryKey,
 	meetingRoom,
 	sharedSlotKeys,
 	timeToMinutes,
@@ -155,6 +157,9 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 	const { events, previewEvents } = useMemo(() => {
 		const visible = termEvents.filter((event) => event.isActive && isEventValid(event));
 		const striped = stripedEventKeys(termEvents);
+		// A type with only one scheduled option (the others have no meeting time) has nothing to
+		// choose: drawn and treated as fixed, so a click never toggles it with no visible change
+		const { singleOption } = categoryChoiceState(termEvents);
 		const sortKey = (event: CalendarEvent) =>
 			`${event.course.department_code} ${String(event.course.catalog_number).padStart(4, '0')} ${event.section.class_section}`;
 
@@ -195,6 +200,7 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 			const sharesSlot = shared.has(event.key);
 			return {
 				...placed,
+				needsChoice: event.needsChoice && !singleOption.has(categoryKey(event)),
 				striped: striped.has(event.key),
 				colorSlot: courseSlots.get(event.course.guid),
 				// Not drawn; read out in the block's accessible name
