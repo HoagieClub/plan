@@ -22,6 +22,7 @@ import {
 	minutesToGridRow,
 	searchCourseMeetings,
 	blockDetailLabel,
+	meetingRoom,
 	sharedSlotKeys,
 	timeToMinutes,
 	stripedEventKeys,
@@ -49,11 +50,6 @@ interface CalendarProps {
 }
 
 /** "Friend 101", from the section's first meeting with a place (empty when unknown). */
-function meetingRoom(event: CalendarEvent): string {
-	const meeting = event.section.class_meetings?.find((m) => m.building_name || m.room);
-	return meeting ? [meeting.building_name, meeting.room].filter(Boolean).join(' ') : '';
-}
-
 export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 	const calendarElementRef = useRef<HTMLDivElement>(null);
 	const zoomBoxRef = useRef<HTMLDivElement>(null);

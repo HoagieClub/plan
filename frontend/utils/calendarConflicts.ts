@@ -243,6 +243,18 @@ export function formatTimeRange(start: string, end: string): string {
 	return `${start.trim()}–${end.trim()}`;
 }
 
+// Placeholders in the registrar data that are not a place: "Canceled" (building) and "TBD" (room)
+const NOT_A_PLACE = new Set(['canceled', 'cancelled', 'tbd', 'tba']);
+const isPlace = (part: string | null | undefined): part is string =>
+	Boolean(part) && !NOT_A_PLACE.has(String(part).trim().toLowerCase());
+
+/** Where a section meets ("Friend Center 101"), from its first meeting with a real place; '' if none. */
+export function meetingRoom(event: Pick<CalendarEvent, 'section'>): string {
+	const meetings = event.section.class_meetings ?? [];
+	const meeting = meetings.find((m) => isPlace(m.building_name) || isPlace(m.room));
+	return meeting ? [meeting.building_name, meeting.room].filter(isPlace).join(' ') : '';
+}
+
 /**
  * The hover/focus label of a block, e.g. "COS 126 P05 · Th 3:30–4:20 PM · Friend 101 ·
  * option, click to choose" ("Selected" for the chosen section, nothing for an only option),
