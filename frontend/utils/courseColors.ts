@@ -205,7 +205,7 @@ function computeLevel(slot: number, level: CourseLevel, muted: boolean): LevelCo
 }
 
 // ---------------------------------------------------------------------------
-// Light theme (in use): mid-tones (about Tailwind 200-300) with a dark same-hue ink
+// Light theme (in use): Google Calendar's event colors as mid-tones, with a dark same-hue ink
 // ---------------------------------------------------------------------------
 //   L1  unpicked at rest: the lightest, clearly visible stripes (tint and band ~1.3:1 apart)
 //   L2  unpicked highlighted: the same stripes, a step deeper
@@ -214,9 +214,11 @@ function computeLevel(slot: number, level: CourseLevel, muted: boolean): LevelCo
 // The ink passes 4.5:1 (WCAG) and APCA Lc 60 on every part of every level, the darker stripe
 // part included; the border is the L3 color 0.16 darker (OKLCH L). APCA Lc 60 with a dark
 // ink is what keeps L4 at OKLCH L >= 0.775, so the colors can't get deeper than this with
-// dark text. Made in OKLCH: per-slot hue, as much chroma as sRGB allows, small per-slot
-// lightness offsets that keep neighbouring hues apart. Generated, then frozen here so a
-// designer can adjust a slot by hand; courseColors.test.ts checks every rule.
+// dark text. Made in OKLCH from Google Calendar's colors (Tomato, Tangerine, Banana, Sage,
+// Basil, Peacock, Blueberry, Lavender, Grape, Flamingo, Graphite; a deeper Peacock fills the
+// 12th slot), hues nudged just enough that every two slots stay LIGHT_MIN_DISTANCE apart.
+// Graphite (grey) is no course's slot (GREY_SLOT). Generated, then frozen here so a designer can
+// adjust a slot by hand; courseColors.test.ts checks every rule.
 
 export type LightSlot = {
 	l1: readonly [string, string];
@@ -228,118 +230,118 @@ export type LightSlot = {
 };
 
 export const COURSE_PALETTE_LIGHT: readonly LightSlot[] = [
-	// red
+	// Tomato
 	{
-		l1: ['#ffc7bf', '#ffedea'],
-		l2: ['#ffb3a9', '#ffd8d3'],
-		l3: ['#ffb5ab', '#ffbeb4'],
-		l4: ['#ff9386', '#ff9b8f'],
-		ink: '#330b08',
-		border: '#f26456',
+		l1: ['#ffc8bf', '#ffedea'],
+		l2: ['#ffb4a8', '#ffd9d2'],
+		l3: ['#ffb5aa', '#ffbeb3'],
+		l4: ['#ff9384', '#ff9c8d'],
+		ink: '#310a07',
+		border: '#ee6859',
 	},
-	// orange
+	// Tangerine
 	{
-		l1: ['#ffcaa3', '#ffeee2'],
-		l2: ['#ffb780', '#ffdbc0'],
-		l3: ['#ffc395', '#ffc8a0'],
-		l4: ['#ffa153', '#ffa863'],
-		ink: '#442100',
-		border: '#e97f00',
+		l1: ['#ffcaaa', '#ffeee4'],
+		l2: ['#ffb689', '#ffdac5'],
+		l3: ['#ffba90', '#ffc19b'],
+		l4: ['#ff9855', '#ffa063'],
+		ink: '#341400',
+		border: '#e57722',
 	},
-	// amber
+	// Banana
 	{
-		l1: ['#fbd163', '#fff1cf'],
-		l2: ['#ecc253', '#fddf98'],
-		l3: ['#ffcc3d', '#ffd25f'],
-		l4: ['#e7b400', '#ecb918'],
-		ink: '#413000',
-		border: '#c69a00',
+		l1: ['#f1d189', '#fff0d1'],
+		l2: ['#e3c37b', '#f6dfae'],
+		l3: ['#f0c76a', '#f4cd75'],
+		l4: ['#d8b051', '#dcb55d'],
+		ink: '#312300',
+		border: '#bd9428',
 	},
-	// lime
+	// Sage
 	{
-		l1: ['#b6e684', '#e0fec4'],
-		l2: ['#a8d775', '#cdefac'],
-		l3: ['#a9e464', '#b1e971'],
-		l4: ['#93cc4b', '#99d058'],
-		ink: '#223803',
-		border: '#76b01a',
+		l1: ['#bfe1a6', '#e5fad6'],
+		l2: ['#b1d298', '#d4ebc2'],
+		l3: ['#b4dd93', '#bae19b'],
+		l4: ['#9cc57b', '#a2c983'],
+		ink: '#1d3401',
+		border: '#81aa5e',
 	},
-	// emerald
+	// Basil
 	{
-		l1: ['#74eeb7', '#cfffe6'],
-		l2: ['#64dfa8', '#a6f5cd'],
-		l3: ['#3fefaa', '#55f3b2'],
-		l4: ['#00d694', '#32da9a'],
-		ink: '#003c26',
-		border: '#00b77e',
+		l1: ['#9fe5ca', '#d4fdec'],
+		l2: ['#91d6bb', '#beeeda'],
+		l3: ['#89e3c1', '#91e6c6'],
+		l4: ['#70cbaa', '#7aceaf'],
+		ink: '#003728',
+		border: '#4fb08f',
 	},
-	// cyan
+	// Peacock
 	{
-		l1: ['#5de8ff', '#d8f9ff'],
-		l2: ['#28dbf5', '#9ef0ff'],
-		l3: ['#3fe6ff', '#66e9ff'],
-		l4: ['#00cee7', '#00d3ed'],
-		ink: '#003941',
-		border: '#00b0c5',
+		l1: ['#8ee1ff', '#e0f6ff'],
+		l2: ['#80d3f1', '#b6ebff'],
+		l3: ['#7cddff', '#8ce1ff'],
+		l4: ['#55c6eb', '#61caed'],
+		ink: '#003241',
+		border: '#27abd1',
 	},
-	// indigo
+	// Blueberry
 	{
-		l1: ['#c5d5ff', '#ecf2ff'],
-		l2: ['#b0c6ff', '#d6e2ff'],
-		l3: ['#b7cbff', '#bed0ff'],
-		l4: ['#97b3ff', '#9db8ff'],
-		ink: '#15214b',
-		border: '#6e92ff',
+		l1: ['#c8d4ff', '#edf1ff'],
+		l2: ['#b5c4ff', '#d8e1ff'],
+		l3: ['#bbcaff', '#c2cfff'],
+		l4: ['#9eb1ff', '#a4b6ff'],
+		ink: '#19204b',
+		border: '#8194e7',
 	},
-	// blue
+	// Cobalt (a deeper Peacock, for the blue slot)
 	{
-		l1: ['#aadbff', '#e6f4ff'],
-		l2: ['#8bcfff', '#c7e7ff'],
-		l3: ['#a1d8ff', '#adddff'],
-		l4: ['#69c3ff', '#76c7ff'],
-		ink: '#00334e',
-		border: '#00a8f6',
+		l1: ['#b1dbff', '#e7f4ff'],
+		l2: ['#93cdff', '#cae6ff'],
+		l3: ['#a2d4ff', '#aad8ff'],
+		l4: ['#6dbeff', '#79c2ff'],
+		ink: '#002b49',
+		border: '#41a3ed',
 	},
-	// violet
+	// Lavender
 	{
-		l1: ['#dbcdff', '#f3efff'],
-		l2: ['#d0bcff', '#e6ddff'],
-		l3: ['#d8c7ff', '#dccfff'],
-		l4: ['#c5abff', '#c9b2ff'],
-		ink: '#342452',
-		border: '#ae82fe',
+		l1: ['#dccefb', '#f3efff'],
+		l2: ['#cec0ed', '#e6ddfd'],
+		l3: ['#d4c2fa', '#d7c7fc'],
+		l4: ['#bcabe2', '#c1b0e4'],
+		ink: '#281842',
+		border: '#a18fc7',
 	},
-	// fuchsia
+	// Grape
 	{
-		l1: ['#ffc2ec', '#ffebf8'],
-		l2: ['#fface7', '#ffd5f2'],
-		l3: ['#ffaee7', '#ffb5e9'],
-		l4: ['#fb89dd', '#fd90e0'],
-		ink: '#2b0b24',
-		border: '#dd68c0',
+		l1: ['#febfff', '#ffeaff'],
+		l2: ['#f5aef6', '#ffd3ff'],
+		l3: ['#fda8ff', '#feb2ff'],
+		l4: ['#e890eb', '#eb97ed'],
+		ink: '#230a24',
+		border: '#cb71ce',
 	},
-	// pink
+	// Flamingo
 	{
-		l1: ['#ffc5d4', '#ffecf1'],
-		l2: ['#ffb0c5', '#ffd7e0'],
-		l3: ['#ffbece', '#ffc7d5'],
-		l4: ['#ff9bb7', '#ffa4bd'],
-		ink: '#4e1a2c',
-		border: '#f66897',
+		l1: ['#ffc5d2', '#ffecf0'],
+		l2: ['#f6b4c3', '#ffd7df'],
+		l3: ['#ffb4c5', '#ffbccb'],
+		l4: ['#ec9bae', '#efa1b3'],
+		ink: '#340a18',
+		border: '#d07e92',
 	},
-	// purple
+	// Graphite
 	{
-		l1: ['#f1c5ff', '#faecff'],
-		l2: ['#edb1ff', '#f5d7ff'],
-		l3: ['#eeb8ff', '#f0c0ff'],
-		l4: ['#e696ff', '#e89eff'],
-		ink: '#36173f',
-		border: '#c974e3',
+		l1: ['#d5d5d5', '#f2f2f2'],
+		l2: ['#c7c7c7', '#e2e2e2'],
+		l3: ['#cdcdcd', '#d1d1d1'],
+		l4: ['#b6b6b6', '#bababa'],
+		ink: '#1f1f1f',
+		border: '#9b9b9b',
 	},
 ];
 
 // Smallest OKLab distance between any two picked (L3) light colors
-export const LIGHT_MIN_DISTANCE = 0.04;
+export const LIGHT_MIN_DISTANCE = 0.035;
 // Picked hover vs picked rest, per stop
 export const LIGHT_HOVER_STEP = 1.25;
 // Contrast between the two stripe parts: clearly visible, the ink still passing on both
@@ -440,9 +442,13 @@ function hashString(text: string): number {
 	return hash >>> 0;
 }
 
+// The last slot (Graphite in the light theme) is grey: no course's own slot (preferredSlot)
+export const GREY_SLOT = COURSE_SLOT_COUNT - 1;
+
 /** A course's own slot, from its code: its color on every page, calendar and reload. */
 export function preferredSlot(code: string): number {
-	return hashString(code) % COURSE_SLOT_COUNT;
+	// Never the grey slot
+	return hashString(code) % (COURSE_SLOT_COUNT - 1);
 }
 
 // Slot of every course on one calendar: each course's own slot (preferredSlot), so a course has
