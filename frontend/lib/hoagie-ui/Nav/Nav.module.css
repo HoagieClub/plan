@@ -29,6 +29,12 @@
 	white-space: nowrap;
 }
 
+/* The page links in the app font (Evergreen's Tab sets its own Inter/system stack) */
+.tabs a,
+.tabs [role='tab'] {
+	font-family: inherit;
+}
+
 /* The current page's link: app blue on the light-blue fill, 5.8:1 (Evergreen's #3366ff was 4.1:1) */
 .tabs [aria-selected='true'],
 .tabs [aria-current='page'] {
