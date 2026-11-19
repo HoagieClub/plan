@@ -79,7 +79,11 @@ interface CalendarStore extends RecentSearchesSlice {
 	addCourse: (course: Course) => Promise<void>; // Fetches course details and adds all candidate sections to selectedCourses
 	removeCourse: (sectionKey: string, options?: { fromKeyboard?: boolean }) => void; // Removes all instances of a course from selectedCourses and selectedSections
 	// Activates a selected section (`undoable: false` for the undo itself)
-	activateSection: (event: OldCalendarEvent, options?: { undoable?: boolean }) => void;
+	// fromKeyboard: picked with Enter or Space, so the Undo button takes focus
+	activateSection: (
+		event: OldCalendarEvent,
+		options?: { undoable?: boolean; fromKeyboard?: boolean }
+	) => void;
 	setError: (error: string | null) => void;
 	setSaveError: (saveError: SaveError | null) => void;
 	setLoading: (loading: boolean) => void;
@@ -456,7 +460,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 	},
 
-	activateSection: (clickedSection, { undoable = true } = {}) => {
+	activateSection: (clickedSection, { undoable = true, fromKeyboard = false } = {}) => {
 		const name = get().activeCalendarName;
 		if (!name) {
 			return;
@@ -535,6 +539,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 						get().activateSection(current, { undoable: false });
 					}
 				},
+				fromKeyboard,
+				at: Date.now(),
 			};
 			set({ undo });
 		}

@@ -56,8 +56,8 @@ interface CalendarProps {
 }
 
 // Picks or un-picks a block's section (stable, so the memoized cards don't re-render)
-const activateSection = (event: CalendarEvent): void => {
-	useCalendarStore.getState().activateSection(event);
+const activateSection = (event: CalendarEvent, options?: { fromKeyboard?: boolean }): void => {
+	useCalendarStore.getState().activateSection(event, options);
 };
 
 export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
