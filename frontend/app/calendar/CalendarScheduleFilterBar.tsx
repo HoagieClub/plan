@@ -54,7 +54,7 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 				/>
 				{/* The count gives way (truncates) before the chip ever wraps */}
 				<span
-					className='min-w-0 truncate whitespace-nowrap text-xs text-gray-500'
+					className='min-w-0 truncate whitespace-nowrap text-xs text-gray-600'
 					aria-live='polite'
 					title={capped ? 'Add search text or a filter to see the rest' : undefined}
 				>
