@@ -584,43 +584,43 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 					expanded={expanded.has(key)}
 					onChange={(event) => handleChange(event, key)} // TODO: disable propagation in modals
 				>
-					<AccordionSummary
-						expandIcon={hasNestedItems && !hasItems ? <ExpandMoreIcon /> : null}
-						aria-controls={`${idSlug(key)}-content`}
-						id={`${idSlug(key)}-header`}
-						sx={{ pt: 0, backgroundColor: '#fff' }}
-					>
-						<div
-							style={{
-								display: 'flex',
-								justifyContent: 'space-between',
-								width: '100%',
-							}}
+					{/* The Details button sits beside the row's expand button, not inside it (a button
+					    in a button is not reachable by screen readers: axe nested-interactive) */}
+					<div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#fff' }}>
+						{/* The header's name (with its status), read by aria-labelledby; not shown */}
+						<span id={`${idSlug(key)}-name`} hidden>
+							{key}
+						</span>
+						<button
+							type='button'
+							id={`${idSlug(key)}-title`}
+							className={cn(styles.Action)}
+							style={{ marginLeft: '11px', textAlign: 'left', flex: '1 1 auto', minWidth: 0 }}
+							aria-label={`Details for ${key}`}
+							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
 						>
-							{/* The row is already a button (it expands and collapses), so the title is a
-							    focusable role=button span: Enter or Space opens the requirement's details */}
-							<span
-								role='button'
-								tabIndex={0}
-								className={cn(styles.Action)}
-								aria-label={`Details for ${key}`}
-								onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
-								onKeyDown={(event) => {
-									event.stopPropagation();
-									if (event.key === 'Enter' || event.key === ' ') {
-										event.preventDefault();
-										handleExplanationClick(event, academicPlan[key]['req_id']);
-									}
-								}}
-								onKeyUp={(event) => event.stopPropagation()}
+							<Typography component='span' style={{ fontWeight: 500 }}>
+								{key}
+							</Typography>
+						</button>
+						<AccordionSummary
+							expandIcon={hasNestedItems && !hasItems ? <ExpandMoreIcon /> : null}
+							aria-controls={`${idSlug(key)}-content`}
+							id={`${idSlug(key)}-header`}
+							aria-label={satisfactionElement ? undefined : key}
+							aria-labelledby={
+								satisfactionElement ? `${idSlug(key)}-name ${idSlug(key)}-status` : undefined
+							}
+							sx={{ pt: 0, pl: 1, flex: '0 0 auto', width: 'auto', backgroundColor: '#fff' }}
+						>
+							<div
+								id={`${idSlug(key)}-status`}
+								style={{ display: 'flex', justifyContent: 'flex-end' }}
 							>
-								<Typography component='span' style={{ fontWeight: 500 }}>
-									{key}
-								</Typography>
-							</span>
-							{satisfactionElement}
-						</div>
-					</AccordionSummary>
+								{satisfactionElement}
+							</div>
+						</AccordionSummary>
+					</div>
 					{!hasItems && (
 						<AccordionDetails sx={{ backgroundColor: '#fff' }}>
 							{hasNestedItems ? renderContent(subItems) : <Typography>{value}</Typography>}
