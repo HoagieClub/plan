@@ -82,9 +82,10 @@ export function withoutClashingCourses<
 	return results.filter((course) => evaluateCourseFit(course, committed).status !== 'conflicts');
 }
 
-// A requirement's "Search Courses" chip: its count, and the same as words for its tooltip and
-// accessible name. When the server cut a group heading's list short (truncated), the count says
-// so: "First 500", or "37 of first 500" once filters hide some
+// A requirement's "Search Courses" chip: its count, and the same as words for its tooltip,
+// accessible name and live announcement. When the server cut a group heading's list short
+// (truncated), the count says there are more: "500+", or "37 of 500+" once filters hide some
+// (owner: cap-500-plus)
 export function requirementCountText(
 	shown: number,
 	listed: number,
@@ -95,7 +96,7 @@ export function requirementCountText(
 		return { short: String(shown), long: courses(shown) };
 	}
 	if (shown === listed) {
-		return { short: `First ${listed}`, long: `first ${courses(listed)}` };
+		return { short: `${listed}+`, long: `${listed} or more courses` };
 	}
-	return { short: `${shown} of first ${listed}`, long: `${shown} of the first ${courses(listed)}` };
+	return { short: `${shown} of ${listed}+`, long: `${shown} of ${listed} or more courses` };
 }

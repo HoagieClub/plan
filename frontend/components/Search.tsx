@@ -482,7 +482,7 @@ export const Search: FC = () => {
 		</FilterModal>
 	) : null;
 
-	// The requirement chip's count ("3", or "First 500" for a capped list) and its words ("3
+	// The requirement chip's count ("3", or "500+" for a capped list) and its words ("3
 	// courses"), for the tooltip and accessible name
 	const requirementCount = requirementCountText(
 		searchResults.length,
