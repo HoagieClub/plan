@@ -210,6 +210,11 @@
 		padding-right: 0;
 	}
 
+	/* Draw the label's focus ring inside it, so less of it runs under the handle */
+	.TextContainer .LabelButton:focus-visible {
+		outline-offset: -2px;
+	}
+
 	.Item .Handle {
 		position: relative;
 	}
