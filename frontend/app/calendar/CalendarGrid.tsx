@@ -255,6 +255,9 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 								display: 'flex',
 								alignItems: 'center',
 								justifyContent: 'flex-start',
+								// Hours under ~25px (Full day on a short window): the label's padding would
+								// hang below the last hour and make the grid scroll by 2px
+								overflow: 'hidden',
 							}}
 						>
 							{formatHour(rowIndex + startHour - 1)}
