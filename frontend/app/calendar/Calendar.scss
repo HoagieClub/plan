@@ -148,6 +148,15 @@ $course-color-transition: color 120ms ease;
 	line-height: var(--card-font-px, 9px);
 }
 
+// S (lanes under 13px): one upright letter per line, centred, the number after a 3px gap
+.calendar-card__body--letters {
+	align-items: center;
+}
+
+.calendar-card__line--gap {
+	margin-top: 3px;
+}
+
 // Very narrow lanes (3+ overlaps): 2px side padding when that is what lets the text fit
 .calendar-card__body--narrow {
 	padding-right: 2px;

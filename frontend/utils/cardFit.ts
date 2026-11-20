@@ -7,7 +7,9 @@
 // height, plus what fits of the section, then the start time, then the full range: as upright
 // labels across the top (H3 section/start/end, H2 section/start, H1 section, 10px down to 8px)
 // or, failing that, as more rotated columns (V4 class|section|range, V3 class|section|start,
-// VS class|section). Then VC the class, V2 department|number, V1 the department.
+// VS class|section). Then VC the class, V2 department|number, V1 the department. Lanes under
+// 13px (no 11px rotated column): S, the department upright one letter per line, then the number
+// ("E/C/O" "5/3/9"), 11px down to 8px.
 // Text stays 11px whenever it fits; only when V1 is too long at 11px does it step down 1px at
 // a time (10, 9, 8px: `fontPx`) to the largest size that fits. Below 8px, I: the department's
 // initial at 8px. Never blank, never cut. The section never shows without the class.
@@ -35,6 +37,7 @@ export type CardVariant =
 	| 'VC'
 	| 'V2'
 	| 'V1'
+	| 'S'
 	| 'I';
 export type CardLine = { text: string; bold: boolean };
 /**
@@ -53,6 +56,9 @@ export type CardText = {
 	/** H1-H3: upright lines above the rotated class (section, start, end), at `headerPx`. */
 	header?: CardLine[];
 	headerPx?: number;
+	/** S: one upright character per line (at `fontPx`); the number starts at `stackBreak`. */
+	letters?: boolean;
+	stackBreak?: number;
 };
 
 /** The smallest text size (V1 stepped down, and the initial), when 11px is too long for the block. */
@@ -78,6 +84,8 @@ export const CARD_HEADER_PAD_X = 2;
 export const CARD_HEADER_GAP_PX = 2;
 /** The upright labels' largest size (they step down to CARD_MIN_FONT_PX only to fit). */
 export const CARD_HEADER_MAX_PX = 10;
+/** S: the gap between the department's letters and the number's digits. */
+export const CARD_LETTER_GAP_PX = 3;
 /**
  * With the tight padding, the lines may be up to this much taller than the block: the glyphs
  * (10-11px text) sit inside their 11px line boxes, so two lines still read in a 23px block.
@@ -261,12 +269,51 @@ function fitHeader(
  * section/start, V3 class|section|start, H1 section, VS class|section; then VC the class, V2
  * department|number, V1 the department (stepping down to 8px), I its initial at 8px.
  */
+function fitLetters(input: CardFitInput, measure: MeasureText): CardText | null {
+	const linePx = input.linePx ?? CARD_LINE_PX;
+	const { dept, number } = input;
+	const room = input.widthPx - 2 * CARD_PAD_X_NARROW;
+	for (const withNumber of [true, false]) {
+		const chars = [...(withNumber ? dept + number : dept)];
+		for (let size = CARD_LINE_PX; size >= CARD_MIN_FONT_PX; size--) {
+			const wide = chars.every(
+				(char) => (measure(char, true) * size) / CARD_LINE_PX <= room + 0.01
+			);
+			const tall =
+				(chars.length * linePx * size) / CARD_LINE_PX +
+					(withNumber ? CARD_LETTER_GAP_PX : 0) +
+					2 * CARD_PAD_Y_TIGHT <=
+				input.heightPx + 0.5;
+			if (wide && tall) {
+				return {
+					variant: 'S',
+					lines: chars.map((text) => ({ text, bold: true })),
+					tight: true,
+					narrow: true,
+					fontPx: size,
+					letters: true,
+					...(withNumber ? { stackBreak: dept.length } : {}),
+				};
+			}
+		}
+	}
+	return null;
+}
+
 function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
 	const { dept, number, section, start, end } = input;
 	const b = (text: string): CardLine => ({ text, bold: true });
 	const r = (text: string): CardLine => ({ text, bold: false });
 	const linePx = input.linePx ?? CARD_LINE_PX;
 	const code = `${dept} ${number}`;
+	// Lanes too narrow for an 11px rotated column (under 13px): upright letters one per line
+	// ("E/C/O", then "5/3/9" if the height allows) read better than small rotated text
+	if (input.widthPx < linePx + 2 * CARD_PAD_X_VERTICAL) {
+		const letters = fitLetters(input, measure);
+		if (letters) {
+			return letters;
+		}
+	}
 	const ladder: (() => CardText | null)[] = [
 		() => fitHeader(input, measure, 'H3', [b(section), r(start), r(end)]),
 		() => fitRotated(input, measure, 'V4', [b(code), b(section), r(`${start}–${end}`)]),

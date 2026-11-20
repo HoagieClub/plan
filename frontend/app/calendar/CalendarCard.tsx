@@ -129,14 +129,14 @@ const CalendarCard: FC<CalendarCardProps> = ({
 		lines.map((line, index) => (
 			<span
 				key={index}
-				className={`calendar-card__line ${line.bold ? 'calendar-card__line--bold' : ''}`}
+				className={`calendar-card__line ${line.bold ? 'calendar-card__line--bold' : ''} ${index > 0 && index === text.stackBreak ? 'calendar-card__line--gap' : ''}`}
 			>
 				{line.text}
 			</span>
 		));
 	const content = (
 		<span
-			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''} ${text.header ? 'calendar-card__body--stacked' : ''} ${text.fontPx ? 'calendar-card__body--small' : ''}`}
+			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''} ${text.header ? 'calendar-card__body--stacked' : ''} ${text.letters ? 'calendar-card__body--letters' : ''} ${text.fontPx ? 'calendar-card__body--small' : ''}`}
 			// Below 11px only when the text would not fit otherwise (utils/cardFit.ts)
 			style={text.fontPx ? ({ '--card-font-px': `${text.fontPx}px` } as CSSProperties) : undefined}
 			data-variant={text.variant}
