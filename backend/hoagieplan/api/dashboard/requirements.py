@@ -735,6 +735,7 @@ def group_course_pks(req_inst):
 		ordered.extend(
 			Course.objects.filter(department__code=dept)
 			.order_by("course_id", "-guid")
+			.distinct("course_id")
 			.values_list("course_id", "id")[:5]
 		)
 
