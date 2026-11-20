@@ -3,14 +3,11 @@
 // A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, N5 the
 // start and end stacked (no dash: too wide with it), B/B3/N4
 // with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226".
-// Only when no upright text fits (very narrow lanes): the class rotated (top to bottom, the
-// first line on the right, so it reads like the card turned a quarter turn) along the block's
-// height, plus what fits of the section, then the start time, then the full range: as upright
-// labels across the top (H3 section/start/end, H2 section/start, H1 section, 10px down to 8px)
-// or, failing that, as more rotated columns (V4 class|section|range, V3 class|section|start,
-// VS class|section). Then VC the class, V2 department|number, V1 the department. Lanes under
-// 13px (no 11px rotated column): S, the department upright one letter per line, then the number
-// ("E/C/O" "5/3/9"), 11px down to 8px.
+// Only when no upright text fits (very narrow lanes), or the grid turns the whole overlapping
+// slot (one orientation per slot): the same ladder turned a quarter turn (top to bottom, the
+// first line on the right), each line a column along the block's height, never mixed with
+// upright labels; then V1 the department alone. Lanes under 13px (no 11px rotated column): S,
+// the department upright one letter per line, then the number ("E/C/O" "5/3/9"), 11 to 8px.
 // Text stays 11px whenever it fits; only when V1 is too long at 11px does it step down 1px at
 // a time (10, 9, 8px: `fontPx`) to the largest size that fits. Below 8px, I: the department's
 // initial at 8px. Never blank, never cut. The section never shows without the class.
@@ -30,14 +27,6 @@ export type CardVariant =
 	| 'N3'
 	| 'E'
 	| 'F'
-	| 'H3'
-	| 'V4'
-	| 'H2'
-	| 'V3'
-	| 'H1'
-	| 'VS'
-	| 'VC'
-	| 'V2'
 	| 'V1'
 	| 'S'
 	| 'I';
@@ -55,9 +44,6 @@ export type CardText = {
 	vertical?: boolean;
 	fontPx?: number;
 	overflows?: boolean;
-	/** H1-H3: upright lines above the rotated class (section, start, end), at `headerPx`. */
-	header?: CardLine[];
-	headerPx?: number;
 	/** S: one upright character per line (at `fontPx`); the number starts at `stackBreak`. */
 	letters?: boolean;
 	stackBreak?: number;
@@ -80,12 +66,6 @@ export const CARD_PAD_Y_TIGHT = 1;
  * each side), so 1px keeps them clear of the edge while two columns fit a 24px lane.
  */
 export const CARD_PAD_X_VERTICAL = 1;
-/** Upright labels above rotated text: 2px clear of each side (rounded corners). */
-export const CARD_HEADER_PAD_X = 2;
-/** Between the upright labels and the rotated class. */
-export const CARD_HEADER_GAP_PX = 2;
-/** The upright labels' largest size (they step down to CARD_MIN_FONT_PX only to fit). */
-export const CARD_HEADER_MAX_PX = 10;
 /** S: the gap between the department's letters and the number's digits. */
 export const CARD_LETTER_GAP_PX = 3;
 /**
@@ -135,7 +115,15 @@ export type CardFitInput = {
 	end: string;
 	/** The card's line height in px: CARD_LINE_PX, unless the user overrides text spacing. */
 	linePx?: number;
+	/**
+	 * One orientation per overlapping slot (the grid decides, `slotOrientation`): 'rotated'
+	 * turns the whole card even if upright text would fit; 'letters' stacks upright letters
+	 * first. Default 'auto': upright when anything upright fits.
+	 */
+	orientation?: CardOrientation;
 };
+
+export type CardOrientation = 'auto' | 'rotated' | 'letters';
 
 /** The candidates, richest first (see the order above). */
 export function cardCandidates(input: CardFitInput): [CardVariant, CardLine[]][] {
@@ -171,6 +159,9 @@ export function chooseCardText(
 	input: CardFitInput,
 	measure: MeasureText = estimateTextWidth
 ): CardText {
+	if (input.orientation === 'rotated' || input.orientation === 'letters') {
+		return chooseVerticalText(input, measure);
+	}
 	const candidates = cardCandidates(input);
 	const linePx = input.linePx ?? CARD_LINE_PX;
 	const firstFit = (padX: number) => {
@@ -238,42 +229,7 @@ function fitRotated(
 	return null;
 }
 
-/**
- * Upright labels (section, then the start and end times) across the top of a narrow block,
- * with the class rotated below them. The labels share one size: 10px, or smaller (down to 8px)
- * only when that is what makes every label fit across; lines `size + 1` tall.
- */
-function fitHeader(
-	input: CardFitInput,
-	measure: MeasureText,
-	variant: CardVariant,
-	header: CardLine[]
-): CardText | null {
-	const linePx = input.linePx ?? CARD_LINE_PX;
-	const code: CardLine = { text: `${input.dept} ${input.number}`, bold: true };
-	const room = input.widthPx - 2 * CARD_HEADER_PAD_X;
-	const width = (line: CardLine, size: number) =>
-		(measure(line.text, line.bold) * size) / (line.bold ? CARD_LINE_PX : CARD_TIME_FONT_PX);
-	for (let size = CARD_HEADER_MAX_PX; size >= CARD_MIN_FONT_PX; size--) {
-		if (!header.every((line) => width(line, size) <= room + 0.01)) {
-			continue;
-		}
-		const headerPx = (header.length * linePx * (size + 1)) / CARD_LINE_PX;
-		// Strict here (no 0.5px side-bearing tolerance): the class must fit under the labels
-		const rest = { ...input, heightPx: input.heightPx - headerPx - CARD_HEADER_GAP_PX - 0.5 };
-		const rotated = fitRotated(rest, measure, variant, [code]);
-		return rotated ? { ...rotated, header, headerPx: size } : null;
-	}
-	return null;
-}
-
-/**
- * No upright text fits (very narrow lanes): the class rotated, plus what fits of the section,
- * then the start time, then the full range. At each step the upright labels come first (H),
- * then rotated columns (V): H3 section/start/end upright, V4 class|section|range, H2
- * section/start, V3 class|section|start, H1 section, VS class|section; then VC the class, V2
- * department|number, V1 the department (stepping down to 8px), I its initial at 8px.
- */
+/** S: the department upright, one letter per line, then the number if it fits (11 to 8px). */
 function fitLetters(input: CardFitInput, measure: MeasureText): CardText | null {
 	const linePx = input.linePx ?? CARD_LINE_PX;
 	const { dept, number } = input;
@@ -305,33 +261,33 @@ function fitLetters(input: CardFitInput, measure: MeasureText): CardText | null 
 	return null;
 }
 
+/**
+ * Rotated cards (no upright text fits, or the slot is rotated): the same ladder as upright
+ * text, turned a quarter turn, each line a column (class/section 11px thick, time 10px, 1px
+ * sides; each line along the height). Then V1 the department alone, stepping down to 8px; S
+ * stacked letters; I the initial at 8px.
+ */
 function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
-	const { dept, number, section, start, end } = input;
 	const b = (text: string): CardLine => ({ text, bold: true });
-	const r = (text: string): CardLine => ({ text, bold: false });
 	const linePx = input.linePx ?? CARD_LINE_PX;
-	const code = `${dept} ${number}`;
-	// Lanes too narrow for an 11px rotated column (under 13px): upright letters one per line
-	// ("E/C/O", then "5/3/9" if the height allows) read better than small rotated text
-	if (input.widthPx < linePx + 2 * CARD_PAD_X_VERTICAL) {
+	// Stacked upright letters first: in a slot of lanes all under 13px, or (auto) in a lane too
+	// narrow for an 11px rotated column
+	const lettersFirst =
+		input.orientation === 'letters' ||
+		(input.orientation !== 'rotated' && input.widthPx < linePx + 2 * CARD_PAD_X_VERTICAL);
+	if (lettersFirst) {
 		const letters = fitLetters(input, measure);
 		if (letters) {
 			return letters;
 		}
 	}
-	const ladder: (() => CardText | null)[] = [
-		() => fitHeader(input, measure, 'H3', [b(section), r(start), r(end)]),
-		() => fitRotated(input, measure, 'V4', [b(code), b(section), r(`${start}–${end}`)]),
-		() => fitHeader(input, measure, 'H2', [b(section), r(start)]),
-		() => fitRotated(input, measure, 'V3', [b(code), b(section), r(start)]),
-		() => fitHeader(input, measure, 'H1', [b(section)]),
-		() => fitRotated(input, measure, 'VS', [b(code), b(section)]),
-		() => fitRotated(input, measure, 'VC', [b(code)]),
-		() => fitRotated(input, measure, 'V2', [b(dept), b(number)]),
-		() => fitRotated(input, measure, 'V1', [b(dept)]),
-	];
-	for (const step of ladder) {
-		const chosen = step();
+	// The upright ladder turned a quarter turn: each line a column (A "COS 226 P01" | its
+	// range, ..., E "COS 226", F "COS" | "226"), then V1 the department alone
+	for (const [variant, lines] of [
+		...cardCandidates(input),
+		['V1', [b(input.dept)]] as [CardVariant, CardLine[]],
+	]) {
+		const chosen = fitRotated(input, measure, variant, lines);
 		if (chosen) {
 			return chosen;
 		}
@@ -353,6 +309,12 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 			};
 		}
 	}
+	if (!lettersFirst) {
+		const letters = fitLetters(input, measure);
+		if (letters) {
+			return letters;
+		}
+	}
 	// The initial, upright at 8px: one letter, never cut mid-glyph
 	return {
 		variant: 'I',
@@ -363,6 +325,10 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 		...(CARD_MIN_FONT_PX + 2 * CARD_PAD_Y_TIGHT > input.heightPx + 0.5 ? { overflows: true } : {}),
 	};
 }
+
+/** Whether a card is drawn turned (rotated columns, stacked letters or the initial). */
+export const isTurned = (text: CardText) =>
+	Boolean(text.vertical || text.letters || text.variant === 'I');
 
 /** In the browser: canvas text measuring with the card's font, cached per string. */
 export function createCanvasMeasure(
