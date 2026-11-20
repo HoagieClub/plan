@@ -775,6 +775,8 @@ def requirement_info(request):
 	sorted_course_list = []
 	sorted_dept_sample_list = []
 	marked_satisfied = False
+	# True when a group heading's list stopped at GROUP_COURSE_LIMIT ("First 500" in the app)
+	truncated = False
 
 	try:
 		req_inst = Requirement.objects.get(id=req_id)
@@ -805,8 +807,8 @@ def requirement_info(request):
 			)
 			# A group heading lists no courses of its own: search all the courses under it
 			if not req_inst.dept_list and not course_list.exists():
-				group_pks, more = group_course_pks(req_inst)
-				if more:
+				group_pks, truncated = group_course_pks(req_inst)
+				if truncated:
 					logger.info(f"requirement_info {req_id}: group course list capped at {GROUP_COURSE_LIMIT}")
 				course_list = (
 					Course.objects.select_related("department")
@@ -866,6 +868,7 @@ def requirement_info(request):
 	info["sorted_course_list"] = sorted_course_list
 	info["sorted_dept_sample_list"] = sorted_dept_sample_list
 	info["marked_satisfied"] = marked_satisfied
+	info["truncated"] = truncated
 	return JsonResponse(info)
 
 
