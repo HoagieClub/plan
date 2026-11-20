@@ -95,27 +95,40 @@ export function useCalendarZoom(
 	}, [zoom, scrollsInside]);
 
 	// Inner scrolling keeps its place by time, not pixels: remember the time at the top of
-	// the scroll box, and restore it whenever the grid height changes
+	// the scroll box, and restore it whenever the grid height changes (a window resize) or the
+	// grid scrolls again (back from Full day to Zoomed). Full day, which does not scroll, leaves
+	// the remembered time alone.
 	const anchorMinutes = useRef<number | null>(null);
+	// Set at layout time, so a scroll event that arrives before the listener is replaced (going
+	// back to the top for Full day, or a resized grid) is read against the grid now drawn
+	const scrollingInside = useRef(false);
+	const drawnGridHeight = useRef<number | null>(null);
 	useEffect(() => {
 		const scroller = scrollRef.current;
-		if (!scroller || gridHeight === null) {
+		if (!scroller || gridHeight === null || !scrollsInside) {
 			return;
 		}
 		const onScroll = () => {
-			anchorMinutes.current = gridPxToMinutes(scroller.scrollTop + DAY_HEADER_PX, gridHeight);
+			if (!scrollingInside.current || drawnGridHeight.current === null) {
+				return;
+			}
+			anchorMinutes.current = gridPxToMinutes(
+				scroller.scrollTop + DAY_HEADER_PX,
+				drawnGridHeight.current
+			);
 		};
 		scroller.addEventListener('scroll', onScroll, { passive: true });
 		return () => scroller.removeEventListener('scroll', onScroll);
-	}, [scrollRef, gridHeight]);
+	}, [scrollRef, gridHeight, scrollsInside]);
 
 	useLayoutEffect(() => {
 		const scroller = scrollRef.current;
+		scrollingInside.current = scrollsInside;
+		drawnGridHeight.current = gridHeight;
 		if (!scroller || gridHeight === null) {
 			return;
 		}
 		if (!scrollsInside) {
-			anchorMinutes.current = null;
 			scroller.scrollTop = 0;
 			return;
 		}
