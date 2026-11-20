@@ -16,11 +16,36 @@
 	overflow: auto;
 }
 
+/* Before the phone rules below, which override it */
+.photoBox {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	max-height: 40vh;
+}
+
 @media (max-width: 600px) {
 	.modal {
 		width: 90%;
 		height: 90%;
 		padding: 15px;
+	}
+
+	/* The panel has a fixed height here: the photo area starts at the photo's 16:9 height
+	   (panel width less padding) and gives up height when the text and buttons need it, so
+	   Next stays inside the panel on short phones (320x568) */
+	.pagePhoto {
+		position: relative;
+		flex: 0 1 calc((90vw - 30px) * 9 / 16);
+		min-height: 0;
+	}
+
+	.photoBox {
+		position: absolute;
+		inset: 0;
+		width: auto;
+		max-height: none;
+		aspect-ratio: auto;
 	}
 }
 

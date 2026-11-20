@@ -76,9 +76,7 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 					<span dangerouslySetInnerHTML={{ __html: pages[currentPage] }} />
 				</div>
 				<div className={styles.pagePhoto}>
-					<div
-						style={{ position: 'relative', width: '100%', aspectRatio: '16/9', maxHeight: '40vh' }}
-					>
+					<div className={styles.photoBox}>
 						<Image
 							src={photos[currentPage]}
 							alt={`Step ${currentPage + 1}`}
