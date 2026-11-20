@@ -11,7 +11,8 @@
 // too long for the height), when the lane is wide enough for two columns at their normal sizes
 // (11px class, 10px time); else VC the class alone, V2 the department and the number as two
 // columns, V1 the department alone. Upright text that shows a time is kept over rotated text;
-// rotated text is used when it adds the time that upright text cannot show.
+// upright text without a time gives way to VR (the whole time) only; VS only when no upright
+// text fits at all.
 // Text stays 11px whenever it fits; only when V1 is too long at 11px does it step down 1px at
 // a time (10, 9, 8px: `fontPx`) to the largest size that fits. Below 8px, I: the department's
 // initial at 8px. Never blank, never cut. The section never shows without the class.
@@ -190,9 +191,11 @@ export function chooseCardText(
 			chosen = { ...narrow, narrow: true };
 		}
 	}
-	// Upright text without a time: rotated text when it can add the time (VR, VS)
+	// Upright text without a time: rotated text when it can add the whole time (VR). The start
+	// time alone (VS) is not worth turning readable upright text on its side: only when no
+	// upright text fits at all.
 	if (!chosen || !hasTime(chosen.lines)) {
-		const rotated = chooseRotatedText(input, measure, true);
+		const rotated = chooseRotatedText(input, measure, chosen ? 'range' : 'time');
 		if (rotated) {
 			return rotated;
 		}
@@ -212,13 +215,14 @@ export function chooseCardText(
  * Rotated text (top to bottom, the first line in the rightmost column). Each column is as
  * thick as its line: the class line 11px (`linePx`), the time line 10px (10/11 of it), plus
  * 1px at each side; each line, plus the top and bottom padding, must fit along the height.
- * `withTime`: only VR (class / range) and VS (class / start time); else VC (the class), V2
- * (department / number), V1 (department). Nothing here is smaller than its normal size.
+ * `want`: 'range' VR (class / range) only; 'time' VR, else VS (class / start time); 'class'
+ * VC (the class), V2 (department / number), V1 (department). Nothing here is smaller than its
+ * normal size.
  */
 function chooseRotatedText(
 	input: CardFitInput,
 	measure: MeasureText,
-	withTime: boolean
+	want: 'range' | 'time' | 'class'
 ): CardText | null {
 	const { dept, number, start, end } = input;
 	const code = `${dept} ${number}`;
@@ -227,16 +231,17 @@ function chooseRotatedText(
 	const linePx = input.linePx ?? CARD_LINE_PX;
 	const thickness = (line: CardLine) =>
 		line.bold ? linePx : (linePx * CARD_TIME_FONT_PX) / CARD_LINE_PX;
-	const candidates: [CardVariant, CardLine[]][] = withTime
-		? [
-				['VR', [b(code), r(`${start}–${end}`)]],
-				['VS', [b(code), r(start)]],
-			]
-		: [
-				['VC', [b(code)]],
-				['V2', [b(dept), b(number)]],
-				['V1', [b(dept)]],
-			];
+	const withRange: [CardVariant, CardLine[]] = ['VR', [b(code), r(`${start}–${end}`)]];
+	const ladders: Record<typeof want, [CardVariant, CardLine[]][]> = {
+		range: [withRange],
+		time: [withRange, ['VS', [b(code), r(start)]]],
+		class: [
+			['VC', [b(code)]],
+			['V2', [b(dept), b(number)]],
+			['V1', [b(dept)]],
+		],
+	};
+	const candidates = ladders[want];
 	for (const [variant, lines] of candidates) {
 		const across =
 			lines.reduce((sum, line) => sum + thickness(line), 0) + 2 * CARD_PAD_X_VERTICAL <=
@@ -262,7 +267,7 @@ function chooseRotatedText(
 function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
 	const b = (text: string): CardLine => ({ text, bold: true });
 	const linePx = input.linePx ?? CARD_LINE_PX;
-	const rotated = chooseRotatedText(input, measure, false);
+	const rotated = chooseRotatedText(input, measure, 'class');
 	if (rotated) {
 		return rotated;
 	}
