@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef } from 'react';
 import { CheckIcon, PlusIcon } from '@heroicons/react/20/solid';
 
 import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPopOver';
-import useCalendarStore, { useTermCommittedMeetings } from '@/store/calendarSlice';
+import useCalendarStore, { addingKey, useTermCommittedMeetings } from '@/store/calendarSlice';
 import { ADDED_HOLD_MS, useJustAddedStore } from '@/store/justAddedSlice';
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import type { Course } from '@/types';
@@ -27,7 +27,12 @@ interface CalendarSearchItemProps {
 const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 	const addCourse = useCalendarStore((state) => state.addCourse);
 	// Its add is being saved (only seen when the result came without its sections)
-	const adding = useCalendarStore((state) => Boolean(state.addingCourses[course.guid]));
+	const adding = useCalendarStore((state) =>
+		Boolean(
+			state.activeCalendarName &&
+				state.addingCourses[addingKey(state.activeCalendarName, course.guid)]
+		)
+	);
 	// Just added with "+": the card stays in place for a moment (ADDED_HOLD_MS), showing "Added"
 	const held = useJustAddedStore((state) => Boolean(state.held[course.guid]));
 	const holdCard = useJustAddedStore((state) => state.hold);
