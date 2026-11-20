@@ -1,26 +1,43 @@
 // Fit-based card text: from the room a block has (duration x px per hour, lane width), the
-// richest variant that fits with the current font, in this order (from a real-render matrix):
-// A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, B/B3/N4
-// with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226". Below that,
-// for very narrow lanes, the text runs vertically (top to bottom): V2 the department and the
-// number as two columns, V1 the department alone. Text stays 11px whenever it fits; only when
-// V1 is too long at 11px does it step down 1px at a time (10, 9, 8px: `fontPx`) to the largest
-// size that fits. Below 8px, I: the department's initial at 8px. Never blank, never cut.
-// The section never shows without the class. Padding 3px/6px, tighter only when it helps.
+// richest variant that fits with the current font. What a card says, in order of importance:
+// the class (department and number, "ECO 539B"), then its full time, then the section. So the
+// candidates go: the full range with the section (A "COS 226 P01"/"10:40–12:00", A3, AW, NW:
+// the section always on the last line), the full range without it (A2, AW2, NW2), the start
+// time with and without the section (B, B3, N4, B2, NB), no time (C, D, N3, E "COS 226", F
+// "COS"/"226"). AW/NW wrap the range, N*/F stack the department over the number.
+// Lanes too narrow for any time across: rotated text (top to bottom, the first line on the
+// right, so it reads like the card turned a quarter turn), using the block's height: VR the
+// class and its range as two columns, VS the class and the start time (only when the range is
+// too long for the height), when the lane is wide enough for two columns at their normal sizes
+// (11px class, 10px time); else VC the class alone, V2 the department and the number as two
+// columns, V1 the department alone. Upright text that shows a time is kept over rotated text;
+// rotated text is used when it adds the time that upright text cannot show.
+// Text stays 11px whenever it fits; only when V1 is too long at 11px does it step down 1px at
+// a time (10, 9, 8px: `fontPx`) to the largest size that fits. Below 8px, I: the department's
+// initial at 8px. Never blank, never cut. The section never shows without the class.
+// Padding 3px/6px (rotated: 3px/1px), tighter only when it helps.
 
 export type CardVariant =
 	| 'A'
 	| 'A3'
 	| 'AW'
 	| 'NW'
+	| 'A2'
+	| 'AW2'
+	| 'NW2'
 	| 'B'
 	| 'B3'
 	| 'N4'
+	| 'B2'
+	| 'NB'
 	| 'C'
 	| 'D'
 	| 'N3'
 	| 'E'
 	| 'F'
+	| 'VR'
+	| 'VS'
+	| 'VC'
 	| 'V2'
 	| 'V1'
 	| 'I';
@@ -52,6 +69,11 @@ export const CARD_PAD_X = 6;
 export const CARD_PAD_X_NARROW = 2;
 export const CARD_PAD_Y = 3;
 export const CARD_PAD_Y_TIGHT = 1;
+/**
+ * Rotated text's side padding: the glyphs sit inside their line boxes (about 1.5px of room on
+ * each side), so 1px keeps them clear of the edge while two columns fit a 24px lane.
+ */
+export const CARD_PAD_X_VERTICAL = 1;
 /**
  * With the tight padding, the lines may be up to this much taller than the block: the glyphs
  * (10-11px text) sit inside their 11px line boxes, so two lines still read in a 23px block.
@@ -110,13 +132,22 @@ export function cardCandidates(input: CardFitInput): [CardVariant, CardLine[]][]
 	const b = (text: string): CardLine => ({ text, bold: true });
 	const r = (text: string): CardLine => ({ text, bold: false });
 	return [
+		// The full range, with the section (always last)
 		['A', [b(full), r(range)]],
-		['A3', [b(code), b(section), r(range)]],
-		['AW', [b(code), b(section), r(`${start}–`), r(end)]],
-		['NW', [b(dept), b(number), b(section), r(`${start}–`), r(end)]],
+		['A3', [b(code), r(range), b(section)]],
+		['AW', [b(code), r(`${start}–`), r(end), b(section)]],
+		['NW', [b(dept), b(number), r(`${start}–`), r(end), b(section)]],
+		// The full range without the section
+		['A2', [b(code), r(range)]],
+		['AW2', [b(code), r(`${start}–`), r(end)]],
+		['NW2', [b(dept), b(number), r(`${start}–`), r(end)]],
+		// The start time, with and without the section
 		['B', [b(full), r(start)]],
-		['B3', [b(code), b(section), r(start)]],
-		['N4', [b(dept), b(number), b(section), r(start)]],
+		['B3', [b(code), r(start), b(section)]],
+		['N4', [b(dept), b(number), r(start), b(section)]],
+		['B2', [b(code), r(start)]],
+		['NB', [b(dept), b(number), r(start)]],
+		// No time
 		['C', [b(full)]],
 		['D', [b(code), b(section)]],
 		['N3', [b(dept), b(number), b(section)]],
@@ -125,8 +156,8 @@ export function cardCandidates(input: CardFitInput): [CardVariant, CardLine[]][]
 	];
 }
 
-/** Candidates from this index on (C, D, N3, E, F) carry no time. */
-const FIRST_WITHOUT_TIME = 7;
+/** A time line is the only regular (not bold) line. */
+const hasTime = (lines: CardLine[]) => lines.some((line) => !line.bold);
 
 /** The richest card text that fits the block (see the order above). */
 export function chooseCardText(
@@ -153,10 +184,17 @@ export function chooseCardText(
 	// any text at all): e.g. a 50-min block in two lanes keeps "COS 226 P01" / its range.
 	const normal = firstFit(CARD_PAD_X);
 	let chosen = normal ? { ...normal, narrow: false } : null;
-	if (!normal || normal.index >= FIRST_WITHOUT_TIME) {
+	if (!normal || !hasTime(normal.lines)) {
 		const narrow = firstFit(CARD_PAD_X_NARROW);
 		if (narrow && (!normal || narrow.index < normal.index)) {
 			chosen = { ...narrow, narrow: true };
+		}
+	}
+	// Upright text without a time: rotated text when it can add the time (VR, VS)
+	if (!chosen || !hasTime(chosen.lines)) {
+		const rotated = chooseRotatedText(input, measure, true);
+		if (rotated) {
+			return rotated;
 		}
 	}
 	if (!chosen) {
@@ -171,21 +209,39 @@ export function chooseCardText(
 }
 
 /**
- * Too narrow for any horizontal text: vertical columns (11px thick each, as long as the
- * text). V2 "COS" | "226" when two columns fit across, else V1 "COS". When V1 is too long at
- * 11px it steps down 1px at a time to the largest size that fits (down to 8px); when even 8px
- * is too long, the department's initial at 8px (the full name is in the hover label).
+ * Rotated text (top to bottom, the first line in the rightmost column). Each column is as
+ * thick as its line: the class line 11px (`linePx`), the time line 10px (10/11 of it), plus
+ * 1px at each side; each line, plus the top and bottom padding, must fit along the height.
+ * `withTime`: only VR (class / range) and VS (class / start time); else VC (the class), V2
+ * (department / number), V1 (department). Nothing here is smaller than its normal size.
  */
-function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
+function chooseRotatedText(
+	input: CardFitInput,
+	measure: MeasureText,
+	withTime: boolean
+): CardText | null {
+	const { dept, number, start, end } = input;
+	const code = `${dept} ${number}`;
 	const b = (text: string): CardLine => ({ text, bold: true });
+	const r = (text: string): CardLine => ({ text, bold: false });
 	const linePx = input.linePx ?? CARD_LINE_PX;
-	const candidates: [CardVariant, CardLine[]][] = [
-		['V2', [b(input.dept), b(input.number)]],
-		['V1', [b(input.dept)]],
-	];
+	const thickness = (line: CardLine) =>
+		line.bold ? linePx : (linePx * CARD_TIME_FONT_PX) / CARD_LINE_PX;
+	const candidates: [CardVariant, CardLine[]][] = withTime
+		? [
+				['VR', [b(code), r(`${start}–${end}`)]],
+				['VS', [b(code), r(start)]],
+			]
+		: [
+				['VC', [b(code)]],
+				['V2', [b(dept), b(number)]],
+				['V1', [b(dept)]],
+			];
 	for (const [variant, lines] of candidates) {
+		const across =
+			lines.reduce((sum, line) => sum + thickness(line), 0) + 2 * CARD_PAD_X_VERTICAL <=
+			input.widthPx + 0.01;
 		for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
-			const across = lines.length * linePx + 2 * CARD_PAD_X_NARROW <= input.widthPx + 0.01;
 			const along = lines.every(
 				(line) => measure(line.text, line.bold) + 2 * padY <= input.heightPx + 0.5
 			);
@@ -194,11 +250,28 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 			}
 		}
 	}
+	return null;
+}
+
+/**
+ * Too narrow for any horizontal text, and no room for a rotated time: VC "COS 226" along the
+ * height, else V2 "COS" | "226" when two columns fit across, else V1 "COS". When V1 is too
+ * long at 11px it steps down 1px at a time to the largest size that fits (down to 8px); when
+ * even 8px is too long, the department's initial at 8px (the full name is in the hover label).
+ */
+function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
+	const b = (text: string): CardLine => ({ text, bold: true });
+	const linePx = input.linePx ?? CARD_LINE_PX;
+	const rotated = chooseRotatedText(input, measure, false);
+	if (rotated) {
+		return rotated;
+	}
 	// V1 smaller, 1px at a time (measured as size/11 of its 11px length, on a line that size)
 	const dept11 = measure(input.dept, true);
 	for (let fontPx = CARD_LINE_PX - 1; fontPx >= CARD_MIN_FONT_PX; fontPx--) {
 		const along = (dept11 * fontPx) / CARD_LINE_PX + 2 * CARD_PAD_Y_TIGHT <= input.heightPx + 0.5;
-		const across = (linePx * fontPx) / CARD_LINE_PX + 2 * CARD_PAD_X_NARROW <= input.widthPx + 0.01;
+		const across =
+			(linePx * fontPx) / CARD_LINE_PX + 2 * CARD_PAD_X_VERTICAL <= input.widthPx + 0.01;
 		if (along && across) {
 			return {
 				variant: 'V1',

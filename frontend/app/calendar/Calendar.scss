@@ -95,17 +95,25 @@ $course-color-transition: color 120ms ease;
 	padding-bottom: 1px;
 }
 
-// The narrowest lanes: the department (and the number) as columns of top-to-bottom text
-// (writing-mode, so the text keeps its real size and starts at the block top like the rest)
+// The narrowest lanes: rotated columns of top-to-bottom text (writing-mode, so the text keeps
+// its real size and starts at the block top like the rest). The first line is the rightmost
+// column, so the card reads like one turned a quarter turn ("ECO 539B", then its time); the
+// columns stay at the left of the block. 1px sides (CARD_PAD_X_VERTICAL).
 .calendar-card__body--vertical {
-	flex-direction: row;
+	flex-direction: row-reverse;
 	gap: 0;
+	justify-content: flex-end;
 
 	.calendar-card__line {
 		writing-mode: vertical-rl;
 		// The column is as thick as the line height (also with text-spacing overrides)
 		width: auto;
 		line-height: 11px;
+	}
+
+	// The time column: 10px text on a 10px line
+	.calendar-card__line:not(.calendar-card__line--bold) {
+		line-height: 10px;
 	}
 }
 
@@ -120,6 +128,11 @@ $course-color-transition: color 120ms ease;
 .calendar-card__body--narrow {
 	padding-right: 2px;
 	padding-left: 2px;
+}
+
+.calendar-card__body--narrow.calendar-card__body--vertical {
+	padding-right: 1px;
+	padding-left: 1px;
 }
 
 .calendar-card__line {
