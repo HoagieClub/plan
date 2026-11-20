@@ -1,8 +1,8 @@
 'use client';
 
-// Calendar zoom: "Full day" fits 8 AM-11 PM in the window (scrolling inside only on very
-// short windows, see utils/calendarZoom.ts); "Zoomed" has taller hours and scrolls inside
-// under the sticky day header. The choice is remembered in localStorage.
+// Calendar zoom: "Full day" fits 8 AM-11 PM in the window (scrolling inside only in the
+// phone/short layout, see utils/calendarZoom.ts); "Zoomed" has hours 1.5 times as tall (56px
+// at least) and scrolls inside under the sticky day header. The choice is remembered in localStorage.
 import {
 	type CSSProperties,
 	type FC,

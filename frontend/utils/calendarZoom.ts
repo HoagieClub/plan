@@ -9,7 +9,7 @@ export const HOURS_SHOWN = 15;
 export const GRID_START_MINUTES = GRID_START_HOUR * 60;
 /** The day header row above the hours (CalendarGrid): 13px day names in a 22px row. */
 export const DAY_HEADER_PX = 22;
-/** Comfortable, and Fit day on short windows: this tall per hour, scrolling inside. */
+/** Fit day on short windows: this tall per hour, scrolling inside. */
 export const COMFORTABLE_HOUR_PX = 44;
 /**
  * Fit day keeps fitting the whole day while hours are at least this tall. 22px: every window
@@ -26,6 +26,9 @@ export const SHORT_LAYOUT_QUERY = '(max-width: 639.98px), (max-height: 499.98px)
  * phone/short layout can still reach the edge (elsewhere every window fits).
  */
 export const FIT_HYSTERESIS_PX = 16;
+/** Zoomed hours are at least this tall, and ZOOMED_STEP times Full day's at the same box. */
+export const ZOOMED_MIN_HOUR_PX = 56;
+export const ZOOMED_STEP = 1.5;
 /** The calendar box never goes below this, even on a tiny window. */
 export const MIN_BOX_PX = 160;
 
@@ -42,7 +45,8 @@ export const SHORT_LAYOUT_FIT_THRESHOLD_PX = gridHeightFor(SHORT_LAYOUT_MIN_FIT_
  *   22px (26px in the phone/short layout, `shortLayout`); below that the grid switches to
  *   44px hours and scrolls inside. Coming back needs 16px more room than going
  *   (`wasScrolling`), so it doesn't flicker at the edge.
- * - Comfortable: at least 44px per hour, scrolling inside when taller than the box.
+ * - Comfortable ("Zoomed"): always a visible step up from Full day at the same box: hours of
+ *   max(56px, 1.5 x Full day's), scrolling inside.
  */
 export function zoomHeights(
 	available: number,
@@ -51,18 +55,24 @@ export function zoomHeights(
 	shortLayout = false
 ) {
 	const box = Math.max(MIN_BOX_PX, Math.floor(available));
-	const comfortable = gridHeightFor(COMFORTABLE_HOUR_PX);
 	if (zoom === 'comfortable') {
-		const grid = Math.max(box, comfortable);
+		// Full day's hour at this box (as drawn on a fresh layout, without the hysteresis)
+		const fullDay = fullDayGrid(box, false, shortLayout);
+		const hour = Math.max(ZOOMED_MIN_HOUR_PX, ZOOMED_STEP * hourOf(fullDay));
+		const grid = gridHeightFor(hour);
 		return { box, grid, scrollsInside: grid > box };
 	}
+	const grid = fullDayGrid(box, wasScrolling, shortLayout);
+	return { box, grid, scrollsInside: grid > box };
+}
+
+const hourOf = (grid: number) => (grid - DAY_HEADER_PX) / HOURS_SHOWN;
+
+/** Full day's grid height in a box: the box itself, or 44px hours when it is too short. */
+function fullDayGrid(box: number, wasScrolling: boolean, shortLayout: boolean): number {
 	const fitsFrom = shortLayout ? SHORT_LAYOUT_FIT_THRESHOLD_PX : FIT_THRESHOLD_PX;
 	const threshold = wasScrolling ? fitsFrom + FIT_HYSTERESIS_PX : fitsFrom;
-	if (box < threshold) {
-		const grid = Math.max(box, comfortable);
-		return { box, grid, scrollsInside: grid > box };
-	}
-	return { box, grid: box, scrollsInside: false };
+	return box < threshold ? Math.max(box, gridHeightFor(COMFORTABLE_HOUR_PX)) : box;
 }
 
 // Height of one grid row (GRID_MINUTES_PER_ROW minutes) in a grid of `gridPx`
