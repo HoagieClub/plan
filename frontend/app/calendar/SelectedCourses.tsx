@@ -18,7 +18,7 @@ import {
 	unresolvedCourseGuids,
 } from '@/utils/calendarConflicts';
 import { courseCode, courseLevel, getCourseLook, preferredSlot } from '@/utils/courseColors';
-import { type LastRemove, isRepeatRemove } from '@/utils/removeGuard';
+import { type LastRemove, isFollowUpClick, isRepeatRemove } from '@/utils/removeGuard';
 import {
 	LIST_MIN_PX,
 	LIST_PADDING,
@@ -91,6 +91,11 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	// row's × works at once. Undo covers a remove that was not meant.
 	const lastRemove = useRef<LastRemove | null>(null);
 	const onRemoveClick = (event: MouseEvent<HTMLButtonElement>, key: string) => {
+		// The second click of a double-click lands on the next row's ×, which moved up under the
+		// mouse when the first click removed this row: ignore it
+		if (isFollowUpClick(event.detail)) {
+			return;
+		}
 		const now = Date.now();
 		if (isRepeatRemove(lastRemove.current, key, now)) {
 			return;
