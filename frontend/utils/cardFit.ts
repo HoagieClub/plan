@@ -259,7 +259,8 @@ function fitHeader(
 			continue;
 		}
 		const headerPx = (header.length * linePx * (size + 1)) / CARD_LINE_PX;
-		const rest = { ...input, heightPx: input.heightPx - headerPx - CARD_HEADER_GAP_PX };
+		// Strict here (no 0.5px side-bearing tolerance): the class must fit under the labels
+		const rest = { ...input, heightPx: input.heightPx - headerPx - CARD_HEADER_GAP_PX - 0.5 };
 		const rotated = fitRotated(rest, measure, variant, [code]);
 		return rotated ? { ...rotated, header, headerPx: size } : null;
 	}
@@ -276,7 +277,7 @@ function fitHeader(
 function fitLetters(input: CardFitInput, measure: MeasureText): CardText | null {
 	const linePx = input.linePx ?? CARD_LINE_PX;
 	const { dept, number } = input;
-	const room = input.widthPx - 2 * CARD_PAD_X_NARROW;
+	const room = input.widthPx - 2 * CARD_PAD_X_VERTICAL;
 	for (const withNumber of [true, false]) {
 		const chars = [...(withNumber ? dept + number : dept)];
 		for (let size = CARD_LINE_PX; size >= CARD_MIN_FONT_PX; size--) {

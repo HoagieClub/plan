@@ -148,11 +148,6 @@ $course-color-transition: color 120ms ease;
 	line-height: var(--card-font-px, 9px);
 }
 
-// S (lanes under 13px): one upright letter per line, centred, the number after a 3px gap
-.calendar-card__body--letters {
-	align-items: center;
-}
-
 .calendar-card__line--gap {
 	margin-top: 3px;
 }
@@ -164,6 +159,14 @@ $course-color-transition: color 120ms ease;
 }
 
 .calendar-card__body--narrow.calendar-card__body--vertical {
+	padding-right: 1px;
+	padding-left: 1px;
+}
+
+// S (lanes under 13px): one upright letter per line, centred, the number after a 3px gap;
+// 1px sides (CARD_PAD_X_VERTICAL), after the narrow rule
+.calendar-card__body--narrow.calendar-card__body--letters {
+	align-items: center;
 	padding-right: 1px;
 	padding-left: 1px;
 }
