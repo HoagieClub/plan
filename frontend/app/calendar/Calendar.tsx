@@ -26,6 +26,7 @@ import {
 	categoryChoiceState,
 	clampGridRow,
 	categoryKey,
+	isCancelledSection,
 	meetingRoom,
 	sharedSlotKeys,
 	timeToMinutes,
@@ -157,7 +158,10 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 	// section), never on the order courses were added. Ghosts join the same layout, after
 	// the calendar's own blocks, so hovering a clashing course visibly squeezes the slot.
 	const { events, previewEvents } = useMemo(() => {
-		const visible = termEvents.filter((event) => event.isActive && isEventValid(event));
+		// A cancelled section is no option and does not meet: not drawn
+		const visible = termEvents.filter(
+			(event) => event.isActive && isEventValid(event) && !isCancelledSection(event.section)
+		);
 		const striped = stripedEventKeys(termEvents);
 		// A type with no choice (fewer than two real options among all its sections, picked or
 		// not) is drawn and treated as fixed: no press state, and a click changes nothing
