@@ -126,6 +126,8 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		setSelectedTermIdx(idx === -1 ? 0 : idx);
 	}, [terms]);
 	const [showTermDropdown, setShowTermDropdown] = useState(false);
+	// The term row's toggle, where focus goes when Escape closes the list
+	const termToggleRef = useRef<HTMLDivElement>(null);
 
 	const instanceId = useRef(Math.random());
 	const triggerRef = useRef<HTMLDivElement | null>(null);
@@ -341,7 +343,8 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		const onWindowChange = () => updatePopoverPosition();
 		const onOutsideClick = () => closePopover();
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') {
+			// An Escape already handled inside (it closed the term list) leaves the popover open
+			if (e.key === 'Escape' && !e.defaultPrevented) {
 				closePopover();
 			}
 		};
@@ -510,9 +513,20 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 
 						{/* Term row + dropdown */}
 						{selectedTerm && (
-							<div style={{ borderRadius: '6px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+							<div
+								style={{ borderRadius: '6px', border: '1px solid #e5e7eb', overflow: 'hidden' }}
+								// Escape closes only the open term list, not the whole popover
+								onKeyDown={(e) => {
+									if (e.key === 'Escape' && showTermDropdown) {
+										e.preventDefault();
+										setShowTermDropdown(false);
+										termToggleRef.current?.focus();
+									}
+								}}
+							>
 								{/* Header row — click to toggle dropdown */}
 								<div
+									ref={termToggleRef}
 									role='button'
 									tabIndex={0}
 									onClick={(e) => {
