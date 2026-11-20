@@ -36,6 +36,8 @@ interface RequirementExplanation {
 	sorted_course_list: Course[];
 	sorted_dept_sample_list: Course[];
 	marked_satisfied: boolean;
+	// A group heading's list stopped at the server's cap
+	truncated?: boolean;
 }
 
 interface Dictionary {
@@ -239,9 +241,11 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 		});
 
 		// Shown under a chip with the requirement's name; the search panel applies its filters
-		useSearchStore
-			.getState()
-			.setRequirementSearch({ name: explanationName, courses: searchResults });
+		useSearchStore.getState().setRequirementSearch({
+			name: explanationName,
+			courses: searchResults,
+			truncated: Boolean(explanation?.truncated),
+		});
 		handleCancel();
 	}, [explanation, explanationName, handleCancel]);
 

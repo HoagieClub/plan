@@ -74,3 +74,21 @@ export function withoutClashingCourses<
 	}
 	return results.filter((course) => evaluateCourseFit(course, committed).status !== 'conflicts');
 }
+
+// A requirement's "Search Courses" chip: its count, and the same as words for its tooltip and
+// accessible name. When the server cut a group heading's list short (truncated), the count says
+// so: "First 500", or "37 of first 500" once filters hide some
+export function requirementCountText(
+	shown: number,
+	listed: number,
+	truncated = false
+): { short: string; long: string } {
+	const courses = (n: number) => (n === 1 ? '1 course' : `${n} courses`);
+	if (!truncated) {
+		return { short: String(shown), long: courses(shown) };
+	}
+	if (shown === listed) {
+		return { short: `First ${listed}`, long: `first ${courses(listed)}` };
+	}
+	return { short: `${shown} of first ${listed}`, long: `${shown} of the first ${courses(listed)}` };
+}

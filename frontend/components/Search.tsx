@@ -25,6 +25,7 @@ import { distributionAreas, distributionAreasInverse } from '@/utils/distributio
 import { grading } from '@/utils/grading';
 import { levels } from '@/utils/levels';
 import { filterRequirementCourses } from '@/utils/requirementCourses';
+import { requirementCountText } from '@/utils/searchResults';
 import { hasAnyRating } from '@/utils/sortCourses';
 import { terms, termsInverse } from '@/utils/terms';
 
@@ -481,9 +482,13 @@ export const Search: FC = () => {
 		</FilterModal>
 	) : null;
 
-	// "3 courses": the requirement chip's tooltip and accessible name
-	const requirementCount =
-		searchResults.length === 1 ? '1 course' : `${searchResults.length} courses`;
+	// The requirement chip's count ("3", or "First 500" for a capped list) and its words ("3
+	// courses"), for the tooltip and accessible name
+	const requirementCount = requirementCountText(
+		searchResults.length,
+		requirementSearch?.courses.length ?? 0,
+		requirementSearch?.truncated
+	);
 
 	return (
 		<>
@@ -525,14 +530,14 @@ export const Search: FC = () => {
 						{/* "Name 3 ×": only the name is cut short; the full text is the tooltip and is read */}
 						<span
 							className='inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-full border border-slate-300 bg-slate-100 py-0.5 pl-2.5 pr-0.5 text-xs text-slate-800'
-							title={`${requirementSearch.name} · ${requirementCount}`}
+							title={`${requirementSearch.name} · ${requirementCount.long}`}
 						>
-							<span className='sr-only'>{`${requirementSearch.name}, ${requirementCount}`}</span>
+							<span className='sr-only'>{`${requirementSearch.name}, ${requirementCount.long}`}</span>
 							<span className='truncate' aria-hidden='true'>
 								{requirementSearch.name}
 							</span>
 							<span className='ml-1 shrink-0 font-semibold tabular-nums' aria-hidden='true'>
-								{searchResults.length}
+								{requirementCount.short}
 							</span>
 							<button
 								type='button'

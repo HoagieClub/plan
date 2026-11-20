@@ -9,6 +9,8 @@ import { recentSearchesActions, type RecentSearchesSlice } from './recentSearche
 export interface RequirementSearch {
 	name: string;
 	courses: Course[];
+	// The server cut the list short (a group heading's first 500 courses)
+	truncated?: boolean;
 }
 
 interface SearchStoreState extends RecentSearchesSlice {
