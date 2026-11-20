@@ -198,3 +198,27 @@ export function withoutPendingAdd(termEvents: TermEvents, addId: number): TermEv
 		Object.entries(termEvents).filter(([, event]) => event.pendingAdd !== addId)
 	);
 }
+
+/**
+ * A load's answer, plus the courses added while it was out that it does not include: its GET
+ * may have reached the server before their POST did. Their events on screen (pending, or the
+ * server's once the add answered) are kept. A course removed since is not on screen, so it
+ * does not come back.
+ */
+export function withLateAdds(
+	loaded: TermEvents,
+	shown: TermEvents,
+	lateAddGuids: ReadonlySet<string>
+): TermEvents {
+	if (lateAddGuids.size === 0) {
+		return loaded;
+	}
+	const answered = new Set(Object.values(loaded).map((event) => event.course.guid));
+	const kept: TermEvents = {};
+	for (const [key, event] of Object.entries(shown)) {
+		if (lateAddGuids.has(event.course.guid) && !answered.has(event.course.guid)) {
+			kept[key] = event;
+		}
+	}
+	return Object.keys(kept).length > 0 ? { ...loaded, ...kept } : loaded;
+}

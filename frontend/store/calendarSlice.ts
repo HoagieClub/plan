@@ -29,7 +29,12 @@ import {
 } from '@/utils/calendarConflicts';
 import type { Meeting } from '@/utils/calendarConflicts';
 import { assignCourseSlots, courseCode, type ColorableCourse } from '@/utils/courseColors';
-import { predictAddedEvents, reconcileAdd, withoutPendingAdd } from '@/utils/optimisticAdd';
+import {
+	predictAddedEvents,
+	reconcileAdd,
+	withLateAdds,
+	withoutPendingAdd,
+} from '@/utils/optimisticAdd';
 
 import { useFilterStore } from './filterSlice';
 import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
@@ -204,6 +209,10 @@ export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Pr
 // Courses being added, as `${calendar}:${guid}` (see addCourse)
 const addsInFlight = new Set<string>();
 
+// Loads still out, each with the courses added to its calendar since it started: its answer may
+// not include them (see withLateAdds)
+const loadsOut = new Set<{ name: string; lateAddGuids: Set<string> }>();
+
 // Each add has an id; its pending events carry it (pendingAdd). Writes queued behind an add
 // that failed (a pick, remove or Undo of its pending course) are not sent: the server never
 // had the course. The Undo built on a pending course is remembered, to drop it if the add fails.
@@ -355,10 +364,18 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
 		}));
 
-		// After this calendar's queued writes, so the answer includes them (a reload in the
-		// middle of a burst of clicks showed a mid-queue state)
-		await (writeQueues.get(name) ?? Promise.resolve());
-		const events = await getCalendarEvents(name, Number(semester));
+		// Adds from now on may reach the server after this load's GET (stress3 M2)
+		const load = { name, lateAddGuids: new Set<string>() };
+		loadsOut.add(load);
+		let events: Awaited<ReturnType<typeof getCalendarEvents>>;
+		try {
+			// After this calendar's queued writes, so the answer includes them (a reload in the
+			// middle of a burst of clicks showed a mid-queue state)
+			await (writeQueues.get(name) ?? Promise.resolve());
+			events = await getCalendarEvents(name, Number(semester));
+		} finally {
+			loadsOut.delete(load);
+		}
 
 		// The active calendar changed while we were fetching (also a rename back to the same
 		// name: the id differs); drop this stale response
@@ -389,7 +406,12 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		set((state) => ({
 			selectedCourses: {
 				...state.selectedCourses,
-				[semester]: eventsRecord,
+				// A course added while the load was out stays, saved or still pending
+				[semester]: withLateAdds(
+					eventsRecord,
+					state.selectedCourses[semester] ?? {},
+					load.lateAddGuids
+				),
 			},
 			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
 			eventsLoading: false,
@@ -460,6 +482,12 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			}
 			return update;
 		});
+
+		for (const load of loadsOut) {
+			if (load.name === name) {
+				load.lateAddGuids.add(course.guid);
+			}
+		}
 
 		try {
 			const addCourseResponse = await queueWrite(name, async () => {
