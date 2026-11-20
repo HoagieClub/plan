@@ -60,27 +60,29 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 							: 'Loading your calendar'
 					}
 				/>
-				{/* The count gives way (truncates, full text in its title) before the chip ever wraps */}
-				{searchFailed && !loading ? (
-					<span className='min-w-0 truncate whitespace-nowrap text-xs text-red-700'>
-						Search failed ·{' '}
-						<button
-							type='button'
-							className='font-semibold underline underline-offset-2 hover:text-red-900'
-							onClick={onRetry}
+				{/* The count gives way (truncates, full text in its title) before the chip ever wraps.
+				    One live region that stays mounted, so "Search failed" is announced like the count */}
+				<span className='flex min-w-0' aria-live='polite'>
+					{searchFailed && !loading ? (
+						<span className='min-w-0 truncate whitespace-nowrap text-xs text-red-700'>
+							Search failed ·{' '}
+							<button
+								type='button'
+								className='font-semibold underline underline-offset-2 hover:text-red-900'
+								onClick={onRetry}
+							>
+								Try again
+							</button>
+						</span>
+					) : (
+						<span
+							className='min-w-0 truncate whitespace-nowrap text-xs text-gray-600'
+							title={loading ? undefined : (countTitle ?? undefined)}
 						>
-							Try again
-						</button>
-					</span>
-				) : (
-					<span
-						className='min-w-0 truncate whitespace-nowrap text-xs text-gray-600'
-						aria-live='polite'
-						title={loading ? undefined : (countTitle ?? undefined)}
-					>
-						{loading ? 'Searching…' : countText}
-					</span>
-				)}
+							{loading ? 'Searching…' : countText}
+						</span>
+					)}
+				</span>
 			</div>
 			{fitsScheduleFilter && meta?.fitCheckFailed && (
 				// Neutral, not an error: the results are still useful, just not filtered
