@@ -1,18 +1,11 @@
 // Fit-based card text: from the room a block has (duration x px per hour, lane width), the
-// richest variant that fits with the current font. What a card says, in order of importance:
-// the class (department and number, "ECO 539B"), then its full time, then the section. So the
-// candidates go: the full range with the section (A "COS 226 P01"/"10:40–12:00", A3, AW, NW:
-// the section always on the last line), the full range without it (A2, AW2, NW2), the start
-// time with and without the section (B, B3, N4, B2, NB), no time (C, D, N3, E "COS 226", F
-// "COS"/"226"). AW/NW wrap the range, N*/F stack the department over the number.
-// Lanes too narrow for any time across: rotated text (top to bottom, the first line on the
-// right, so it reads like the card turned a quarter turn), using the block's height: VR the
-// class and its range as two columns, VS the class and the start time (only when the range is
-// too long for the height), when the lane is wide enough for two columns at their normal sizes
-// (11px class, 10px time); else VC the class alone, V2 the department and the number as two
-// columns, V1 the department alone. Upright text that shows a time is kept over rotated text;
-// upright text without a time gives way to VR (the whole time) only; VS only when no upright
-// text fits at all.
+// richest variant that fits with the current font, in this order (from a real-render matrix):
+// A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, B/B3/N4
+// with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226".
+// Only when no upright text fits (very narrow lanes): rotated text (top to bottom, the first
+// line on the right, so it reads like the card turned a quarter turn), using the block's
+// height: VR the class and its range as two columns, VS the class and the start time, VC the
+// class alone, V2 the department and the number as two columns, V1 the department alone.
 // Text stays 11px whenever it fits; only when V1 is too long at 11px does it step down 1px at
 // a time (10, 9, 8px: `fontPx`) to the largest size that fits. Below 8px, I: the department's
 // initial at 8px. Never blank, never cut. The section never shows without the class.
@@ -23,14 +16,9 @@ export type CardVariant =
 	| 'A3'
 	| 'AW'
 	| 'NW'
-	| 'A2'
-	| 'AW2'
-	| 'NW2'
 	| 'B'
 	| 'B3'
 	| 'N4'
-	| 'B2'
-	| 'NB'
 	| 'C'
 	| 'D'
 	| 'N3'
@@ -133,22 +121,13 @@ export function cardCandidates(input: CardFitInput): [CardVariant, CardLine[]][]
 	const b = (text: string): CardLine => ({ text, bold: true });
 	const r = (text: string): CardLine => ({ text, bold: false });
 	return [
-		// The full range, with the section (always last)
 		['A', [b(full), r(range)]],
-		['A3', [b(code), r(range), b(section)]],
-		['AW', [b(code), r(`${start}–`), r(end), b(section)]],
-		['NW', [b(dept), b(number), r(`${start}–`), r(end), b(section)]],
-		// The full range without the section
-		['A2', [b(code), r(range)]],
-		['AW2', [b(code), r(`${start}–`), r(end)]],
-		['NW2', [b(dept), b(number), r(`${start}–`), r(end)]],
-		// The start time, with and without the section
+		['A3', [b(code), b(section), r(range)]],
+		['AW', [b(code), b(section), r(`${start}–`), r(end)]],
+		['NW', [b(dept), b(number), b(section), r(`${start}–`), r(end)]],
 		['B', [b(full), r(start)]],
-		['B3', [b(code), r(start), b(section)]],
-		['N4', [b(dept), b(number), r(start), b(section)]],
-		['B2', [b(code), r(start)]],
-		['NB', [b(dept), b(number), r(start)]],
-		// No time
+		['B3', [b(code), b(section), r(start)]],
+		['N4', [b(dept), b(number), b(section), r(start)]],
 		['C', [b(full)]],
 		['D', [b(code), b(section)]],
 		['N3', [b(dept), b(number), b(section)]],
@@ -159,13 +138,6 @@ export function cardCandidates(input: CardFitInput): [CardVariant, CardLine[]][]
 
 /** A time line is the only regular (not bold) line. */
 const hasTime = (lines: CardLine[]) => lines.some((line) => !line.bold);
-/** 0 no time, 1 the start time, 2 the full range (on one line or wrapped). */
-const timeLevel = (lines: CardLine[]) => {
-	if (lines.some((line) => !line.bold && line.text.includes('–'))) {
-		return 2;
-	}
-	return hasTime(lines) ? 1 : 0;
-};
 
 /** The richest card text that fits the block (see the order above). */
 export function chooseCardText(
@@ -188,30 +160,14 @@ export function chooseCardText(
 		}
 		return null;
 	};
-	// Normal side padding first. The narrow 2px sides only when that gains time (a time line
-	// where there was none, or the full range where there was only the start), or any text at
-	// all: e.g. a 50-min block in two lanes keeps "COS 226 P01" / its range.
+	// Normal side padding first. The narrow 2px sides only when that gains a time line (or
+	// any text at all): e.g. a 50-min block in two lanes keeps "COS 226 P01" / its range.
 	const normal = firstFit(CARD_PAD_X);
 	let chosen = normal ? { ...normal, narrow: false } : null;
-	if (!normal || timeLevel(normal.lines) < 2) {
+	if (!normal || !hasTime(normal.lines)) {
 		const narrow = firstFit(CARD_PAD_X_NARROW);
-		const gains =
-			narrow &&
-			(!normal ||
-				(timeLevel(normal.lines) === 0
-					? narrow.index < normal.index
-					: timeLevel(narrow.lines) > timeLevel(normal.lines)));
-		if (narrow && gains) {
+		if (narrow && (!normal || narrow.index < normal.index)) {
 			chosen = { ...narrow, narrow: true };
-		}
-	}
-	// Upright text without a time: rotated text when it can add the whole time (VR). The start
-	// time alone (VS) is not worth turning readable upright text on its side: only when no
-	// upright text fits at all.
-	if (!chosen || !hasTime(chosen.lines)) {
-		const rotated = chooseRotatedText(input, measure, chosen ? 'range' : 'time');
-		if (rotated) {
-			return rotated;
 		}
 	}
 	if (!chosen) {
@@ -283,7 +239,8 @@ function chooseRotatedText(
 function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText {
 	const b = (text: string): CardLine => ({ text, bold: true });
 	const linePx = input.linePx ?? CARD_LINE_PX;
-	const rotated = chooseRotatedText(input, measure, 'class');
+	const rotated =
+		chooseRotatedText(input, measure, 'time') ?? chooseRotatedText(input, measure, 'class');
 	if (rotated) {
 		return rotated;
 	}
