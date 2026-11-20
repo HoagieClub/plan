@@ -74,6 +74,20 @@ interface SelectedCoursesProps {
 	headerAction?: ReactNode;
 }
 
+/**
+ * The Details button's name: what the row shows (code, sections, title), and that a section is
+ * still to pick, so the name says what the stripes do.
+ */
+export function selectedCourseDetailsLabel(
+	code: string,
+	sections: string | undefined,
+	title: string,
+	unresolved: boolean
+): string {
+	const shown = sections ? `${code} ${sections}` : code;
+	return `Details for ${shown}, ${title}${unresolved ? ', pick a section' : ''}`;
+}
+
 // Selected courses as mini grid cards, with a resizable divider below (bars and divider adapted from PR #501, DEV-728, by Hannah Choi)
 export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const { termFilter } = useFilterStore((state) => state);
@@ -363,7 +377,12 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 											<button
 												type='button'
 												className={`${styles.barText} ${styles.detailsButton}`}
-												aria-label={`Details for ${code}, ${course.course.title}`}
+												aria-label={selectedCourseDetailsLabel(
+													code,
+													sections,
+													course.course.title,
+													unresolved
+												)}
 											>
 												<span className={styles.barCode}>
 													{code}
@@ -375,7 +394,6 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 											</button>
 										</InfoComponentPopOver>
 									</div>
-									{unresolved && <span className='sr-only'>Pick a section</span>}
 									<button
 										type='button'
 										className={styles.removeButton}
