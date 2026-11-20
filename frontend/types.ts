@@ -166,6 +166,8 @@ export type CalendarEvent = {
 	detailLabel?: string[];
 	// Chosen section sharing its slot
 	chosenInSharedSlot?: boolean;
+	// Set while the course's add is being saved: the id of that add (utils/optimisticAdd.ts)
+	pendingAdd?: number;
 
 	// Defined fields
 	isActive: boolean;
@@ -228,12 +230,15 @@ export type Section = {
 };
 
 // Slim section shape returned by search (CourseSearchSerializer), limited to the course's term
+// (status, room and building_name: from the backend that sends them, for the instant add)
 export type SearchSection = Pick<Section, 'id' | 'class_type' | 'class_section'> & {
 	status?: string | null;
 	class_meetings: {
 		days: string;
 		start_time: string | null;
 		end_time: string | null;
+		room?: string | null;
+		building_name?: string | null;
 	}[];
 };
 

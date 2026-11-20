@@ -29,6 +29,7 @@ import {
 } from '@/utils/calendarConflicts';
 import type { Meeting } from '@/utils/calendarConflicts';
 import { assignCourseSlots, courseCode, type ColorableCourse } from '@/utils/courseColors';
+import { predictAddedEvents, reconcileAdd, withoutPendingAdd } from '@/utils/optimisticAdd';
 
 import { useFilterStore } from './filterSlice';
 import { computeAddRecentSearch, type RecentSearchesSlice } from './recentSearchesSlice';
@@ -73,12 +74,17 @@ interface CalendarStore extends RecentSearchesSlice {
 	// fromKeyboard: the remove was a keyboard press, so the Undo button takes focus (`at`: when)
 	undo: { message: string; run: () => void; fromKeyboard?: boolean; at?: number } | null;
 	clearUndo: () => void;
+	// Courses (guid) whose add is being saved: the "+" of a result shown without its sections
+	// waits on this
+	addingCourses: Record<string, true>;
 
 	// Loads courses for a given semester. keepShown: a reload of the calendar on screen keeps its
 	// events until the answer comes (after a failed save, no blank flash)
 	loadCourses: (semester: string, options?: { keepShown?: boolean }) => Promise<void>;
 	setCalendarSearchResults: (results: Course[]) => void; // Sets search results
-	addCourse: (course: Course) => Promise<void>; // Fetches course details and adds all candidate sections to selectedCourses
+	// Adds all of a course's sections. Shown at once (pending) when the search result has its
+	// sections, then swapped for the server's events; resolves once the save is done
+	addCourse: (course: Course) => Promise<void>;
 	removeCourse: (sectionKey: string, options?: { fromKeyboard?: boolean }) => void; // Removes all instances of a course from selectedCourses and selectedSections
 	// Activates a selected section (`undoable: false` for the undo itself)
 	// fromKeyboard: picked with Enter or Space, so the Undo button takes focus
@@ -198,6 +204,14 @@ export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Pr
 // Courses being added, as `${calendar}:${guid}` (see addCourse)
 const addsInFlight = new Set<string>();
 
+// Each add has an id; its pending events carry it (pendingAdd). Writes queued behind an add
+// that failed (a pick, remove or Undo of its pending course) are not sent: the server never
+// had the course. The Undo built on a pending course is remembered, to drop it if the add fails.
+let nextAddId = 1;
+const failedAdds = new Set<number>();
+const undoAddIds = new WeakMap<object, number>();
+const addFailed = (addId: number | undefined) => addId !== undefined && failedAdds.has(addId);
+
 // Failed section saves per calendar: a section click queued before a failure is not sent
 const sectionSaveFailures = new Map<string, number>();
 class SkippedWrite extends Error {}
@@ -258,7 +272,14 @@ function restoreCourse(
 			[term]: { ...(state.selectedCourses[term] ?? {}), ...events },
 		},
 	}));
-	queueWrite(name, () => bulkAddCalendarEventsToCalendar(name, Number(term), Object.values(events)))
+	// A course removed while its add was pending: not sent if that add failed (its failure
+	// already took the course away)
+	const addId = Object.values(events).find((event) => event.pendingAdd !== undefined)?.pendingAdd;
+	queueWrite(name, () =>
+		addFailed(addId)
+			? Promise.reject(new SkippedWrite())
+			: bulkAddCalendarEventsToCalendar(name, Number(term), Object.values(events))
+	)
 		.then((saved) => {
 			if (!saved) {
 				throw new Error('restore failed');
@@ -279,7 +300,10 @@ function restoreCourse(
 				},
 			}));
 		})
-		.catch(() => {
+		.catch((reason: unknown) => {
+			if (reason instanceof SkippedWrite) {
+				return;
+			}
 			const saveError = saveErrorFor('undo the removal', takeLastFailure());
 			// What the server has now is unknown (the bulk add may have half-run): reload it
 			if (get().activeCalendarName === name) {
@@ -304,6 +328,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 	eventsLoading: false,
 	undo: null,
 	clearUndo: () => set({ undo: null }),
+	addingCourses: {},
 	clearRecentSearches: () => set({ recentSearches: [] }),
 	addRecentSearch: (query) =>
 		set((state) => ({ recentSearches: computeAddRecentSearch(state.recentSearches, query) })),
@@ -407,14 +432,44 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			return;
 		}
 		addsInFlight.add(addKey);
+		const addId = nextAddId++;
+		// The course's events as the server will create them, drawn at once as pending (null:
+		// the result lacks data for an exact drawing, so the "+" shows it is waiting instead)
+		const predicted = predictAddedEvents(course);
+		const optimisticId = predicted ? addId : null;
 		// An undo from before this add would act on a calendar that has changed since. `loading`
 		// is the search's ("Searching…"), so an add leaves it alone
-		set({ error: null, undo: null });
+		set((state) => {
+			const update: Partial<CalendarStore> = {
+				error: null,
+				undo: null,
+				addingCourses: { ...state.addingCourses, [course.guid]: true },
+			};
+			if (predicted) {
+				const pending: Record<string, OldCalendarEvent> = {};
+				for (const event of predicted) {
+					const transformed = transformToOldCalendarEvent(event);
+					if (!(transformed.key in pending)) {
+						pending[transformed.key] = { ...transformed, eventId: undefined, pendingAdd: addId };
+					}
+				}
+				update.selectedCourses = {
+					...state.selectedCourses,
+					[term]: { ...(state.selectedCourses[term] ?? {}), ...pending },
+				};
+			}
+			return update;
+		});
 
 		try {
-			const addCourseResponse = await queueWrite(name, () =>
-				addCourseToCalendar(name, Number(term), course.guid)
-			);
+			const addCourseResponse = await queueWrite(name, async () => {
+				const answer = await addCourseToCalendar(name, Number(term), course.guid);
+				// Marked before the next queued write starts, so writes built on it are skipped
+				if (!answer) {
+					failedAdds.add(addId);
+				}
+				return answer;
+			});
 			if (!addCourseResponse) {
 				throw new Error('Failed to add course to calendar');
 			}
@@ -424,25 +479,35 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				return;
 			}
 
-			const newEvents: Record<string, OldCalendarEvent> = {};
-			for (const event of addCourseResponse) {
-				const transformed = transformToOldCalendarEvent(event);
-				newEvents[transformed.key] = transformed;
-			}
-
+			const serverEvents = addCourseResponse.map(transformToOldCalendarEvent);
 			set((state) => ({
 				selectedCourses: {
 					...state.selectedCourses,
-					[term]: { ...(state.selectedCourses[term] ?? {}), ...newEvents },
+					[term]: reconcileAdd(state.selectedCourses[term] ?? {}, optimisticId, serverEvents),
 				},
 			}));
 		} catch {
+			failedAdds.add(addId);
+			// Take the pending course away again, with any Undo built on it
+			if (get().activeCalendarName === name) {
+				set((state) => ({
+					selectedCourses: {
+						...state.selectedCourses,
+						[term]: withoutPendingAdd(state.selectedCourses[term] ?? {}, addId),
+					},
+					undo: state.undo && undoAddIds.get(state.undo) === addId ? null : state.undo,
+				}));
+			}
 			set({
 				error: 'Failed to add course. Please try again.',
 				saveError: saveErrorFor(`add ${courseCode(course)}`, takeLastFailure()),
 			});
 		} finally {
 			addsInFlight.delete(addKey);
+			set((state) => {
+				const { [course.guid]: _done, ...rest } = state.addingCourses;
+				return { addingCourses: rest };
+			});
 		}
 	},
 
@@ -560,6 +625,9 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				fromKeyboard,
 				at: Date.now(),
 			};
+			if (clickedSection.pendingAdd !== undefined) {
+				undoAddIds.set(undo, clickedSection.pendingAdd);
+			}
 			set({ undo });
 		}
 
@@ -578,8 +646,10 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		// The server inverts a section relative to what it has, so a click queued behind a failed
 		// one would be applied to a state the user never saw: it is not sent (see below)
 		const failuresAtClick = sectionSaveFailures.get(name) ?? 0;
+		// A pick on a course whose add then failed is not sent either (its failure took it away)
+		const addId = clickedSection.pendingAdd;
 		queueWrite(name, () =>
-			(sectionSaveFailures.get(name) ?? 0) === failuresAtClick
+			(sectionSaveFailures.get(name) ?? 0) === failuresAtClick && !addFailed(addId)
 				? invertSectionInCalendar(name, Number(term), guid, classSection, !clickedSection.isChosen)
 				: Promise.reject(new SkippedWrite())
 		).catch((reason: unknown) => {
@@ -663,29 +733,39 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			fromKeyboard,
 			at: Date.now(),
 		};
+		// Removed while its add is pending: the DELETE goes after the add (queue order), and is
+		// not sent if the add failed
+		const addId = Object.values(removedEvents).find(
+			(event) => event.pendingAdd !== undefined
+		)?.pendingAdd;
+		if (addId !== undefined) {
+			undoAddIds.set(undo, addId);
+		}
 		set({ undo });
 
 		// Persist to DB in background, in order with this calendar's other writes
-		queueWrite(name, () => deleteCourseFromCalendar(name, Number(term), courseToRemove)).catch(
-			(reason: unknown) => {
-				const saveError = saveErrorFor(`remove ${removedCode}`, failureOf(reason));
-				// Only roll back if the user is still on the same calendar
-				if (get().activeCalendarName !== name) {
-					set({ saveError });
-					return;
-				}
-				// The course is back, so its "Removed" undo has nothing left to undo
-				set((state) => ({
-					selectedCourses: {
-						...state.selectedCourses,
-						[term]: { ...(state.selectedCourses[term] ?? {}), ...removedEvents },
-					},
-					undo: state.undo === undo ? null : state.undo,
-					error: 'Failed to remove course',
-					saveError,
-				}));
+		queueWrite(name, () =>
+			addFailed(addId)
+				? Promise.resolve()
+				: deleteCourseFromCalendar(name, Number(term), courseToRemove)
+		).catch((reason: unknown) => {
+			const saveError = saveErrorFor(`remove ${removedCode}`, failureOf(reason));
+			// Only roll back if the user is still on the same calendar
+			if (get().activeCalendarName !== name) {
+				set({ saveError });
+				return;
 			}
-		);
+			// The course is back, so its "Removed" undo has nothing left to undo
+			set((state) => ({
+				selectedCourses: {
+					...state.selectedCourses,
+					[term]: { ...(state.selectedCourses[term] ?? {}), ...removedEvents },
+				},
+				undo: state.undo === undo ? null : state.undo,
+				error: 'Failed to remove course',
+				saveError,
+			}));
+		});
 	},
 
 	// Getters
