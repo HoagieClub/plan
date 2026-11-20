@@ -8,6 +8,35 @@ export function calendarNameLength(name: string): number {
 	return [...name].length;
 }
 
+/**
+ * The typed name cut to CALENDAR_NAME_MAX characters as the server counts them (code points),
+ * keeping whole characters as people see them: an emoji built from several code points (a
+ * family, a flag) is kept whole or left out, never split. The field has no maxLength, which
+ * counts UTF-16 units (two for most emoji).
+ */
+export function limitCalendarName(raw: string): string {
+	if (calendarNameLength(raw) <= CALENDAR_NAME_MAX) {
+		return raw;
+	}
+	const graphemes =
+		typeof Intl !== 'undefined' && 'Segmenter' in Intl
+			? Array.from(
+					new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(raw),
+					(part) => part.segment
+				)
+			: [...raw];
+	let kept = '';
+	let length = 0;
+	for (const grapheme of graphemes) {
+		length += calendarNameLength(grapheme);
+		if (length > CALENDAR_NAME_MAX) {
+			break;
+		}
+		kept += grapheme;
+	}
+	return kept;
+}
+
 export function checkCalendarName(raw: string): CalendarNameCheck {
 	const name = raw.trim();
 	if (!name) {

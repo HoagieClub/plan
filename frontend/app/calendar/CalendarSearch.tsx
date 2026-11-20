@@ -35,6 +35,7 @@ import {
 	calendarNameLength,
 	checkCalendarName,
 	getUniqueCopyName,
+	limitCalendarName,
 } from '@/utils/calendarName';
 import { distributionAreas } from '@/utils/distributionAreas';
 import { grading } from '@/utils/grading';
@@ -117,12 +118,15 @@ function rememberActiveCalendar(term: string, name: string) {
 
 // Live name counter (CALENDAR_NAME_MAX at most, in characters as the server counts them: an emoji
 // is one) and the reason a name can't be used
-// Typing past the limit is ignored by the field, so say why once the counter is full
+// Typing past the limit is cut off (limitCalendarName), so say why once the counter is full
 const CalendarNameHint: FC<{ name: string; error: string | null }> = ({ name, error }) => (
 	<div id='calendar-name-hint' className='-mt-2 flex justify-between gap-2 px-3 text-xs'>
 		<span className={error ? 'text-red-700' : 'text-gray-600'} aria-live='polite'>
 			{name.length > 0
-				? (error ?? (name.length >= CALENDAR_NAME_MAX ? `${CALENDAR_NAME_MAX} characters max` : ''))
+				? (error ??
+					(calendarNameLength(name) >= CALENDAR_NAME_MAX
+						? `${CALENDAR_NAME_MAX} characters max`
+						: ''))
 				: ''}
 		</span>
 		<span className='tabular-nums text-gray-500'>
@@ -913,7 +917,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							type='text'
 							value={newScheduleName}
 							onChange={(e) => {
-								setNewScheduleName(e.target.value);
+								setNewScheduleName(limitCalendarName(e.target.value));
 							}}
 							onKeyDown={(e) => {
 								// Enter creates, as the Create button would
@@ -924,7 +928,6 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							}}
 							id='calendar-name-input'
 							placeholder='New Calendar'
-							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
 							// Invalid only once something was typed (an empty new field is not an error yet)
 							aria-invalid={newScheduleName !== '' && !nameOk}
@@ -987,7 +990,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							type='text'
 							value={newScheduleName}
 							onChange={(e) => {
-								setNewScheduleName(e.target.value);
+								setNewScheduleName(limitCalendarName(e.target.value));
 							}}
 							// Not editable while the delete confirm asks (Tab stays in the confirm)
 							inert={confirmingDelete || undefined}
@@ -1000,7 +1003,6 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							}}
 							id='calendar-name-input'
 							placeholder='New Calendar'
-							maxLength={CALENDAR_NAME_MAX}
 							aria-describedby='calendar-name-hint'
 							// Invalid only once something was typed (an empty new field is not an error yet)
 							aria-invalid={newScheduleName !== '' && !nameOk}
