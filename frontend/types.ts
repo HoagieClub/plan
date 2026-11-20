@@ -168,6 +168,9 @@ export type CalendarEvent = {
 	chosenInSharedSlot?: boolean;
 	// Set while the course's add is being saved: the id of that add (utils/optimisticAdd.ts)
 	pendingAdd?: number;
+	// Set when Undo put the course back after a remove: its row order from before (the server
+	// gave it new, higher ids), so Selected Courses shows it where it was, not at the end
+	rowOrder?: number;
 
 	// Defined fields
 	isActive: boolean;

@@ -109,7 +109,8 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const clearHighlightedCourse = useCalendarStore((state) => state.clearHighlightedCourse);
 
 	// One row per course, in add order (its lowest event id, the order colors use), so a reload
-	// or a duplicated calendar lists the courses the same way
+	// or a duplicated calendar lists the courses the same way. A course put back by Undo keeps
+	// the row it had (rowOrder), not the end its new ids would give it.
 	const uniqueCourses = useMemo(() => {
 		const firstEvent = new Map<string, (typeof selectedCourses)[number]>();
 		const addOrder = new Map<string, number>();
@@ -118,7 +119,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 			if (!firstEvent.has(guid)) {
 				firstEvent.set(guid, event);
 			}
-			const id = event.eventId ?? Number.POSITIVE_INFINITY;
+			const id = event.rowOrder ?? event.eventId ?? Number.POSITIVE_INFINITY;
 			addOrder.set(guid, Math.min(addOrder.get(guid) ?? Number.POSITIVE_INFINITY, id));
 		}
 		// Stable: courses without ids (not saved yet) keep their place among themselves, last

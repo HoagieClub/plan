@@ -255,6 +255,18 @@ export function hasPendingWrites(): boolean {
 }
 let pendingWrites = 0;
 
+// A course put back by Undo keeps its old row in Selected Courses: its order from before the
+// remove, by `${calendarId}:${guid}`, for loads of that calendar later in this visit
+const restoredRowOrders = new Map<string, number>();
+
+/** A course's row order: the lowest of its events' (rowOrder, else database id). */
+function rowOrderOf(events: readonly OldCalendarEvent[]): number | undefined {
+	const orders = events
+		.map((event) => event.rowOrder ?? event.eventId)
+		.filter((order): order is number => order !== undefined);
+	return orders.length > 0 ? Math.min(...orders) : undefined;
+}
+
 // Undo a remove: put the course's events back exactly (sections, picks, hidden options)
 function restoreCourse(
 	get: () => CalendarStore,
@@ -281,6 +293,9 @@ function restoreCourse(
 			[term]: { ...(state.selectedCourses[term] ?? {}), ...events },
 		},
 	}));
+	// Its row from before the remove, kept when the server's new ids come back
+	const calendarId = get().activeCalendarId;
+	const rowOrder = rowOrderOf(Object.values(events));
 	// A course removed while its add was pending: not sent if that add failed (its failure
 	// already took the course away)
 	const addId = Object.values(events).find((event) => event.pendingAdd !== undefined)?.pendingAdd;
@@ -296,11 +311,15 @@ function restoreCourse(
 			if (get().activeCalendarName !== name) {
 				return;
 			}
-			// The server gives the events new ids: swap them in
+			// The server gives the events new ids: swap them in, at the course's old row
 			const restored: Record<string, OldCalendarEvent> = {};
 			for (const event of saved) {
 				const transformed = transformToOldCalendarEvent(event);
-				restored[transformed.key] = transformed;
+				restored[transformed.key] =
+					rowOrder === undefined ? transformed : { ...transformed, rowOrder };
+			}
+			if (rowOrder !== undefined && saved.length > 0) {
+				restoredRowOrders.set(`${calendarId}:${saved[0].course.guid}`, rowOrder);
 			}
 			set((state) => ({
 				selectedCourses: {
@@ -401,7 +420,10 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		const eventsRecord: Record<string, OldCalendarEvent> = {};
 		for (const event of events) {
 			const transformed = transformToOldCalendarEvent(event);
-			eventsRecord[transformed.key] = transformed;
+			// A course put back by Undo earlier in this visit keeps its old row
+			const rowOrder = restoredRowOrders.get(`${calendarId}:${event.course.guid}`);
+			eventsRecord[transformed.key] =
+				rowOrder === undefined ? transformed : { ...transformed, rowOrder };
 		}
 		set((state) => ({
 			selectedCourses: {
@@ -726,6 +748,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			return;
 		}
 		const removedCode = courseCode(termCourses[sectionKey].course);
+		// Its Undo carries the row order on the events; a later "+" starts a new row at the end
+		restoredRowOrders.delete(`${currentState.activeCalendarId}:${courseToRemove}`);
 
 		// Capture the events being removed for rollback
 		const removedEvents: Record<string, OldCalendarEvent> = {};
