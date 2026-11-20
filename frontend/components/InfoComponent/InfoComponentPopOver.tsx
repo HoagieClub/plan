@@ -1,4 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
+import React, {
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type CSSProperties,
+	type FC,
+	type ReactNode,
+} from 'react';
 
 import { Tooltip } from '@mui/joy';
 import { CircularProgress, Rating } from '@mui/material';
@@ -13,7 +21,8 @@ import { GradingBreakdown } from '@/components/ui/GradingBreakdown';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import SemesterTag, { SemesterType } from '@/components/ui/SemesterTag';
 import { getAuditColor, getAuditTag } from '@/utils/auditTag';
-import { getCourseLook, preferredSlot } from '@/utils/courseColors';
+import { getCourseLook } from '@/utils/courseColors';
+import { getDepartmentGradient } from '@/utils/departmentColors';
 import { distributionAreasInverse } from '@/utils/distributionAreas';
 import { getDistributionColors } from '@/utils/distributionColors';
 import { pickGradingTermIndex } from '@/utils/gradingFallback';
@@ -75,11 +84,19 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 }) => {
 	const dept = deptProp ?? value.split(' ')[0];
 	const coursenum = coursenumProp ?? value.split(' ')[1];
-	// Header chip in the course's own color (the same palette as its cards and chips)
-	const headerLook = getCourseLook(colorSlot ?? preferredSlot(`${dept} ${coursenum}`), {
-		level: 4,
-		angle: 180,
-	});
+	// Header chip in the same colors as the card or chip that opened it: the calendar's
+	// per-course palette, or (dashboard) the department gradient with white text, as on preview
+	const headerLook: CSSProperties =
+		colorSlot === undefined
+			? {
+					backgroundImage: getDepartmentGradient(dept, 180),
+					color: 'white',
+					boxShadow: '0 0 0 1px rgba(63,63,68,0.05), 0 1px 3px 0 rgba(34,33,81,0.15)',
+				}
+			: {
+					...getCourseLook(colorSlot, { level: 4, angle: 180 }),
+					boxShadow: 'inset 0 0 0 1px var(--course-border), 0 1px 3px 0 rgba(34,33,81,0.15)',
+				};
 
 	const [showPopover, setShowPopover] = useState(false);
 	const [isVisible, setIsVisible] = useState(false);
@@ -407,7 +424,6 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 										fontWeight: 600,
 										fontSize: '1.1rem',
 										width: 'fit-content',
-										boxShadow: '0 0 0 1px rgba(63,63,68,0.05), 0 1px 3px 0 rgba(34,33,81,0.15)',
 									}}
 								>
 									{value}
