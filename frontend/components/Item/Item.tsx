@@ -17,9 +17,6 @@ export type Props = {
 	dragOverlay?: boolean;
 	color_primary?: string;
 	color_secondary?: string;
-	// Text and outline colors for course chips (default: white text, no outline)
-	color_text?: string;
-	color_border?: string;
 	disabled?: boolean;
 	dragging?: boolean;
 	handle?: boolean;
@@ -46,8 +43,6 @@ export const Item = memo(
 			{
 				color_primary,
 				color_secondary,
-				color_text,
-				color_border,
 				course,
 				dragOverlay,
 				dragging,
@@ -106,8 +101,6 @@ export const Item = memo(
 							'--index': index,
 							'--color_primary': color_primary,
 							'--color_secondary': color_secondary,
-							'--color_text': color_text,
-							'--color_border': color_border,
 						} as CSSProperties
 					}
 					ref={ref}

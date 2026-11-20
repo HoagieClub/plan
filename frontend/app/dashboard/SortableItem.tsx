@@ -7,13 +7,7 @@ import { DashboardSearchItem } from '@/components/DashboardSearchItem';
 import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPopOver';
 import { Item } from '@/components/Item';
 import type { Course } from '@/types';
-import {
-	courseCode,
-	getChipBorder,
-	getChipInk,
-	getPrimaryColor,
-	getSecondaryColor,
-} from '@/utils/courseColors';
+import { courseCode, getPrimaryColor, getSecondaryColor } from '@/utils/courseColors';
 
 import { SEARCH_RESULTS_ID } from './constants';
 
@@ -82,8 +76,6 @@ export function SortableItem({
 						wrapperStyle={{ ...wrapperStyle({ index }), width: '100%' }}
 						color_primary={getPrimaryColor(cleanId, code)}
 						color_secondary={getSecondaryColor(cleanId, code)}
-						color_text={getChipInk(cleanId, code)}
-						color_border={getChipBorder(cleanId, code)}
 						transition={transition}
 						transform={transform}
 						fadeIn={mountedWhileDragging}
@@ -109,8 +101,6 @@ export function SortableItem({
 			wrapperStyle={wrapperStyle({ index })}
 			color_primary={getPrimaryColor(id, code)}
 			color_secondary={getSecondaryColor(id, code)}
-			color_text={getChipInk(id, code)}
-			color_border={getChipBorder(id, code)}
 			transition={transition}
 			transform={transform}
 			fadeIn={mountedWhileDragging}

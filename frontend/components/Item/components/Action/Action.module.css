@@ -9,7 +9,7 @@
 	display: block;
 	margin: auto;
 	overflow: visible;
-	fill: var(--color_text, #ffffff); /* Base color of handle and remove button */
+	fill: #ffffff; /* Base color of handle and remove button */
 }
 
 @media (hover: hover) {
@@ -18,7 +18,7 @@
 	}
 
 	.Action:hover svg {
-		fill: var(--color_text, #ffffff); /* The fill of handle and remove button on hover */
+		fill: #ffffff; /* The fill of handle and remove button on hover. This corresponds to tailwind gray-500 */
 	}
 }
 
@@ -27,7 +27,7 @@
 }
 
 .Action:active svg {
-	fill: var(--color_text, #ffffff); /* The fill of handle and remove button "ghost" when dragging */
+	fill: #ffffff; /* The fill of handle and remove button "ghost" when dragging */
 }
 
 .Action:focus-visible {
