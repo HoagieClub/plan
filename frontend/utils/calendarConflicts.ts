@@ -333,8 +333,9 @@ export function blockDetailLabel(
 	let state = '';
 	let chosenLine: string | null = null;
 	const { singleOption } = categoryChoiceState(courseEvents);
-	// An unchosen only option is drawn solid and already committed: no "click to choose" for it
-	const onlyOption = !event.isChosen && singleOption.has(categoryKey(event));
+	// A type with no choice is drawn solid and already committed: no "click to choose" and no
+	// "Selected" for it, even if an old click left it chosen
+	const onlyOption = singleOption.has(categoryKey(event));
 	if (event.needsChoice && !onlyOption) {
 		state = event.isChosen ? 'Selected' : 'option, click to choose';
 		if (!event.isChosen) {
