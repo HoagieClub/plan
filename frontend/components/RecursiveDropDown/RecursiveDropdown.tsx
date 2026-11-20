@@ -599,7 +599,8 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 							aria-label={`Details for ${key}`}
 							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
 						>
-							<Typography component='span' style={{ fontWeight: 500 }}>
+							{/* 16px, as on preview (the theme's body text is 14px) */}
+							<Typography component='span' style={{ fontWeight: 500, fontSize: '1rem' }}>
 								{key}
 							</Typography>
 						</button>
