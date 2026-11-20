@@ -155,6 +155,16 @@ export const DASHBOARD_FILTER_PERSIST_OPTIONS: typeof FILTER_PERSIST_OPTIONS = {
 	})),
 	// Read once the account is known (components/Search.tsx), not at load
 	skipHydration: true,
+	// Merged into empty filters, not the current ones: when another account signs in within the
+	// same page and has nothing saved, it starts empty instead of keeping the last account's
+	merge: (persisted, current) =>
+		mergePersistedFilters(persisted, {
+			...current,
+			termFilter: '',
+			distributionFilters: [],
+			levelFilter: [],
+			gradingFilter: [],
+		}),
 };
 
 export const useDashboardFilterStore = create<FilterState>()(
