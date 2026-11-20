@@ -32,7 +32,7 @@ import { assignCourseSlots, courseCode, type ColorableCourse } from '@/utils/cou
 import {
 	predictAddedEvents,
 	reconcileAdd,
-	withLateAdds,
+	withLateWrites,
 	withoutPendingAdd,
 } from '@/utils/optimisticAdd';
 
@@ -216,9 +216,17 @@ const addsInFlight = new Set<string>();
 /** The key of a course's add on one calendar (addingCourses, and the one-add-at-a-time guard). */
 export const addingKey = (calendarName: string, guid: string) => `${calendarName}:${guid}`;
 
-// Loads still out, each with the courses added to its calendar (by id) since it started: its
-// answer may not include them (see withLateAdds)
-const loadsOut = new Set<{ calendarId: string; lateAddGuids: Set<string> }>();
+// Loads still out, each with the courses written on its calendar (by id) since it started: its
+// answer may not show those writes (see withLateWrites)
+const loadsOut = new Set<{ calendarId: string; lateGuids: Set<string> }>();
+// A write to a course is about to be queued: loads already out answer from before it
+function noteLateWrite(calendarId: string, guid: string) {
+	for (const load of loadsOut) {
+		if (load.calendarId === calendarId) {
+			load.lateGuids.add(guid);
+		}
+	}
+}
 
 // Each add has an id; its pending events carry it (pendingAdd). Writes queued behind an add
 // that failed (a pick, remove or Undo of its pending course) are not sent: the server never
@@ -307,6 +315,10 @@ function restoreCourse(
 	// A course removed while its add was pending: not sent if that add failed (its failure
 	// already took the course away)
 	const addId = Object.values(events).find((event) => event.pendingAdd !== undefined)?.pendingAdd;
+	const restoredGuid = Object.values(events)[0]?.course.guid;
+	if (restoredGuid) {
+		noteLateWrite(calendarId, restoredGuid);
+	}
 	queueWrite(calendarId, () =>
 		addFailed(addId)
 			? Promise.reject(new SkippedWrite())
@@ -392,7 +404,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}));
 
 		// Adds from now on may reach the server after this load's GET (stress3 M2)
-		const load = { calendarId, lateAddGuids: new Set<string>() };
+		const load = { calendarId, lateGuids: new Set<string>() };
 		loadsOut.add(load);
 		let events: Awaited<ReturnType<typeof getCalendarEvents>>;
 		try {
@@ -436,11 +448,12 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		set((state) => ({
 			selectedCourses: {
 				...state.selectedCourses,
-				// A course added while the load was out stays, saved or still pending
-				[semester]: withLateAdds(
+				// A course added, removed, put back or picked while the load was out stays as
+				// it is on screen (stress3 M2, audit4 C4-1)
+				[semester]: withLateWrites(
 					eventsRecord,
 					state.selectedCourses[semester] ?? {},
-					load.lateAddGuids
+					load.lateGuids
 				),
 			},
 			eventsCalendarId: { ...state.eventsCalendarId, [semester]: calendarId },
@@ -514,11 +527,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		});
 
 		const calendarId = get().activeCalendarId;
-		for (const load of loadsOut) {
-			if (load.calendarId === calendarId) {
-				load.lateAddGuids.add(course.guid);
-			}
-		}
+		noteLateWrite(calendarId, course.guid);
 
 		try {
 			const addCourseResponse = await queueWrite(calendarId, async () => {
@@ -708,6 +717,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		const failuresAtClick = sectionSaveFailures.get(calendarId) ?? 0;
 		// A pick on a course whose add then failed is not sent either (its failure took it away)
 		const addId = clickedSection.pendingAdd;
+		noteLateWrite(calendarId, guid);
 		queueWrite(calendarId, () =>
 			(sectionSaveFailures.get(calendarId) ?? 0) === failuresAtClick && !addFailed(addId)
 				? invertSectionInCalendar(name, Number(term), guid, classSection, !clickedSection.isChosen)
@@ -806,6 +816,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		set({ undo });
 
 		// Persist to DB in background, in order with this calendar's other writes
+		noteLateWrite(currentState.activeCalendarId, courseToRemove);
 		queueWrite(currentState.activeCalendarId, () =>
 			addFailed(addId)
 				? Promise.resolve()

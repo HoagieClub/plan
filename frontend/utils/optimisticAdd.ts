@@ -200,25 +200,30 @@ export function withoutPendingAdd(termEvents: TermEvents, addId: number): TermEv
 }
 
 /**
- * A load's answer, plus the courses added while it was out that it does not include: its GET
- * may have reached the server before their POST did. Their events on screen (pending, or the
- * server's once the add answered) are kept. A course removed since is not on screen, so it
- * does not come back.
+ * A load's answer, with the courses written while it was out (added, removed, put back by Undo,
+ * a section picked) as they are on screen: its GET may have reached the server before those
+ * writes did, so the answer can miss an add or still hold a removed course. Their events on
+ * screen (pending, or the server's once the write answered) win; a course removed since is
+ * left out even when the answer has it.
  */
-export function withLateAdds(
+export function withLateWrites(
 	loaded: TermEvents,
 	shown: TermEvents,
-	lateAddGuids: ReadonlySet<string>
+	lateGuids: ReadonlySet<string>
 ): TermEvents {
-	if (lateAddGuids.size === 0) {
+	if (lateGuids.size === 0) {
 		return loaded;
 	}
-	const answered = new Set(Object.values(loaded).map((event) => event.course.guid));
-	const kept: TermEvents = {};
-	for (const [key, event] of Object.entries(shown)) {
-		if (lateAddGuids.has(event.course.guid) && !answered.has(event.course.guid)) {
-			kept[key] = event;
+	const merged: TermEvents = {};
+	for (const [key, event] of Object.entries(loaded)) {
+		if (!lateGuids.has(event.course.guid)) {
+			merged[key] = event;
 		}
 	}
-	return Object.keys(kept).length > 0 ? { ...loaded, ...kept } : loaded;
+	for (const [key, event] of Object.entries(shown)) {
+		if (lateGuids.has(event.course.guid)) {
+			merged[key] = event;
+		}
+	}
+	return merged;
 }
