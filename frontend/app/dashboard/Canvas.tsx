@@ -40,6 +40,7 @@ import { announce } from '@/utils/announce';
 import { courseCode, getPrimaryColor, getSecondaryColor } from '@/utils/courseColors';
 import {
 	dashboardId,
+	failedMoveStillInPlace,
 	readPlannedCourses,
 	searchIdsNotPlanned,
 	semesterCourseIds,
@@ -310,13 +311,17 @@ export function Canvas({
 
 	// The latest search results, for putting back a course whose save failed
 	const searchResultsRef = useRef<Course[]>([]);
+	// The latest boxes, so a failed save says "moved back" only when it moves the course back
+	const itemsRef = useRef(items);
+	useEffect(() => {
+		itemsRef.current = items;
+	}, [items]);
 	// A failed save puts the course back where it was (`from`), unless it was moved again since
 	const revertMove = useCallback((id: string, from: UniqueIdentifier, to: UniqueIdentifier) => {
 		setItems((current) => {
 			const toSemester = to !== SEARCH_RESULTS_ID;
-			const moved = toSemester ? current[to].includes(id) : !(current[from] ?? []).includes(id);
 			// Moved again since (or already back): leave it
-			if (!moved || (toSemester && from !== SEARCH_RESULTS_ID && current[from].includes(id))) {
+			if (!failedMoveStillInPlace(current, id, String(from), String(to), SEARCH_RESULTS_ID)) {
 				return current;
 			}
 			const next = { ...current };
@@ -339,10 +344,23 @@ export function Canvas({
 			const failed = (expired = false) => {
 				setSaveError(true);
 				setSessionExpired((was) => was || expired);
+				const goesBack = failedMoveStillInPlace(
+					itemsRef.current,
+					id.toString(),
+					String(from),
+					String(semesterId),
+					SEARCH_RESULTS_ID
+				);
 				revertMove(id.toString(), from, semesterId);
-				// The drag's own announcement said it was dropped; say that it went back
+				// The drag's own announcement said it was dropped; say that it went back, or, when it
+				// was moved again since (and stays there), only that this save failed
+				const course = crosslistings ?? courseId;
 				const place = from === SEARCH_RESULTS_ID ? 'search results' : String(from);
-				announce(`Couldn't save, so ${crosslistings ?? courseId} was moved back to ${place}.`);
+				announce(
+					goesBack
+						? `Couldn't save, so ${course} was moved back to ${place}.`
+						: `Couldn't save an earlier move of ${course}.`
+				);
 			};
 			saveTracker.saveStarted();
 			setPendingSaves(saveTracker.pending());

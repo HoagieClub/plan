@@ -60,3 +60,20 @@ export function searchIdsNotPlanned(
 	const planned = new Set(plannedIds);
 	return searchResults.map(dashboardId).filter((id) => !planned.has(id));
 }
+
+/**
+ * Whether a course whose save failed is still where that move put it, so putting it back is
+ * right: in the target semester (`to`), or out of its old semester when it was taken back to
+ * the search results. False once it was moved again, or is already back in `from`.
+ */
+export function failedMoveStillInPlace(
+	items: Readonly<Record<string, readonly (string | number)[]>>,
+	id: string,
+	from: string,
+	to: string,
+	searchId: string
+): boolean {
+	const toSemester = to !== searchId;
+	const moved = toSemester ? (items[to] ?? []).includes(id) : !(items[from] ?? []).includes(id);
+	return moved && !(toSemester && from !== searchId && (items[from] ?? []).includes(id));
+}
