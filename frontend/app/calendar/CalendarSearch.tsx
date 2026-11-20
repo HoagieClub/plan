@@ -79,6 +79,7 @@ import {
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
 import {
+	alreadyAddedForCount,
 	totalWithoutAdded,
 	withoutAddedCourses,
 	withoutClashingCourses,
@@ -650,12 +651,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	// With "Fits my week" on, a result that the calendar's latest change makes clash goes at
 	// once; the search that follows (debounced) stays the source of truth
 	const committedMeetings = useTermCommittedMeetings(termFilter);
+	const fitFilterOn = Boolean(noConflictWith) && !resultMeta?.fitCheckFailed;
 	const shownResults = useMemo(
 		() =>
-			noConflictWith && !resultMeta?.fitCheckFailed
-				? withoutClashingCourses(unaddedResults, committedMeetings)
-				: unaddedResults,
-		[unaddedResults, committedMeetings, noConflictWith, resultMeta?.fitCheckFailed]
+			fitFilterOn ? withoutClashingCourses(unaddedResults, committedMeetings) : unaddedResults,
+		[unaddedResults, committedMeetings, fitFilterOn]
 	);
 	const clashingCount = unaddedResults.length - shownResults.length;
 	const coursesOnCalendar = useMemo(
@@ -668,7 +668,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		(hiddenCount > 0 || clashingCount > 0 || (resultMeta.truncated && coursesOnCalendar > 0))
 			? {
 					...resultMeta,
-					alreadyAdded: hiddenCount,
+					alreadyAdded: alreadyAddedForCount(hiddenCount, fitFilterOn),
 					count: shownCount,
 					total: totalWithoutAdded(
 						resultMeta.total,

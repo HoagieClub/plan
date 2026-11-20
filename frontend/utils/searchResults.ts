@@ -47,6 +47,13 @@ export function resultCountText(
 	return `${count} ${count === 1 ? 'course' : 'courses'}`;
 }
 
+// How many matches the count may call "already added". With "Fits my week" on it says
+// "0 courses" when every result is hidden (owner, Q6-B): the calendar's own courses always fit
+// around themselves, so the server returns them and only the client hides them.
+export function alreadyAddedForCount(hiddenCount: number, fitsMyWeekOn: boolean): number {
+	return fitsMyWeekOn ? 0 : hiddenCount;
+}
+
 // The total of a capped search ("First 499 of 1,071") without the courses already on the
 // calendar: the server counts every match, including calendar courses past the first 500 that
 // the client never sees, so take off all of the calendar's courses (each one fits around
