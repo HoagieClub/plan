@@ -422,7 +422,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 				// The fit filter reads the saved calendar: let this calendar's queued saves (an add
 				// still in flight) land first
 				if (filter.noConflictWith) {
-					await whenWritesDone(useCalendarStore.getState().activeCalendarName);
+					await whenWritesDone(useCalendarStore.getState().activeCalendarId);
 					if (seq !== searchSeqRef.current) {
 						return;
 					}
