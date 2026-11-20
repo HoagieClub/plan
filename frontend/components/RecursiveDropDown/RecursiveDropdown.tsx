@@ -351,7 +351,8 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	}
 
 	const modalContent = showPopup ? (
-		<Modal label='Requirement details'>
+		// Named for the requirement ("Distribution Requirements details"); the dialog shows no title
+		<Modal label={explanationName ? `${explanationName} details` : 'Requirement details'}>
 			<div
 				style={{
 					overflowWrap: 'break-word',
