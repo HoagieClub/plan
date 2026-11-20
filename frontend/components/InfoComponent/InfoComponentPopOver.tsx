@@ -732,7 +732,8 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 							<SectionTitle label='Grading' iconSrc='/icons/description.svg' />
 							<CourseDetailSection>
 								{gradingFromOtherTerm && (
-									<div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '6px' }}>
+									// #4b5563: 6.9:1 on the section grey #f5f5f5 (#6b7280 was 4.43:1)
+									<div style={{ fontSize: '0.75rem', color: '#4b5563', marginBottom: '6px' }}>
 										Grading from {gradingFromOtherTerm}
 										{selectedTerm?.label ? ` (none listed for ${selectedTerm.label})` : ''}
 									</div>
