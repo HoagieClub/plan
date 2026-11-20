@@ -110,6 +110,31 @@
 	min-width: 0;
 }
 
+/* The name area: opens the course details (as on the search cards) */
+.detailsArea {
+	flex: 1;
+	min-width: 0;
+}
+
+.detailsButton {
+	width: 100%;
+	padding: 0;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	background: none;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.detailsButton:focus-visible {
+	outline: 2px solid #093e70;
+	outline-offset: 2px;
+	/* White between the button and the navy ring, so it shows on the course color */
+	box-shadow: 0 0 0 2px #ffffff;
+}
+
 .barCode {
 	overflow: hidden;
 	font-size: 13px;

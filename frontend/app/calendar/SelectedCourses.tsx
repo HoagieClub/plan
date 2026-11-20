@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { TrashIcon, XMarkIcon } from '@heroicons/react/20/solid';
 
+import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPopOver';
 import useCalendarStore, {
 	CALENDAR_LOAD_FAILED,
 	useCourseSlots,
@@ -322,6 +323,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 						const unresolved = unresolvedCourses.has(guid);
 						const highlighted = highlightedCourseGuid === guid;
 						const sections = sectionsByCourse.get(guid);
+						const slot = courseSlots.get(guid) ?? preferredSlot(courseCode(course.course));
 						return (
 							// Hovering the row, or focusing its remove button (focus events bubble up to the
 							// row), highlights the course's blocks on the grid. The row is not a tab stop.
@@ -338,24 +340,36 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 								<div
 									className={styles.bar}
 									// Same color levels as its grid blocks
-									style={getCourseLook(
-										courseSlots.get(guid) ?? preferredSlot(courseCode(course.course)),
-										{
-											// Highlighted: the solid hover color, even when striped
-											level: highlighted ? 4 : courseLevel(unresolved, false),
-										}
-									)}
+									style={getCourseLook(slot, {
+										// Highlighted: the solid hover color, even when striped
+										level: highlighted ? 4 : courseLevel(unresolved, false),
+									})}
 								>
-									<div className={styles.barText}>
-										<span className={styles.barCode}>
-											{code}
-											{sections && <span className={styles.barSections}>{sections}</span>}
-										</span>
-										<span className={styles.barTitle} title={course.course.title}>
-											{course.course.title}
-										</span>
-										{unresolved && <span className='sr-only'>Pick a section</span>}
+									{/* The name opens the course details, as on the search cards; only × removes */}
+									<div className={styles.detailsArea}>
+										<InfoComponentPopOver
+											value={course.course.crosslistings || code}
+											dept={course.course.department_code}
+											coursenum={String(course.course.catalog_number)}
+											courseId={String(course.course.course_id)}
+											colorSlot={slot}
+										>
+											<button
+												type='button'
+												className={`${styles.barText} ${styles.detailsButton}`}
+												aria-label={`Details for ${code}, ${course.course.title}`}
+											>
+												<span className={styles.barCode}>
+													{code}
+													{sections && <span className={styles.barSections}>{sections}</span>}
+												</span>
+												<span className={styles.barTitle} title={course.course.title}>
+													{course.course.title}
+												</span>
+											</button>
+										</InfoComponentPopOver>
 									</div>
+									{unresolved && <span className='sr-only'>Pick a section</span>}
 									<button
 										type='button'
 										className={styles.removeButton}
