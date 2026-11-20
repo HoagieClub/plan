@@ -202,11 +202,16 @@ export const CalendarZoomControl: FC<CalendarZoomControlProps> = ({ zoom, onChan
 			aria-label='Calendar zoom'
 			className='flex shrink-0 gap-0.5 rounded-lg border border-slate-500 bg-white p-0.5'
 		>
-			{option('fit', 'Full day', 'Fit the whole day (8 AM–11 PM), no scrolling', Bars3Icon)}
+			{option(
+				'fit',
+				'Full day',
+				'Fits the whole day (8 AM–11 PM) on most windows; scrolls on very short ones',
+				Bars3Icon
+			)}
 			{option(
 				'comfortable',
 				'Zoomed',
-				'Bigger blocks; scroll inside the calendar',
+				'Bigger hours; scrolls inside the calendar',
 				MagnifyingGlassPlusIcon
 			)}
 		</div>
