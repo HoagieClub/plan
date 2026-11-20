@@ -19,6 +19,7 @@ import {
 	getHighlightRingColor,
 	preferredSlot,
 } from '@/utils/courseColors';
+import { isFollowUpClick } from '@/utils/removeGuard';
 
 export type CalendarCardVariant = 'event' | 'preview';
 // 'raised': this course is highlighted
@@ -219,10 +220,16 @@ const CalendarCard: FC<CalendarCardProps> = ({
 			style={style}
 			// Fixed sections are tab stops too (their detail label shows on focus), but a click
 			// changes nothing
-			// detail 0: Enter or Space, so the Undo that follows takes focus
+			// detail 0: Enter or Space, so the Undo that follows takes focus. The second click of a
+			// double-click is ignored: the first one already picked (or unpicked) the section.
 			onClick={
 				isChoosable && onEventClick
-					? (click) => onEventClick(event, { fromKeyboard: click.detail === 0 })
+					? (click) => {
+							if (isFollowUpClick(click.detail)) {
+								return;
+							}
+							onEventClick(event, { fromKeyboard: click.detail === 0 });
+						}
 					: undefined
 			}
 			aria-pressed={isChoosable ? event.isChosen : undefined}
