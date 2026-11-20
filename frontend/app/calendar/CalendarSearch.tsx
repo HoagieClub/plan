@@ -1465,8 +1465,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								setNewScheduleName(nameAfterComposition(e));
 							}}
 							onKeyDown={(e) => {
-								// Enter creates, as the Create button would
-								if (e.key === 'Enter' && !scheduleActionPending && nameOk) {
+								// Enter creates, as the Create button would (not the Enter that ends an
+								// input method's composition)
+								if (
+									e.key === 'Enter' &&
+									!e.nativeEvent.isComposing &&
+									!scheduleActionPending &&
+									nameOk
+								) {
 									e.preventDefault();
 									void handleCreateSchedule();
 								}
@@ -1544,8 +1550,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							// Not editable while the delete confirm asks (Tab stays in the confirm)
 							inert={confirmingDelete || undefined}
 							onKeyDown={(e) => {
-								// Enter saves the new name, as the Save button would
-								if (e.key === 'Enter' && !scheduleActionPending && nameOk) {
+								// Enter saves the new name, as the Save button would (not the Enter that
+								// ends an input method's composition)
+								if (
+									e.key === 'Enter' &&
+									!e.nativeEvent.isComposing &&
+									!scheduleActionPending &&
+									nameOk
+								) {
 									e.preventDefault();
 									void handleUpdateSchedule(editingSchedule);
 								}
