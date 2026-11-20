@@ -550,6 +550,22 @@ export const Search: FC = () => {
 						</span>
 					</div>
 				)}
+				{/* A requirement's list that the filters hide entirely: say so, not a blank panel */}
+				{requirementSearch &&
+					requirementSearch.courses.length > 0 &&
+					searchResults.length === 0 &&
+					areFiltersActive() && (
+						<p className='mb-0 mt-1.5 text-xs text-slate-700' role='status'>
+							No courses match these filters.{' '}
+							<button
+								type='button'
+								className='font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900'
+								onClick={() => useDashboardFilterStore.getState().resetFilters()}
+							>
+								Reset filters
+							</button>
+						</p>
+					)}
 				{/* Only one sort option exists without ratings, so hide the control then. */}
 				{searchResults.length > 1 && hasAnyRating(searchResults) && (
 					<SortSelect className='mt-1.5' />
