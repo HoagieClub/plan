@@ -677,7 +677,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		}
 
 		try {
-			await whenWritesDone(schedule.name);
+			await whenWritesDone(schedule.id);
 			const deleted = await deleteCalendar(schedule.name, Number(termFilter));
 			if (!deleted) {
 				reportActionFailure(
@@ -723,7 +723,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			);
 
 			// The copy includes the saves still on their way
-			await whenWritesDone(schedule.name);
+			await whenWritesDone(schedule.id);
 			const duplicate = await duplicateCalendar(schedule.name, newCalendarName, Number(termFilter));
 			if (!duplicate) {
 				reportActionFailure(
@@ -764,7 +764,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 		try {
 			// A queued save to the old name would 404 after the rename
-			await whenWritesDone(schedule.name);
+			await whenWritesDone(schedule.id);
 			const updated = await renameCalendar(schedule.name, newName, Number(termFilter));
 			if (!updated) {
 				reportActionFailure(

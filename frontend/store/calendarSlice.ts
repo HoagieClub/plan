@@ -176,7 +176,9 @@ function blockedByExpiredLogin(
 }
 
 // Writes to one calendar run one after another, in the order they were made, so an undo (or a
-// quick remove and re-add) can never reach the server before the change it follows
+// quick remove and re-add) can never reach the server before the change it follows. Keyed by
+// the calendar's database id: every term's first calendar is called "New Calendar", and a
+// rename keeps the id.
 const writeQueues = new Map<string, Promise<unknown>>();
 
 // Once the page is going away ("Leave" on the unload warning), writes that have not started are
@@ -193,8 +195,8 @@ if (typeof window !== 'undefined') {
 }
 class PageHiddenWrite extends Error {}
 
-export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Promise<T> {
-	const previous = writeQueues.get(calendarName) ?? Promise.resolve();
+export function queueWrite<T>(calendarId: string, write: () => Promise<T>): Promise<T> {
+	const previous = writeQueues.get(calendarId) ?? Promise.resolve();
 	pendingWrites += 1;
 	const next = previous
 		.catch(() => undefined)
@@ -203,7 +205,7 @@ export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Pr
 			pendingWrites -= 1;
 		});
 	writeQueues.set(
-		calendarName,
+		calendarId,
 		next.catch(() => undefined)
 	);
 	return next;
@@ -214,9 +216,9 @@ const addsInFlight = new Set<string>();
 /** The key of a course's add on one calendar (addingCourses, and the one-add-at-a-time guard). */
 export const addingKey = (calendarName: string, guid: string) => `${calendarName}:${guid}`;
 
-// Loads still out, each with the courses added to its calendar since it started: its answer may
-// not include them (see withLateAdds)
-const loadsOut = new Set<{ name: string; lateAddGuids: Set<string> }>();
+// Loads still out, each with the courses added to its calendar (by id) since it started: its
+// answer may not include them (see withLateAdds)
+const loadsOut = new Set<{ calendarId: string; lateAddGuids: Set<string> }>();
 
 // Each add has an id; its pending events carry it (pendingAdd). Writes queued behind an add
 // that failed (a pick, remove or Undo of its pending course) are not sent: the server never
@@ -226,32 +228,33 @@ const failedAdds = new Set<number>();
 const undoAddIds = new WeakMap<object, number>();
 const addFailed = (addId: number | undefined) => addId !== undefined && failedAdds.has(addId);
 
-// Failed section saves per calendar: a section click queued before a failure is not sent
+// Failed section saves per calendar id: a section click queued before a failure is not sent
 const sectionSaveFailures = new Map<string, number>();
 class SkippedWrite extends Error {}
 
 // Reload a calendar's term once its queued writes are done (once, however many failed), if it
-// is still the one on screen
+// is still the one on screen. By calendar id: a same-named calendar of another term is not it.
 const reloadsPending = new Set<string>();
-function reloadAfterWrites(get: () => CalendarStore, name: string, term: string) {
-	if (reloadsPending.has(name)) {
+function reloadAfterWrites(get: () => CalendarStore, calendarId: string, term: string) {
+	if (reloadsPending.has(calendarId)) {
 		return;
 	}
-	reloadsPending.add(name);
-	void (writeQueues.get(name) ?? Promise.resolve()).then(() => {
-		reloadsPending.delete(name);
-		if (get().activeCalendarName === name) {
+	reloadsPending.add(calendarId);
+	void (writeQueues.get(calendarId) ?? Promise.resolve()).then(() => {
+		reloadsPending.delete(calendarId);
+		if (get().activeCalendarId === calendarId) {
 			void get().loadCourses(term, { keepShown: true });
 		}
 	});
 }
 
 /**
- * Resolves once the writes queued for this calendar have finished (failed ones included).
- * Rename, delete and duplicate wait for it, so a queued save never goes to an old name.
+ * Resolves once the writes queued for this calendar (by database id) have finished (failed
+ * ones included). Rename, delete and duplicate wait for it, so a queued save never goes to an
+ * old name.
  */
-export function whenWritesDone(calendarName: string): Promise<void> {
-	return (writeQueues.get(calendarName) ?? Promise.resolve()).then(() => undefined);
+export function whenWritesDone(calendarId: string): Promise<void> {
+	return (writeQueues.get(calendarId) ?? Promise.resolve()).then(() => undefined);
 }
 
 /** Writes still queued or in flight, for any calendar (the page warns before unload). */
@@ -304,7 +307,7 @@ function restoreCourse(
 	// A course removed while its add was pending: not sent if that add failed (its failure
 	// already took the course away)
 	const addId = Object.values(events).find((event) => event.pendingAdd !== undefined)?.pendingAdd;
-	queueWrite(name, () =>
+	queueWrite(calendarId, () =>
 		addFailed(addId)
 			? Promise.reject(new SkippedWrite())
 			: bulkAddCalendarEventsToCalendar(name, Number(term), Object.values(events))
@@ -389,13 +392,13 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}));
 
 		// Adds from now on may reach the server after this load's GET (stress3 M2)
-		const load = { name, lateAddGuids: new Set<string>() };
+		const load = { calendarId, lateAddGuids: new Set<string>() };
 		loadsOut.add(load);
 		let events: Awaited<ReturnType<typeof getCalendarEvents>>;
 		try {
 			// After this calendar's queued writes, so the answer includes them (a reload in the
 			// middle of a burst of clicks showed a mid-queue state)
-			await (writeQueues.get(name) ?? Promise.resolve());
+			await (writeQueues.get(calendarId) ?? Promise.resolve());
 			events = await getCalendarEvents(name, Number(semester));
 		} finally {
 			loadsOut.delete(load);
@@ -510,14 +513,15 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			return update;
 		});
 
+		const calendarId = get().activeCalendarId;
 		for (const load of loadsOut) {
-			if (load.name === name) {
+			if (load.calendarId === calendarId) {
 				load.lateAddGuids.add(course.guid);
 			}
 		}
 
 		try {
-			const addCourseResponse = await queueWrite(name, async () => {
+			const addCourseResponse = await queueWrite(calendarId, async () => {
 				const answer = await addCourseToCalendar(name, Number(term), course.guid);
 				// Marked before the next queued write starts, so writes built on it are skipped
 				if (!answer) {
@@ -700,18 +704,19 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 
 		// The server inverts a section relative to what it has, so a click queued behind a failed
 		// one would be applied to a state the user never saw: it is not sent (see below)
-		const failuresAtClick = sectionSaveFailures.get(name) ?? 0;
+		const calendarId = get().activeCalendarId;
+		const failuresAtClick = sectionSaveFailures.get(calendarId) ?? 0;
 		// A pick on a course whose add then failed is not sent either (its failure took it away)
 		const addId = clickedSection.pendingAdd;
-		queueWrite(name, () =>
-			(sectionSaveFailures.get(name) ?? 0) === failuresAtClick && !addFailed(addId)
+		queueWrite(calendarId, () =>
+			(sectionSaveFailures.get(calendarId) ?? 0) === failuresAtClick && !addFailed(addId)
 				? invertSectionInCalendar(name, Number(term), guid, classSection, !clickedSection.isChosen)
 				: Promise.reject(new SkippedWrite())
 		).catch((reason: unknown) => {
 			if (reason instanceof SkippedWrite) {
 				return;
 			}
-			sectionSaveFailures.set(name, (sectionSaveFailures.get(name) ?? 0) + 1);
+			sectionSaveFailures.set(calendarId, (sectionSaveFailures.get(calendarId) ?? 0) + 1);
 			const saveError = saveErrorFor(
 				`save the ${courseCode(clickedSection.course)} section change`,
 				failureOf(reason)
@@ -724,7 +729,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			}));
 			// Rather than patch keys back (later clicks were built on top of this one), show what
 			// the server has once this calendar's queue is done
-			reloadAfterWrites(get, name, term);
+			reloadAfterWrites(get, calendarId, term);
 		});
 	},
 
@@ -801,7 +806,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		set({ undo });
 
 		// Persist to DB in background, in order with this calendar's other writes
-		queueWrite(name, () =>
+		queueWrite(currentState.activeCalendarId, () =>
 			addFailed(addId)
 				? Promise.resolve()
 				: deleteCourseFromCalendar(name, Number(term), courseToRemove)
