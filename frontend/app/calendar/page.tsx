@@ -51,21 +51,21 @@ const CalendarUI: FC = () => {
 		}
 	};
 
-	// An arrow that a click disables would drop focus to the page: focus then moves to the other
-	// arrow, once the new page has enabled it
-	const earlierArrow = useRef<HTMLButtonElement>(null);
-	const laterArrow = useRef<HTMLButtonElement>(null);
-	const arrowToFocus = useRef<HTMLButtonElement | null>(null);
+	// An arrow that a click disables would drop focus to the page: focus then moves into the row
+	// of terms (its tab stop: the selected term, else the first one shown), once the new page is
+	// drawn. Not to the other arrow, where the next Enter would scroll back the other way.
+	const semesterTrack = useRef<HTMLDivElement>(null);
+	const focusTrackAfterPage = useRef(false);
 	useEffect(() => {
-		arrowToFocus.current?.focus();
-		arrowToFocus.current = null;
+		if (focusTrackAfterPage.current) {
+			semesterTrack.current
+				?.querySelector<HTMLButtonElement>('[role="radio"][tabindex="0"]')
+				?.focus();
+		}
+		focusTrackAfterPage.current = false;
 	}, [currentPage]);
 	const pageFromArrow = (page: number) => {
-		if (page === 1) {
-			arrowToFocus.current = laterArrow.current;
-		} else if (page === totalPages) {
-			arrowToFocus.current = earlierArrow.current;
-		}
+		focusTrackAfterPage.current = page === 1 || page === totalPages;
 		handlePageChange(page);
 	};
 
@@ -173,7 +173,6 @@ const CalendarUI: FC = () => {
 	const semesterSwitcher = (
 		<nav className='sem-switch' aria-label='Semester'>
 			<button
-				ref={earlierArrow}
 				type='button'
 				className='sem-switch__arrow'
 				onClick={() => pageFromArrow(currentPage - 1)}
@@ -184,6 +183,7 @@ const CalendarUI: FC = () => {
 				<ChevronLeftIcon className='h-4 w-4' aria-hidden='true' />
 			</button>
 			<div
+				ref={semesterTrack}
 				role='radiogroup'
 				aria-label='Semester'
 				className='sem-switch__track'
@@ -209,7 +209,6 @@ const CalendarUI: FC = () => {
 				})}
 			</div>
 			<button
-				ref={laterArrow}
 				type='button'
 				className='sem-switch__arrow'
 				onClick={() => pageFromArrow(currentPage + 1)}
