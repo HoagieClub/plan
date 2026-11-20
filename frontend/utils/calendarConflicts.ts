@@ -252,11 +252,19 @@ type SectionEvent = ChoiceEvent & {
 	section: ChoiceEvent['section'] & { class_section: string };
 };
 
-/** One token per section type for one course's events, e.g. ["L01", "P05"]; "P?" while still to pick. */
+/**
+ * One token per section type for one course's events, e.g. ["L01", "P05"]; "P?" while still to
+ * pick. A TBA-only or cancelled section is left out when its type has a section that meets
+ * (decision Q4-A); a type with no such section still shows its own.
+ */
 export function courseSectionSummary(courseEvents: readonly SectionEvent[]): string[] {
 	const { singleOption, unresolved } = categoryChoiceState(courseEvents);
+	const typesThatMeet = new Set(courseEvents.filter(isRealOption).map(categoryKey));
 	const byType = new Map<string, { chosen: Set<string>; pending: boolean; letter: string }>();
 	for (const event of courseEvents) {
+		if (!isRealOption(event) && typesThatMeet.has(categoryKey(event))) {
+			continue;
+		}
 		const type = event.section.class_type ?? '';
 		// The letter the section codes use (labs are B01, not L01)
 		const letter = event.section.class_section?.charAt(0).toUpperCase() || type.charAt(0) || '?';

@@ -1,6 +1,7 @@
 import {
 	categoryChoiceState,
 	categoryKey,
+	isCancelledSection,
 	isCommittedEvent,
 	type CategoryChoiceState,
 	type ChoiceEvent,
@@ -44,7 +45,8 @@ function courseLabel(event: ExportableEvent): string {
 }
 
 /**
- * Picks what a calendar export may contain: only confirmed sections with a meeting time.
+ * Picks what a calendar export may contain: only confirmed sections that meet (a meeting
+ * time, not cancelled).
  * A course that still has a section type to pick (say, no precept chosen yet) is left out
  * as a whole and reported in `skipped`, so a half-chosen course is never exported.
  */
@@ -77,7 +79,9 @@ export function selectConfirmedSections<T extends ExportableEvent>(
 		if (
 			skippedByGuid.has(event.course.guid) ||
 			!isCommittedEvent(event, state.singleOption) ||
-			!hasMeetingTime(event)
+			!hasMeetingTime(event) ||
+			// A cancelled section will not meet (decision Q4-A)
+			isCancelledSection(event.section)
 		) {
 			return false;
 		}
