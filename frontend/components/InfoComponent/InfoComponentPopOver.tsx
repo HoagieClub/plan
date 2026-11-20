@@ -29,7 +29,7 @@ interface InfoComponentPopOverProps {
 	// it instead of by the `value` text, which can match a different course.
 	courseId?: string;
 	// Palette slot of the course's color where the caller knows it (the calendar: the slot
-	// on that calendar). Without one (the dashboard) the header takes the department's
+	// on that calendar). Without one (the dashboard) the header takes the course's Lift
 	// gradient, like the dashboard chips.
 	colorSlot?: number;
 }
