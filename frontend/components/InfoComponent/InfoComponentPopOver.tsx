@@ -21,8 +21,7 @@ import { GradingBreakdown } from '@/components/ui/GradingBreakdown';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import SemesterTag, { SemesterType } from '@/components/ui/SemesterTag';
 import { getAuditColor, getAuditTag } from '@/utils/auditTag';
-import { getCourseLook } from '@/utils/courseColors';
-import { getDepartmentGradient } from '@/utils/departmentColors';
+import { getCourseLook, getLiftGradient, preferredSlot } from '@/utils/courseColors';
 import { distributionAreasInverse } from '@/utils/distributionAreas';
 import { getDistributionColors } from '@/utils/distributionColors';
 import { pickGradingTermIndex } from '@/utils/gradingFallback';
@@ -85,11 +84,11 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 	const dept = deptProp ?? value.split(' ')[0];
 	const coursenum = coursenumProp ?? value.split(' ')[1];
 	// Header chip in the same colors as the card or chip that opened it: the calendar's
-	// per-course palette, or (dashboard) the department gradient with white text, as on preview
+	// per-course palette, or (dashboard) the chip's Lift gradient with white text
 	const headerLook: CSSProperties =
 		colorSlot === undefined
 			? {
-					backgroundImage: getDepartmentGradient(dept, 180),
+					backgroundImage: getLiftGradient(preferredSlot(`${dept} ${coursenum}`)),
 					color: 'white',
 					boxShadow: '0 0 0 1px rgba(63,63,68,0.05), 0 1px 3px 0 rgba(34,33,81,0.15)',
 				}
