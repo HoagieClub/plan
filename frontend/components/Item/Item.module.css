@@ -152,15 +152,23 @@
 	visibility: visible;
 }
 
-/* Remove is at least 24x24 (WCAG 2.5.8) and right after the drag handle without covering it
-   (.Actions pulls it 5px left); the X stays centered */
+/* Remove is a 24x24 target (WCAG 2.5.8) right after the drag handle without covering it
+   (.Actions pulls it 5px left, this puts it back). The X stays where preview drew it, 1px past
+   the handle, at the target's left; the target reaches into the chip's right padding. */
 .Item .Remove {
 	display: flex;
 	align-items: center;
-	justify-content: center;
+	justify-content: flex-start;
 	min-width: 24px;
 	min-height: 24px;
 	margin-left: 5px;
+	margin-right: -5px;
+	padding-left: 1px;
+	padding-right: 0;
+}
+
+.Item .Remove svg {
+	margin: 0;
 }
 
 /* The drag handle is a 24px-wide target at every width (WCAG 2.5.8), as on preview */
