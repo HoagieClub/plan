@@ -410,6 +410,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			}
 			setLoading(true);
 			try {
+				// The fit filter reads the saved calendar: let this calendar's queued saves (an add
+				// still in flight) land first
+				if (filter.noConflictWith) {
+					await whenWritesDone(useCalendarStore.getState().activeCalendarName);
+					if (seq !== searchSeqRef.current) {
+						return;
+					}
+				}
 				let response = await fetch(
 					`/api/hoagie/search?${buildQuery(searchQuery, filter, sortOrder)}`
 				);
