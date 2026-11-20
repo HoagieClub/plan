@@ -79,8 +79,9 @@ interface CalendarStore extends RecentSearchesSlice {
 	// fromKeyboard: the remove was a keyboard press, so the Undo button takes focus (`at`: when)
 	undo: { message: string; run: () => void; fromKeyboard?: boolean; at?: number } | null;
 	clearUndo: () => void;
-	// Courses (guid) whose add is being saved: the "+" of a result shown without its sections
-	// waits on this
+	// Courses whose add is being saved, by addingKey(calendar name, guid): the "+" of a result
+	// shown without its sections waits on this. Per calendar, so an add still saving on one
+	// calendar does not block the same course's "+" on another
 	addingCourses: Record<string, true>;
 
 	// Loads courses for a given semester. keepShown: a reload of the calendar on screen keeps its
@@ -208,6 +209,8 @@ export function queueWrite<T>(calendarName: string, write: () => Promise<T>): Pr
 
 // Courses being added, as `${calendar}:${guid}` (see addCourse)
 const addsInFlight = new Set<string>();
+/** The key of a course's add on one calendar (addingCourses, and the one-add-at-a-time guard). */
+export const addingKey = (calendarName: string, guid: string) => `${calendarName}:${guid}`;
 
 // Loads still out, each with the courses added to its calendar since it started: its answer may
 // not include them (see withLateAdds)
@@ -471,7 +474,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 		// One add per course at a time: a double-click sent two or three POSTs, and a later
 		// answer (all sections unpicked) could overwrite a pick made in between
-		const addKey = `${name}:${course.guid}`;
+		const addKey = addingKey(name, course.guid);
 		if (addsInFlight.has(addKey)) {
 			return;
 		}
@@ -487,7 +490,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			const update: Partial<CalendarStore> = {
 				error: null,
 				undo: null,
-				addingCourses: { ...state.addingCourses, [course.guid]: true },
+				addingCourses: { ...state.addingCourses, [addKey]: true },
 			};
 			if (predicted) {
 				const pending: Record<string, OldCalendarEvent> = {};
@@ -555,7 +558,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		} finally {
 			addsInFlight.delete(addKey);
 			set((state) => {
-				const { [course.guid]: _done, ...rest } = state.addingCourses;
+				const { [addKey]: _done, ...rest } = state.addingCourses;
 				return { addingCourses: rest };
 			});
 		}
