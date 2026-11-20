@@ -58,7 +58,8 @@
 		0 0 0 calc(1px / var(--scale-x, 1)) rgba(63, 63, 68, 0.05),
 		0 1px calc(3px / var(--scale-x, 1)) 0 rgba(34, 33, 81, 0.15);
 	outline: none;
-	border-radius: calc(4px / var(--scale-x, 1));
+	/* The calendar search cards' corner radius (CalendarSearchItem.module.css .card) */
+	border-radius: calc(0.5rem / var(--scale-x, 1));
 	box-sizing: border-box;
 	list-style: none;
 	-webkit-tap-highlight-color: transparent;
