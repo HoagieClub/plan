@@ -64,6 +64,17 @@ interface TermEntry {
 	grading: GradingItem[];
 }
 
+// A term's name for screen readers: "Spring 2026, Gillat Kol, Pedro Paredes, rating 4.08"
+// (the visible tag, names and pill would otherwise run together)
+const termName = (term: TermEntry) =>
+	[
+		term.label,
+		term.instructors.join(', '),
+		term.quality_of_course != null ? `rating ${term.quality_of_course.toFixed(2)}` : 'no rating',
+	]
+		.filter(Boolean)
+		.join(', ');
+
 interface CourseDetails {
 	[key: string]: string | number | boolean | null | undefined | CourseSetupItem[] | TermEntry[];
 }
@@ -529,6 +540,9 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 									ref={termToggleRef}
 									role='button'
 									tabIndex={0}
+									aria-label={`Term: ${termName(selectedTerm)}`}
+									aria-haspopup={terms.length > 1 ? 'listbox' : undefined}
+									aria-expanded={terms.length > 1 ? showTermDropdown : undefined}
 									onClick={(e) => {
 										e.stopPropagation();
 										setShowTermDropdown((prev) => !prev);
@@ -581,7 +595,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 										<div
 											style={{
 												backgroundColor: '#d1d5db',
-												color: '#6b7280',
+												color: '#374151',
 												padding: '2px 8px',
 												borderRadius: '4px',
 												fontWeight: 700,
@@ -600,6 +614,8 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 								{/* Dropdown list */}
 								{showTermDropdown && terms.length > 1 && (
 									<div
+										role='listbox'
+										aria-label='Terms'
 										style={{
 											maxHeight: '220px',
 											overflowY: 'auto',
@@ -609,7 +625,9 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 										{terms.map((term, i) => (
 											<div
 												key={term.term_code}
-												role='button'
+												role='option'
+												aria-selected={i === selectedTermIdx}
+												aria-label={termName(term)}
 												tabIndex={0}
 												onClick={(e) => {
 													e.stopPropagation();
@@ -673,7 +691,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 													<div
 														style={{
 															backgroundColor: '#d1d5db',
-															color: '#6b7280',
+															color: '#374151',
 															padding: '1px 7px',
 															borderRadius: '4px',
 															fontWeight: 700,
