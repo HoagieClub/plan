@@ -43,6 +43,7 @@ import {
 import useCalendarStore, {
 	DEFAULT_CALENDAR_NAME,
 	useCommittedScheduleSignature,
+	useTermCommittedMeetings,
 	useTermEvents,
 	whenWritesDone,
 } from '@/store/calendarSlice';
@@ -76,7 +77,11 @@ import {
 	timeRangeError,
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
-import { totalWithoutAdded, withoutAddedCourses } from '@/utils/searchResults';
+import {
+	totalWithoutAdded,
+	withoutAddedCourses,
+	withoutClashingCourses,
+} from '@/utils/searchResults';
 import { type SortOrder, sortQuery } from '@/utils/sortCourses';
 import { termsInverse } from '@/utils/terms';
 
@@ -626,23 +631,40 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	// Results leave out the courses already on the active calendar; removing one from
 	// Selected Courses brings it back. The count says how many are shown.
 	const termEvents = useTermEvents(termFilter);
-	const shownResults = useMemo(
+	const unaddedResults = useMemo(
 		() => withoutAddedCourses(calendarSearchResults, termEvents),
 		[calendarSearchResults, termEvents]
 	);
-	const hiddenCount = calendarSearchResults.length - shownResults.length;
+	const hiddenCount = calendarSearchResults.length - unaddedResults.length;
+	// With "Fits my week" on, a result that the calendar's latest change makes clash goes at
+	// once; the search that follows (debounced) stays the source of truth
+	const committedMeetings = useTermCommittedMeetings(termFilter);
+	const shownResults = useMemo(
+		() =>
+			noConflictWith && !resultMeta?.fitCheckFailed
+				? withoutClashingCourses(unaddedResults, committedMeetings)
+				: unaddedResults,
+		[unaddedResults, committedMeetings, noConflictWith, resultMeta?.fitCheckFailed]
+	);
+	const clashingCount = unaddedResults.length - shownResults.length;
 	const coursesOnCalendar = useMemo(
 		() => new Set(termEvents.map((event) => event.course.guid)).size,
 		[termEvents]
 	);
-	const shownCount = resultMeta ? Math.max(0, resultMeta.count - hiddenCount) : 0;
+	const shownCount = resultMeta ? Math.max(0, resultMeta.count - hiddenCount - clashingCount) : 0;
 	const shownMeta =
-		resultMeta && (hiddenCount > 0 || (resultMeta.truncated && coursesOnCalendar > 0))
+		resultMeta &&
+		(hiddenCount > 0 || clashingCount > 0 || (resultMeta.truncated && coursesOnCalendar > 0))
 			? {
 					...resultMeta,
 					alreadyAdded: hiddenCount,
 					count: shownCount,
-					total: totalWithoutAdded(resultMeta.total, shownCount, hiddenCount, coursesOnCalendar),
+					total: totalWithoutAdded(
+						resultMeta.total,
+						shownCount,
+						hiddenCount + clashingCount,
+						coursesOnCalendar + clashingCount
+					),
 				}
 			: resultMeta;
 

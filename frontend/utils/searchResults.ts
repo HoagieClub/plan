@@ -1,3 +1,6 @@
+import type { Course } from '@/types';
+import { evaluateCourseFit, type Meeting } from '@/utils/calendarConflicts';
+
 // Search results leave out courses already on the active calendar (by course id, else guid)
 type CourseId = string | number | null | undefined;
 type ResultCourse = { guid: string; course_id?: CourseId };
@@ -54,4 +57,16 @@ export function totalWithoutAdded(
 		return total;
 	}
 	return Math.max(shownCount, total - Math.max(hiddenCount, coursesOnCalendar));
+}
+
+// "Fits my week" right after a calendar change: results whose every section of some type now
+// clashes with the committed classes (the backend's no_conflict_with rule) are left out at once,
+// before the debounced search answers. Results without sections are kept (the server decides).
+export function withoutClashingCourses<
+	T extends Pick<Course, 'guid' | 'department_code' | 'catalog_number' | 'sections'>,
+>(results: readonly T[], committed: Meeting[]): T[] {
+	if (committed.length === 0) {
+		return [...results];
+	}
+	return results.filter((course) => evaluateCourseFit(course, committed).status !== 'conflicts');
 }
