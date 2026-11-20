@@ -1,6 +1,7 @@
 // Fit-based card text: from the room a block has (duration x px per hour, lane width), the
 // richest variant that fits with the current font, in this order (from a real-render matrix):
-// A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, B/B3/N4
+// A "COS 226 P01"/"10:40–12:00", A3 class wrapped, AW and NW the range wrapped too, N5 the
+// start and end stacked (no dash: too wide with it), B/B3/N4
 // with the start time only, C/D/N3 without a time, E "COS 226", F "COS"/"226".
 // Only when no upright text fits (very narrow lanes): the class rotated (top to bottom, the
 // first line on the right, so it reads like the card turned a quarter turn) along the block's
@@ -20,6 +21,7 @@ export type CardVariant =
 	| 'A3'
 	| 'AW'
 	| 'NW'
+	| 'N5'
 	| 'B'
 	| 'B3'
 	| 'N4'
@@ -148,6 +150,8 @@ export function cardCandidates(input: CardFitInput): [CardVariant, CardLine[]][]
 		['A3', [b(code), b(section), r(range)]],
 		['AW', [b(code), b(section), r(`${start}–`), r(end)]],
 		['NW', [b(dept), b(number), b(section), r(`${start}–`), r(end)]],
+		// The range stacked without its dash, when "10:15–" is too wide but "10:15" fits
+		['N5', [b(dept), b(number), b(section), r(start), r(end)]],
 		['B', [b(full), r(start)]],
 		['B3', [b(code), b(section), r(start)]],
 		['N4', [b(dept), b(number), b(section), r(start)]],
