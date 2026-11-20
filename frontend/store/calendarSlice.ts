@@ -67,7 +67,9 @@ interface CalendarStore extends RecentSearchesSlice {
 	highlightedCourseGuid: string | null;
 	// Map of term id to (guid, section id, column) to calendar event
 	selectedCourses: Record<string, Record<string, OldCalendarEvent>>;
-	// Term id -> id of the calendar whose events selectedCourses[term] holds.
+	// Term id -> id of the calendar whose events selectedCourses[term] holds. A keepShown
+	// reload keeps what is on screen only when it matches the active calendar (a term switch
+	// briefly pairs the new term's events with the old calendar id).
 	eventsCalendarId: Record<string, string>;
 	error: string | null;
 	// A save that failed (shown in the calendar page's alert strip; never silent). With
