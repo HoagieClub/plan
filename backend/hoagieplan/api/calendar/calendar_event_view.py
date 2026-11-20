@@ -1,6 +1,6 @@
 import re
 from enum import Enum
-from typing import List, Set
+from typing import List
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
@@ -26,7 +26,24 @@ DAYS_TO_START_COLUMN_INDEX = {
 	"F": 5,  # Friday
 }
 
-EXCEPTIONS_FOR_NEEDS_CHOICE = ["Seminar", "Lecture"]
+# Registrar statuses of a section that will not meet ("X" is the registrar's cancelled code)
+CANCELLED_STATUS = re.compile(r"^(x|cancel)", re.IGNORECASE)
+
+
+def types_with_choice(sections) -> set[str]:
+	"""Class types of one course's sections that have a choice (frontend typesWithChoice).
+
+	A type has a choice when two or more distinct sections are not cancelled and have a
+	scheduled meeting (days set); sections that are cancelled or only TBA are no option.
+	Each section needs ``unique_class_meetings`` (prefetched).
+	"""
+	options: dict[str, set[str]] = {}
+	for section in sections:
+		if CANCELLED_STATUS.match((section.status or "").strip()):
+			continue
+		if any((meeting.days or "").strip() for meeting in section.unique_class_meetings):
+			options.setdefault(section.class_type, set()).add(section.class_section)
+	return {class_type for class_type, codes in options.items() if len(codes) >= 2}
 
 
 def log_lookup_failure(error: Exception) -> None:
@@ -100,36 +117,7 @@ class CalendarEventView(APIView):
 		if not sections:
 			return Response({"error": "No sections found"}, status=status.HTTP_404_NOT_FOUND)
 
-		unique_sections: Set[Section] = set(section.class_section for section in sections)
-		unique_count = len(unique_sections)
-
-		# Identifying lectures
-		lecture_sections = [
-			section
-			for section in sections
-			if section.class_type == "Lecture" and re.match(r"^L0\d+", section.class_section)
-		]
-
-		# Computing the number of unique lectures
-		unique_lecture_numbers = set()
-		for section in lecture_sections:
-			match = re.match(r"^L0(\d+)", section.class_section)
-			if match:
-				unique_lecture_numbers.add(match.group(1))
-
-		# Identifying seminars
-		seminar_sections = [
-			section
-			for section in sections
-			if section.class_type == "Seminar" and re.match(r"^S0\d+", section.class_section)
-		]
-
-		# Computing the number of unique seminars
-		unique_seminar_numbers = set()
-		for section in seminar_sections:
-			match = re.match(r"^S0(\d+)", section.class_section)
-			if match:
-				unique_seminar_numbers.add(match.group(1))
+		choice_types = types_with_choice(sections)
 
 		# Creating the CalendarEvent objects
 		calendar_events_to_create: List[CalendarEvent] = []
@@ -146,11 +134,7 @@ class CalendarEventView(APIView):
 							end_time=class_meeting.end_time,
 							start_column_index=start_column_index,
 							is_active=True,
-							needs_choice=(
-								(section.class_type not in EXCEPTIONS_FOR_NEEDS_CHOICE and unique_count > 1)
-								or (len(unique_lecture_numbers) > 1 and section.class_type == "Lecture")
-								or (len(unique_seminar_numbers) > 1 and section.class_type == "Seminar")
-							),
+							needs_choice=section.class_type in choice_types,
 							is_chosen=False,
 						)
 					)
