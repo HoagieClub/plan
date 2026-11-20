@@ -11,9 +11,20 @@ export const GRID_START_MINUTES = GRID_START_HOUR * 60;
 export const DAY_HEADER_PX = 22;
 /** Comfortable, and Fit day on short windows: this tall per hour, scrolling inside. */
 export const COMFORTABLE_HOUR_PX = 44;
-/** Fit day keeps fitting the whole day while hours are at least this tall. */
-export const MIN_FIT_HOUR_PX = 26;
-/** Hysteresis: once scrolling, Fit day only fits again with this much more room. */
+/**
+ * Fit day keeps fitting the whole day while hours are at least this tall. 22px: every window
+ * outside the phone/short layout (500px tall and up: hours of 23.8px or more) fits, and the
+ * card text ladder still never cuts (50-minute classes drop to one line, "COS 226 L01").
+ */
+export const MIN_FIT_HOUR_PX = 22;
+/** The phone/short layout (SHORT_LAYOUT_QUERY) keeps the earlier rule: fit only from 26px. */
+export const SHORT_LAYOUT_MIN_FIT_HOUR_PX = 26;
+/** The phone/short layout of Calendar.css (grid first, sidebar below, the page scrolls). */
+export const SHORT_LAYOUT_QUERY = '(max-width: 639.98px), (max-height: 499.98px)';
+/**
+ * Hysteresis: once scrolling, Fit day only fits again with this much more room. Only the
+ * phone/short layout can still reach the edge (elsewhere every window fits).
+ */
 export const FIT_HYSTERESIS_PX = 16;
 /** The calendar box never goes below this, even on a tiny window. */
 export const MIN_BOX_PX = 160;
@@ -21,23 +32,32 @@ export const MIN_BOX_PX = 160;
 const gridHeightFor = (hourPx: number) => HOURS_SHOWN * hourPx + DAY_HEADER_PX;
 /** The box height at which Fit day hours are exactly MIN_FIT_HOUR_PX. */
 export const FIT_THRESHOLD_PX = gridHeightFor(MIN_FIT_HOUR_PX);
+/** The same in the phone/short layout (SHORT_LAYOUT_MIN_FIT_HOUR_PX). */
+export const SHORT_LAYOUT_FIT_THRESHOLD_PX = gridHeightFor(SHORT_LAYOUT_MIN_FIT_HOUR_PX);
 
 /**
  * Heights for `available` px (from the top of the calendar box to the bottom of the
  * window). The box always fits the window.
  * - Fit day: the grid is the box (hour = (box - header) / 15) while hours are at least
- *   26px; below that the grid switches to 44px hours and scrolls inside. Coming back needs
- *   16px more room than going (`wasScrolling`), so it doesn't flicker at the edge.
+ *   22px (26px in the phone/short layout, `shortLayout`); below that the grid switches to
+ *   44px hours and scrolls inside. Coming back needs 16px more room than going
+ *   (`wasScrolling`), so it doesn't flicker at the edge.
  * - Comfortable: at least 44px per hour, scrolling inside when taller than the box.
  */
-export function zoomHeights(available: number, zoom: CalendarZoom, wasScrolling = false) {
+export function zoomHeights(
+	available: number,
+	zoom: CalendarZoom,
+	wasScrolling = false,
+	shortLayout = false
+) {
 	const box = Math.max(MIN_BOX_PX, Math.floor(available));
 	const comfortable = gridHeightFor(COMFORTABLE_HOUR_PX);
 	if (zoom === 'comfortable') {
 		const grid = Math.max(box, comfortable);
 		return { box, grid, scrollsInside: grid > box };
 	}
-	const threshold = wasScrolling ? FIT_THRESHOLD_PX + FIT_HYSTERESIS_PX : FIT_THRESHOLD_PX;
+	const fitsFrom = shortLayout ? SHORT_LAYOUT_FIT_THRESHOLD_PX : FIT_THRESHOLD_PX;
+	const threshold = wasScrolling ? fitsFrom + FIT_HYSTERESIS_PX : fitsFrom;
 	if (box < threshold) {
 		const grid = Math.max(box, comfortable);
 		return { box, grid, scrollsInside: grid > box };

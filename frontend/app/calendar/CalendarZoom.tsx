@@ -18,6 +18,7 @@ import { Bars3Icon, MagnifyingGlassPlusIcon } from '@heroicons/react/16/solid';
 import {
 	DAY_HEADER_PX,
 	HOURS_SHOWN,
+	SHORT_LAYOUT_QUERY,
 	type CalendarZoom,
 	gridPxToMinutes,
 	initialScrollMinutes,
@@ -48,6 +49,8 @@ export function useCalendarZoom(
 ) {
 	const [zoom, setZoomState] = useState<CalendarZoom>('fit');
 	const [available, setAvailable] = useState<number | null>(null);
+	// The phone/short layout keeps the earlier Full day rule (utils/calendarZoom.ts)
+	const [shortLayout, setShortLayout] = useState(false);
 
 	useEffect(() => {
 		setZoomState(
@@ -63,6 +66,9 @@ export function useCalendarZoom(
 			}
 			const top = box.getBoundingClientRect().top + window.scrollY;
 			setAvailable(Math.floor(window.innerHeight - top - BOTTOM_GAP_PX));
+			setShortLayout(
+				typeof window.matchMedia === 'function' && window.matchMedia(SHORT_LAYOUT_QUERY).matches
+			);
 		};
 		measure();
 		window.addEventListener('resize', measure);
@@ -79,7 +85,8 @@ export function useCalendarZoom(
 	// Only within one zoom: switching zoom starts fresh, like a reload would.
 	const lastLayout = useRef({ zoom, scrolling: false });
 	const wasScrolling = lastLayout.current.zoom === zoom && lastLayout.current.scrolling;
-	const heights = available === null ? null : zoomHeights(available, zoom, wasScrolling);
+	const heights =
+		available === null ? null : zoomHeights(available, zoom, wasScrolling, shortLayout);
 	const boxHeight = heights?.box ?? null;
 	const gridHeight = heights?.grid ?? null;
 	const scrollsInside = heights?.scrollsInside ?? false;
