@@ -5,7 +5,7 @@ import { CheckIcon, PlusIcon } from '@heroicons/react/20/solid';
 
 import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPopOver';
 import useCalendarStore, { addingKey, useTermCommittedMeetings } from '@/store/calendarSlice';
-import { ADDED_HOLD_MS, useJustAddedStore } from '@/store/justAddedSlice';
+import { useJustAddedStore } from '@/store/justAddedSlice';
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import type { Course } from '@/types';
 import { announce } from '@/utils/announce';
@@ -183,10 +183,19 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 						// From the keyboard, the card leaves the list once added: keep focus in the
 						// results (the card now in its place, else the search box), not on the page body
 						const fromKeyboard = event.detail === 0;
-						const list = event.currentTarget.closest('.calendar-search');
+						const button = event.currentTarget;
+						const list = button.closest('.calendar-search');
 						const addButtons = () =>
 							list ? [...list.querySelectorAll<HTMLElement>('button[aria-label^="Add "]')] : [];
-						const index = addButtons().indexOf(event.currentTarget);
+						const index = addButtons().indexOf(button);
+						const searchBox = () =>
+							document.querySelector<HTMLElement>('input[placeholder="Search courses"]');
+						const onCalendar = () => {
+							const term = course.guid.substring(0, 4);
+							return Object.values(useCalendarStore.getState().selectedCourses[term] ?? {}).some(
+								(event) => event.course.guid === course.guid
+							);
+						};
 						const keepFocusInResults = () => {
 							if (!fromKeyboard) {
 								return;
@@ -197,23 +206,28 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 								}
 								const remaining = addButtons();
 								const next =
-									remaining[Math.min(Math.max(index, 0), remaining.length - 1)] ??
-									document.querySelector<HTMLElement>('input[placeholder="Search courses"]');
+									remaining[Math.min(Math.max(index, 0), remaining.length - 1)] ?? searchBox();
 								next?.focus();
 							});
 						};
-						holdCard(course.guid);
+						// When the hold ends, an added card leaves the list: move focus on just before,
+						// to the card that takes its place (else the search box), so it never sits on
+						// the page body in between
+						const handFocusOn = () => {
+							if (!fromKeyboard || document.activeElement !== button || !onCalendar()) {
+								return;
+							}
+							const others = addButtons().filter((other) => other !== button);
+							const next = others[Math.min(Math.max(index, 0), others.length - 1)] ?? searchBox();
+							next?.focus();
+						};
+						holdCard(course.guid, handFocusOn);
 						const saved = addCourse(course);
 						// Drawn at once (pending) when the result has its sections: the card shows
 						// "Added", and leaves the list once the hold is over
 						keepFocusInResults();
-						window.setTimeout(keepFocusInResults, ADDED_HOLD_MS + 50);
 						void saved.then(() => {
-							const term = course.guid.substring(0, 4);
-							const added = Object.values(
-								useCalendarStore.getState().selectedCourses[term] ?? {}
-							).some((event) => event.course.guid === course.guid);
-							if (added) {
+							if (onCalendar()) {
 								announce(`Added ${code}`);
 							}
 							keepFocusInResults();

@@ -8,20 +8,23 @@ export const ADDED_HOLD_MS = 400;
 interface JustAddedStore {
 	// Course guids whose card is being held in the results
 	held: Record<string, true>;
-	hold: (guid: string) => void;
+	// beforeRelease runs just before the hold ends (the card can leave the list in that render),
+	// so the card can hand on keyboard focus while it is still on the page
+	hold: (guid: string, beforeRelease?: () => void) => void;
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useJustAddedStore = create<JustAddedStore>()((set) => ({
 	held: {},
-	hold: (guid) => {
+	hold: (guid, beforeRelease) => {
 		clearTimeout(timers.get(guid));
 		set((state) => ({ held: { ...state.held, [guid]: true } }));
 		timers.set(
 			guid,
 			setTimeout(() => {
 				timers.delete(guid);
+				beforeRelease?.();
 				set((state) => {
 					const { [guid]: _done, ...rest } = state.held;
 					return { held: rest };
