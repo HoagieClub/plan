@@ -16,7 +16,7 @@ import { LRUCache } from 'typescript-lru-cache';
 
 import { RecentSearches } from '@/components/RecentSearches';
 import { SortSelect } from '@/components/SortSelect';
-import { useFilterStore } from '@/store/filterSlice';
+import { useDashboardFilterStore } from '@/store/filterSlice';
 import useSearchStore from '@/store/searchSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course, Filter } from '@/types';
@@ -79,6 +79,8 @@ export const Search: FC = () => {
 	const netId = useUserSlice((state) => state.profile.netId);
 	useEffect(() => {
 		useSearchStore.getState().loadRecentSearches();
+		// This search's own saved filters (the Course Planner keeps separate ones)
+		void useDashboardFilterStore.persist.rehydrate();
 	}, [netId]);
 
 	const {
@@ -90,8 +92,7 @@ export const Search: FC = () => {
 		setGradingFilter,
 		setLevelFilter,
 		setTermFilter,
-		resetFilters,
-	} = useFilterStore();
+	} = useDashboardFilterStore();
 
 	const [showPopup, setShowPopup] = useState<boolean>(false);
 	const [localDistributionFilters, setLocalDistributionFilters] = useState<string[]>([]);
@@ -107,10 +108,6 @@ export const Search: FC = () => {
 			termFilter !== ''
 		);
 	};
-
-	useEffect(() => {
-		resetFilters();
-	}, [resetFilters]);
 
 	useEffect(() => {
 		setSearchResults(searchResults);
@@ -277,10 +274,10 @@ export const Search: FC = () => {
 	}, []);
 
 	const handleCancel = useCallback(() => {
-		setLocalLevelFilter(useFilterStore.getState().levelFilter);
-		setLocalTermFilter(useFilterStore.getState().termFilter);
-		setLocalGradingFilter(useFilterStore.getState().gradingFilter);
-		setLocalDistributionFilters(useFilterStore.getState().distributionFilters);
+		setLocalLevelFilter(useDashboardFilterStore.getState().levelFilter);
+		setLocalTermFilter(useDashboardFilterStore.getState().termFilter);
+		setLocalGradingFilter(useDashboardFilterStore.getState().gradingFilter);
+		setLocalDistributionFilters(useDashboardFilterStore.getState().distributionFilters);
 		setShowPopup(false);
 	}, [setShowPopup]);
 	useEffect(() => {
@@ -307,6 +304,12 @@ export const Search: FC = () => {
 
 	const handleAdjustmentsClick = (event) => {
 		event.stopPropagation();
+		// Start from the saved filters (they can come back from storage after mount)
+		const saved = useDashboardFilterStore.getState();
+		setLocalLevelFilter(saved.levelFilter);
+		setLocalTermFilter(saved.termFilter);
+		setLocalGradingFilter(saved.gradingFilter);
+		setLocalDistributionFilters(saved.distributionFilters);
 		setShowPopup(true);
 	};
 

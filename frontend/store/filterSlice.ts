@@ -1,6 +1,7 @@
-import { create } from 'zustand';
-import { persist, type PersistOptions } from 'zustand/middleware';
+import { create, type StateCreator } from 'zustand';
+import { createJSONStorage, persist, type PersistOptions } from 'zustand/middleware';
 
+import { accountKey, readAccountItem, writeAccountItem } from '@/utils/accountStorage';
 import { EMPTY_TIME_DAY_FILTER, type TimeDayFilterValue } from '@/utils/scheduleFilters';
 import { terms } from '@/utils/terms';
 
@@ -82,48 +83,94 @@ export const FILTER_PERSIST_OPTIONS: PersistOptions<
 	merge: mergePersistedFilters,
 };
 
+// Filter state and setters; `termFilter` starts at `initialTerm`
+function filterState(initialTerm: string): StateCreator<FilterState> {
+	return (set) => ({
+		termFilter: initialTerm,
+		distributionFilters: [],
+		levelFilter: [],
+		gradingFilter: [],
+		timeDayFilter: EMPTY_TIME_DAY_FILTER,
+		fitsScheduleFilter: false,
+		showPopup: false,
+		setTermFilter: (term) => {
+			set({ termFilter: term });
+		},
+		setDistributionFilters: (distribution) => set({ distributionFilters: distribution }),
+		setLevelFilter: (level) => set({ levelFilter: level }),
+		setGradingFilter: (grading) => set({ gradingFilter: grading }),
+		setTimeDayFilter: (value) => set({ timeDayFilter: value }),
+		setFitsScheduleFilter: (fits) => set({ fitsScheduleFilter: fits }),
+		setFilters: (filter) =>
+			set({
+				termFilter: filter.termFilter,
+				distributionFilters: filter.distributionFilters,
+				levelFilter: filter.levelFilter,
+				gradingFilter: filter.gradingFilter,
+			}),
+		setShowPopup: (show) => set({ showPopup: show }),
+		// TODO: Do we need a reset filters function?
+		resetFilters: () =>
+			set({
+				termFilter: '',
+				distributionFilters: [],
+				levelFilter: [],
+				gradingFilter: [],
+				timeDayFilter: EMPTY_TIME_DAY_FILTER,
+				fitsScheduleFilter: false,
+			}),
+		areFiltersEmpty: (filter) =>
+			filter.termFilter === '' &&
+			filter.distributionFilters.length === 0 &&
+			filter.levelFilter.length === 0 &&
+			filter.gradingFilter.length === 0,
+	});
+}
+
+// The Course Planner's search filters (term, distribution, level, grading; see
+// FILTER_PERSIST_OPTIONS). The Graduation Requirements search has its own store below.
 export const useFilterStore = create<FilterState>()(
-	persist(
-		(set) => ({
-			termFilter: Object.values(terms)[0] ?? '',
-			distributionFilters: [],
-			levelFilter: [],
-			gradingFilter: [],
-			timeDayFilter: EMPTY_TIME_DAY_FILTER,
-			fitsScheduleFilter: false,
-			showPopup: false,
-			setTermFilter: (term) => {
-				set({ termFilter: term });
-			},
-			setDistributionFilters: (distribution) => set({ distributionFilters: distribution }),
-			setLevelFilter: (level) => set({ levelFilter: level }),
-			setGradingFilter: (grading) => set({ gradingFilter: grading }),
-			setTimeDayFilter: (value) => set({ timeDayFilter: value }),
-			setFitsScheduleFilter: (fits) => set({ fitsScheduleFilter: fits }),
-			setFilters: (filter) =>
-				set({
-					termFilter: filter.termFilter,
-					distributionFilters: filter.distributionFilters,
-					levelFilter: filter.levelFilter,
-					gradingFilter: filter.gradingFilter,
-				}),
-			setShowPopup: (show) => set({ showPopup: show }),
-			// TODO: Do we need a reset filters function?
-			resetFilters: () =>
-				set({
-					termFilter: '',
-					distributionFilters: [],
-					levelFilter: [],
-					gradingFilter: [],
-					timeDayFilter: EMPTY_TIME_DAY_FILTER,
-					fitsScheduleFilter: false,
-				}),
-			areFiltersEmpty: (filter) =>
-				filter.termFilter === '' &&
-				filter.distributionFilters.length === 0 &&
-				filter.levelFilter.length === 0 &&
-				filter.gradingFilter.length === 0,
-		}),
-		FILTER_PERSIST_OPTIONS
-	)
+	persist(filterState(Object.values(terms)[0] ?? ''), FILTER_PERSIST_OPTIONS)
+);
+
+// The Graduation Requirements search's saved filters, per signed-in account (accountStorage),
+// so setting them never changes the Course Planner's filters or term (decision Q5-A)
+export const DASHBOARD_FILTER_KEY = 'hoagieplan.dashboardFilters';
+
+/**
+ * The dashboard's saved filters for the signed-in account. Before the two pages had separate
+ * filters, both used the planner's key: the first read copies that value (which stays the
+ * planner's), so the dashboard starts from the filters it had.
+ */
+export function readDashboardFilters(): string | null {
+	const own = readAccountItem(DASHBOARD_FILTER_KEY, null);
+	const key = accountKey(DASHBOARD_FILTER_KEY);
+	if (own !== null || !key) {
+		return own;
+	}
+	try {
+		const shared = localStorage.getItem(FILTER_PERSIST_OPTIONS.name);
+		if (shared !== null) {
+			localStorage.setItem(key, shared);
+		}
+		return shared;
+	} catch {
+		return null;
+	}
+}
+
+export const DASHBOARD_FILTER_PERSIST_OPTIONS: typeof FILTER_PERSIST_OPTIONS = {
+	...FILTER_PERSIST_OPTIONS,
+	name: DASHBOARD_FILTER_KEY,
+	storage: createJSONStorage(() => ({
+		getItem: () => readDashboardFilters(),
+		setItem: (_name, value) => writeAccountItem(DASHBOARD_FILTER_KEY, value),
+		removeItem: () => writeAccountItem(DASHBOARD_FILTER_KEY, null),
+	})),
+	// Read once the account is known (components/Search.tsx), not at load
+	skipHydration: true,
+};
+
+export const useDashboardFilterStore = create<FilterState>()(
+	persist(filterState(''), DASHBOARD_FILTER_PERSIST_OPTIONS)
 );
