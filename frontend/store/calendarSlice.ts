@@ -885,6 +885,34 @@ export function useCommittedScheduleSignature(
 	return immediate ? signature : debounced;
 }
 
+// Course colors: each course has its own slot everywhere (assignCourseSlots), so nothing is
+// saved. Earlier versions saved a slot map per calendar (hoagieplan.courseColors.v2-v4.<id>);
+// those keys are removed once per page load.
+const OLD_COURSE_COLOR_KEYS = 'hoagieplan.courseColors.';
+let oldCourseColorKeysCleared = false;
+
+export function clearOldCourseColorKeys() {
+	if (oldCourseColorKeysCleared) {
+		return;
+	}
+	oldCourseColorKeysCleared = true;
+	try {
+		const storage = window.localStorage;
+		const old: string[] = [];
+		for (let index = 0; index < storage.length; index++) {
+			const key = storage.key(index);
+			if (key?.startsWith(OLD_COURSE_COLOR_KEYS)) {
+				old.push(key);
+			}
+		}
+		for (const key of old) {
+			storage.removeItem(key);
+		}
+	} catch {
+		// Storage blocked: nothing to clear
+	}
+}
+
 /** The courses of a calendar for color assignment. */
 function colorableCourses(events: readonly OldCalendarEvent[]): ColorableCourse[] {
 	return events.map((event) => ({ guid: event.course.guid, code: courseCode(event.course) }));
@@ -896,6 +924,7 @@ const courseSlotsCache = new WeakMap<Record<string, OldCalendarEvent>, Map<strin
 // the same on every calendar and after a reload
 export function useCourseSlots(semester: string): Map<string, number> {
 	const record = useCalendarStore((state) => state.selectedCourses[semester] ?? NO_EVENTS);
+	useEffect(clearOldCourseColorKeys, []);
 
 	let slots = courseSlotsCache.get(record);
 	if (!slots) {
