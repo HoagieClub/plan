@@ -140,7 +140,17 @@ const Upload: React.FC<Upload> = ({ isOpen, onClose, onSuccess, onError }) => {
 							<span>or</span>
 						</div>
 						<label className={styles.fileInput}>
-							<input type='file' onChange={handleFileChange} accept='.pdf' multiple={false} />
+							<input
+								type='file'
+								onChange={handleFileChange}
+								accept='.pdf'
+								multiple={false}
+								// The dialog focuses this without scrolling, and the input is 1px: show the whole
+								// button with its focus ring when the drop zone scrolls on a short window
+								onFocus={(event) =>
+									event.currentTarget.parentElement?.scrollIntoView({ block: 'nearest' })
+								}
+							/>
 							Browse Files
 						</label>
 					</div>

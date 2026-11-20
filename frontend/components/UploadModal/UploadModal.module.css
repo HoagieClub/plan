@@ -80,6 +80,8 @@
 
 .fileInput {
 	display: inline-block;
+	/* Room for the focus ring (2px + 2px offset) when it is scrolled into view */
+	scroll-margin: 6px;
 	padding: 0.5rem 1rem;
 	/* White text at 5.9:1 (the lighter #0d99ff was 2.9:1) */
 	background-color: #0369a1;
