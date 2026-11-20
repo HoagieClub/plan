@@ -1,7 +1,7 @@
 import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist, type PersistOptions } from 'zustand/middleware';
 
-import { accountKey, readAccountItem, writeAccountItem } from '@/utils/accountStorage';
+import { readAccountItem, writeAccountItem } from '@/utils/accountStorage';
 import { EMPTY_TIME_DAY_FILTER, type TimeDayFilterValue } from '@/utils/scheduleFilters';
 import { terms } from '@/utils/terms';
 
@@ -138,25 +138,11 @@ export const useFilterStore = create<FilterState>()(
 export const DASHBOARD_FILTER_KEY = 'hoagieplan.dashboardFilters';
 
 /**
- * The dashboard's saved filters for the signed-in account. Before the two pages had separate
- * filters, both used the planner's key: the first read copies that value (which stays the
- * planner's), so the dashboard starts from the filters it had.
+ * The dashboard's saved filters for the signed-in account. It starts with no filters, as on
+ * preview: the planner's saved filters (filter-settings) are never read or copied here.
  */
 export function readDashboardFilters(): string | null {
-	const own = readAccountItem(DASHBOARD_FILTER_KEY, null);
-	const key = accountKey(DASHBOARD_FILTER_KEY);
-	if (own !== null || !key) {
-		return own;
-	}
-	try {
-		const shared = localStorage.getItem(FILTER_PERSIST_OPTIONS.name);
-		if (shared !== null) {
-			localStorage.setItem(key, shared);
-		}
-		return shared;
-	} catch {
-		return null;
-	}
+	return readAccountItem(DASHBOARD_FILTER_KEY, null);
 }
 
 export const DASHBOARD_FILTER_PERSIST_OPTIONS: typeof FILTER_PERSIST_OPTIONS = {
