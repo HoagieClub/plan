@@ -76,6 +76,7 @@ export default function Index() {
 
 	return (
 		<main
+			id='main'
 			style={{
 				display: 'flex',
 				justifyContent: 'center',

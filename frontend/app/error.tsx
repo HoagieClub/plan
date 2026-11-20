@@ -9,7 +9,10 @@ export default function Error({ error, reset }: { error: Error; reset: () => voi
 	}, [error]);
 
 	return (
-		<main className='flex flex-col items-center justify-center px-6 py-24 text-center text-slate-900'>
+		<main
+			id='main'
+			className='flex flex-col items-center justify-center px-6 py-24 text-center text-slate-900'
+		>
 			<h1 className='text-3xl font-bold text-slate-900'>Something went wrong</h1>
 			<p className='mt-3 text-slate-700'>This page hit an error. Try again, or reload the page.</p>
 			<div className='mt-6 flex gap-3'>

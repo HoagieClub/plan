@@ -11,7 +11,7 @@ const Contact = () => {
 
 	return (
 		<>
-			<main className='min-h-screen overflow-x-auto'>
+			<main id='main' className='min-h-screen overflow-x-auto'>
 				<div className='relative isolate pt-14'>
 					{/* Contact Us Content */}
 					<div className='py-24 sm:py-32 lg:pb-40'>

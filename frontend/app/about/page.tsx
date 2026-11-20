@@ -257,7 +257,7 @@ const About = () => {
 
 	return (
 		<>
-			<main className='flex min-h-screen flex-col overflow-x-hidden rounded-xl pt-10'>
+			<main id='main' className='flex min-h-screen flex-col overflow-x-hidden rounded-xl pt-10'>
 				<div className='relative isolate pt-14'>
 					<div className='py-12 sm:py-16 lg:pb-20'>
 						<div className='mx-auto max-w-7xl px-6 lg:px-8'>
