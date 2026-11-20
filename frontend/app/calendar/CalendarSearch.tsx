@@ -207,6 +207,13 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	const [calendarsAttempt, setCalendarsAttempt] = useState(0);
 	const undo = useCalendarStore((state) => state.undo);
 	const clearUndo = useCalendarStore((state) => state.clearUndo);
+	// "Removed COS 226" goes through the shared polite announcer (it also replaces a stale
+	// "Added COS 226" there); the snackbar itself is not a live region, so it is not read twice
+	useEffect(() => {
+		if (undo) {
+			announce(undo.message);
+		}
+	}, [undo]);
 	const [dialogFailure, setDialogFailure] = useState<DialogFailure | null>(null);
 	// A failed calendar action (always run from the Create / Edit dialog): an expired login or
 	// no connection is said inside the open dialog (with "Log in" when needed), not also in the
@@ -1045,6 +1052,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					severity='info'
 					variant='filled'
 					icon={false}
+					// Not an assertive alert: the message is announced politely above
+					role='none'
 					sx={{ backgroundColor: '#1e293b', alignItems: 'center' }}
 					action={
 						<button
@@ -1061,7 +1070,14 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								) {
 									return;
 								}
-								undo?.run();
+								if (undo) {
+									undo.run();
+									announce(
+										undo.message
+											.replace(/^Removed /, 'Restored ')
+											.replace(/^Changed /, 'Changed back ')
+									);
+								}
 								// The snackbar closes under the focus: to the search box, not a Remove
 								// button (a repeated Enter would remove the course again)
 								requestAnimationFrame(focusSearchBox);
