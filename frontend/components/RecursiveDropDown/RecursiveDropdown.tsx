@@ -597,10 +597,24 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 							className={cn(styles.Action)}
 							style={{ marginLeft: '11px', textAlign: 'left', flex: '1 1 auto', minWidth: 0 }}
 							aria-label={`Details for ${key}`}
+							title={key}
 							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
 						>
-							{/* 16px, as on preview (the theme's body text is 14px) */}
-							<Typography component='span' style={{ fontWeight: 500, fontSize: '1rem' }}>
+							{/* 16px, as on preview (the theme's body text is 14px). Wraps between words, up
+							    to two lines, then an ellipsis; only a word wider than the line breaks inside
+							    (it was cut off under the status). The title has the full name. */}
+							<Typography
+								component='span'
+								style={{
+									fontWeight: 500,
+									fontSize: '1rem',
+									display: '-webkit-box',
+									WebkitBoxOrient: 'vertical',
+									WebkitLineClamp: 2,
+									overflow: 'hidden',
+									overflowWrap: 'break-word',
+								}}
+							>
 								{key}
 							</Typography>
 						</button>
