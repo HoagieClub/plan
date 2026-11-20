@@ -258,7 +258,9 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 					endHour={END_HOUR}
 					events={events}
 					previewEvents={previewEvents}
-					hourPx={hourPx === null ? null : Math.round(hourPx)}
+					// Down to 0.1px: rounding to whole px could make a long block's text 1-2px taller
+					// than the block (rotated text runs along the height)
+					hourPx={hourPx === null ? null : Math.floor(hourPx * 10) / 10}
 					// Ignore a highlight for a course that is not on this calendar (e.g. just removed)
 					highlightedCourseGuid={
 						events.some((event) => event.course.guid === highlightedCourseGuid)

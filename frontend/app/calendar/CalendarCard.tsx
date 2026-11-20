@@ -29,7 +29,7 @@ interface CalendarCardProps {
 	// 'preview' draws the same card, translucent and non-interactive (search hover ghost)
 	variant?: CalendarCardVariant;
 	highlight?: CalendarCardHighlight;
-	// Drawn height of one hour and width of one day column (px, rounded): the card picks
+	// Drawn height of one hour (px, 0.1 down) and width of one day column (px, rounded): the card picks
 	// the richest text that fits (utils/cardFit.ts). Unknown before the first measurement.
 	hourPx?: number | null;
 	columnPx?: number | null;

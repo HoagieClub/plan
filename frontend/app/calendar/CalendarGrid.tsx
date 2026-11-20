@@ -21,7 +21,7 @@ interface CalendarGridProps {
 	events: CalendarEvent[];
 	previewEvents?: CalendarEvent[];
 	highlightedCourseGuid?: string | null;
-	// Drawn height of one hour (px, rounded)
+	// Drawn height of one hour (px, to 0.1 down)
 	hourPx?: number | null;
 	onEventClick: (event: CalendarEvent, options?: { fromKeyboard?: boolean }) => void;
 }
