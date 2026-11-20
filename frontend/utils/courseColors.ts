@@ -1,7 +1,7 @@
-// Per-course colors for the calendar (grid cards, Selected Courses bars, search card headers)
-// and the dashboard chips (the "Lift" gradients below). Each course has one fixed color
-// everywhere: its own slot, a hash of its code (preferredSlot), on every calendar, page and
-// reload. Two courses on one calendar can share a color.
+// Per-course colors for the calendar (grid cards, Selected Courses bars, hover ghosts), and the
+// "Lift" gradients below for the dashboard chips and the calendar's search card headers. Each
+// course has one fixed color everywhere: its own slot, a hash of its code (preferredSlot), on
+// every calendar, page and reload. Two courses on one calendar can share a color.
 //
 // Two themes share the 12 slots, as plain tables. 'light' (in use): Google Calendar's event
 // colors as deep solids with white text, and light stripes with a near-black same-hue ink for
@@ -187,6 +187,20 @@ export function getLiftColors(slot: number): { c1: string; c2: string } {
 export function getLiftGradient(slot: number): string {
 	const { c1, c2 } = getLiftColors(slot);
 	return `linear-gradient(180deg, ${c1}, ${c2})`;
+}
+
+// A calendar search card's header: the course's Lift (its own slot), the same colors as its
+// dashboard chip, in the same hue as its blocks on the calendar.
+export function getLiftLook(slot: number, angle = 180): CourseLook {
+	const { c1, c2 } = getLiftColors(slot);
+	return {
+		'--course-c1': c1,
+		'--course-c2': c2,
+		'--course-border': getLevelColors(slot, 3).border,
+		backgroundColor: c1,
+		backgroundImage: `linear-gradient(${angle}deg, var(--course-c1), var(--course-c2))`,
+		color: '#ffffff',
+	};
 }
 
 // Chip ids are `${course_id}|${crosslistings}`. Pass the course's own code when known: the
