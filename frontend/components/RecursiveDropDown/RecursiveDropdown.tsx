@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FC } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FC } from 'react';
 
 import AddCircleOutlineOutlinedIcon from '@mui/icons-material/AddCircleOutlineOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
@@ -601,8 +601,8 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
 						>
 							{/* 16px, as on preview (the theme's body text is 14px). Wraps between words, up
-							    to two lines, then an ellipsis; only a word wider than the line breaks inside
-							    (it was cut off under the status). The title has the full name. */}
+							    to two lines, then an ellipsis; a word never breaks inside, even one wider
+							    than the line (owner). The title and the button's name have the full name. */}
 							<Typography
 								component='span'
 								style={{
@@ -612,10 +612,27 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 									WebkitBoxOrient: 'vertical',
 									WebkitLineClamp: 2,
 									overflow: 'hidden',
-									overflowWrap: 'break-word',
+									overflowWrap: 'normal',
+									wordBreak: 'normal',
 								}}
 							>
-								{key}
+								{/* A word wider than the line ends in "…" instead of being cut off */}
+								{key.split(' ').map((word, index) => (
+									<Fragment key={index}>
+										{index > 0 ? ' ' : null}
+										<span
+											style={{
+												display: 'inline-block',
+												maxWidth: '100%',
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												verticalAlign: 'bottom',
+											}}
+										>
+											{word}
+										</span>
+									</Fragment>
+								))}
 							</Typography>
 						</button>
 						<AccordionSummary
@@ -637,7 +654,9 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 						</AccordionSummary>
 					</div>
 					{!hasItems && (
-						<AccordionDetails sx={{ backgroundColor: '#fff' }}>
+						// Nested levels indent 4px a side (MUI's default is 16px), so names deep in
+						// the tree keep room to wrap between words
+						<AccordionDetails sx={{ backgroundColor: '#fff', px: '4px' }}>
 							{hasNestedItems ? renderContent(subItems) : <Typography>{value}</Typography>}
 						</AccordionDetails>
 					)}
