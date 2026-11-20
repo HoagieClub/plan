@@ -204,7 +204,7 @@ const CalendarUI: FC = () => {
 
 	return (
 		<>
-			<main className='calendar-page flex flex-grow flex-col pt-2'>
+			<main id='main' className='calendar-page flex flex-grow flex-col pt-2'>
 				<h1 className='sr-only'>Course Planner</h1>
 				{!migrationComplete && (
 					<div className='flex w-full items-center justify-center pt-24'>
