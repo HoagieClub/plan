@@ -159,6 +159,13 @@ export function cardCandidates(input: CardFitInput): [CardVariant, CardLine[]][]
 
 /** A time line is the only regular (not bold) line. */
 const hasTime = (lines: CardLine[]) => lines.some((line) => !line.bold);
+/** 0 no time, 1 the start time, 2 the full range (on one line or wrapped). */
+const timeLevel = (lines: CardLine[]) => {
+	if (lines.some((line) => !line.bold && line.text.includes('–'))) {
+		return 2;
+	}
+	return hasTime(lines) ? 1 : 0;
+};
 
 /** The richest card text that fits the block (see the order above). */
 export function chooseCardText(
@@ -181,13 +188,20 @@ export function chooseCardText(
 		}
 		return null;
 	};
-	// Normal side padding first. The narrow 2px sides only when that gains a time line (or
-	// any text at all): e.g. a 50-min block in two lanes keeps "COS 226 P01" / its range.
+	// Normal side padding first. The narrow 2px sides only when that gains time (a time line
+	// where there was none, or the full range where there was only the start), or any text at
+	// all: e.g. a 50-min block in two lanes keeps "COS 226 P01" / its range.
 	const normal = firstFit(CARD_PAD_X);
 	let chosen = normal ? { ...normal, narrow: false } : null;
-	if (!normal || !hasTime(normal.lines)) {
+	if (!normal || timeLevel(normal.lines) < 2) {
 		const narrow = firstFit(CARD_PAD_X_NARROW);
-		if (narrow && (!normal || narrow.index < normal.index)) {
+		const gains =
+			narrow &&
+			(!normal ||
+				(timeLevel(normal.lines) === 0
+					? narrow.index < normal.index
+					: timeLevel(narrow.lines) > timeLevel(normal.lines)));
+		if (narrow && gains) {
 			chosen = { ...narrow, narrow: true };
 		}
 	}
