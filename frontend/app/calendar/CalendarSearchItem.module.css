@@ -175,6 +175,19 @@
 	box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.1);
 }
 
+/* Saving an add whose result came without its sections (no instant drawing): the "+" dims */
+.addButtonPending,
+.addButtonPending:hover,
+.addButtonPending:active {
+	cursor: progress;
+	background-color: transparent;
+	box-shadow: none;
+}
+
+.addButtonPending svg {
+	opacity: 0.5;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.badge,
 	.addButton {

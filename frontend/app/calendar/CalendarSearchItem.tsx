@@ -24,6 +24,8 @@ interface CalendarSearchItemProps {
 
 const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 	const addCourse = useCalendarStore((state) => state.addCourse);
+	// Its add is being saved (only seen when the result came without its sections)
+	const adding = useCalendarStore((state) => Boolean(state.addingCourses[course.guid]));
 	const showRating = useSearchCardPrefs((state) => state.showRating);
 	const setPreviewCourse = useCalendarStore((state) => state.setPreviewCourse);
 	const clearPreviewCourse = useCalendarStore((state) => state.clearPreviewCourse);
@@ -152,8 +154,12 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 				</div>
 				<button
 					type='button'
-					className={styles.addButton}
+					className={`${styles.addButton} ${adding ? styles.addButtonPending : ''}`}
 					onClick={(event) => {
+						// Already being saved (a double-click, or a press while the "+" waits)
+						if (adding) {
+							return;
+						}
 						// From the keyboard, the card leaves the list once added: keep focus in the
 						// results (the card now in its place, else the search box), not on the page body
 						const fromKeyboard = event.detail === 0;
@@ -161,14 +167,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 						const addButtons = () =>
 							list ? [...list.querySelectorAll<HTMLElement>('button[aria-label^="Add "]')] : [];
 						const index = addButtons().indexOf(event.currentTarget);
-						void addCourse(course).then(() => {
-							const term = course.guid.substring(0, 4);
-							const added = Object.values(
-								useCalendarStore.getState().selectedCourses[term] ?? {}
-							).some((event) => event.course.guid === course.guid);
-							if (added) {
-								announce(`Added ${code}`);
-							}
+						const keepFocusInResults = () => {
 							if (!fromKeyboard) {
 								return;
 							}
@@ -182,8 +181,23 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 									document.querySelector<HTMLElement>('input[placeholder="Search courses"]');
 								next?.focus();
 							});
+						};
+						const saved = addCourse(course);
+						// Drawn at once (pending) when the result has its sections: the card is gone now
+						keepFocusInResults();
+						void saved.then(() => {
+							const term = course.guid.substring(0, 4);
+							const added = Object.values(
+								useCalendarStore.getState().selectedCourses[term] ?? {}
+							).some((event) => event.course.guid === course.guid);
+							if (added) {
+								announce(`Added ${code}`);
+							}
+							keepFocusInResults();
 						});
 					}}
+					aria-disabled={adding || undefined}
+					aria-busy={adding || undefined}
 					aria-label={`Add ${code}, ${course.title}, to your calendar`}
 					aria-describedby={conflictText ? conflictId : undefined}
 					title={`Add ${code}`}
