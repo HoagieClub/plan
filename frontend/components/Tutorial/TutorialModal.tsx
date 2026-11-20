@@ -93,7 +93,13 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 					</div>
 				</div>
 				<div className={styles.footer}>
-					<JoyButton variant='soft' color='neutral' onClick={onClose} sx={{ ml: 2 }} size='md'>
+					<JoyButton
+						variant='soft'
+						color='neutral'
+						onClick={onClose}
+						sx={{ ml: { xs: 0, sm: 2 } }}
+						size='md'
+					>
 						Close
 					</JoyButton>
 					<div className={styles.pagination}>
@@ -101,7 +107,7 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 							variant='solid'
 							color='neutral'
 							onClick={handlePrev}
-							sx={{ ml: 2 }}
+							sx={{ ml: { xs: 0, sm: 2 } }}
 							size='md'
 							disabled={currentPage === 0}
 						>
@@ -114,7 +120,7 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 							variant='solid'
 							color='neutral'
 							onClick={handleNext}
-							sx={{ ml: 2 }}
+							sx={{ ml: { xs: 0, sm: 2 } }}
 							size='md'
 						>
 							{currentPage < totalPages - 1 ? 'Next' : 'Done'}
