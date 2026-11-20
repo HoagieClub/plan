@@ -830,10 +830,12 @@ def requirement_info(request):
 			query = Q()
 
 			for dept in sorted_dept_list:
-				# Fetch the IDs of 5 courses for the current department
+				# The IDs of 5 different courses of the department (newest offering of each), as
+				# for group headings: without distinct, the 5 could be offerings of one course
 				dept_course_ids = (
-					Course.objects.select_related("department")
-					.filter(department__code=dept)
+					Course.objects.filter(department__code=dept)
+					.order_by("course_id", "-guid")
+					.distinct("course_id")
 					.values_list("id", flat=True)[:5]
 				)
 
