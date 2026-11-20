@@ -468,10 +468,11 @@
 	outline-color: #ffffff;
 }
 
-/* Phones (narrow, or short like a phone held sideways or 200% zoom): the page scrolls instead
-   of fitting one screen. Laptops and tablets are never inside this query, so their layout is
-   unchanged. */
-@media (max-width: 639.98px), (max-height: 499.98px) {
+/* Phones and small windows (under 720px wide, or short like a phone held sideways or 200% zoom):
+   the page scrolls instead of fitting one screen. From 640 to 720px wide the side-by-side grid
+   was too narrow for the day names (decision Q9-A). Laptops and tablets are never inside this
+   query, so their layout is unchanged. */
+@media (max-width: 719.98px), (max-height: 499.98px) {
 	/* The grid first, right under the tabs (its height is still measured from the window, so
 	   it fills one screen), then search and Selected Courses below it */
 	.calendar-body {
