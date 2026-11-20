@@ -101,7 +101,7 @@ export function meetingsOverlap(
 /**
  * Committed: shown and not an unpicked alternative (the rule of the grid, conflicts and the
  * .ics export). With `singleOptionCategories` (categoryChoiceState), the only option of its
- * category counts too: the backend marks it needsChoice, but there is nothing to choose.
+ * category counts too: the backend may mark it needsChoice, but there is nothing to choose.
  */
 export function isCommittedEvent(
 	event: Pick<CalendarEvent, 'isActive' | 'needsChoice' | 'isChosen'> & Partial<ChoiceEvent>,
@@ -118,7 +118,7 @@ export function isCommittedEvent(
 		event.course !== undefined &&
 		event.section !== undefined &&
 		singleOptionCategories.has(categoryKey(event as ChoiceEvent)) &&
-		hasScheduledMeeting(event as ChoiceEvent)
+		isRealOption(event as ChoiceEvent)
 	);
 }
 
@@ -128,6 +128,7 @@ export type ChoiceEvent = Pick<CalendarEvent, 'isActive' | 'needsChoice' | 'isCh
 	section: {
 		id: number;
 		class_type?: string | null;
+		status?: string | null;
 		// When present, an option counts only if some meeting has days (it can be drawn)
 		class_meetings?: readonly { days?: string | null }[] | null;
 	};
@@ -143,37 +144,69 @@ function hasScheduledMeeting(event: ChoiceEvent): boolean {
 	return meetings.some((meeting) => !!meeting.days && meeting.days.trim() !== '');
 }
 
+// Registrar statuses of a section that will not meet ("X" is the registrar's cancelled code)
+const CANCELLED_STATUS = /^(x|cancel)/i;
+
+/** Whether a section is cancelled (it is no option and is not drawn). */
+export function isCancelledSection(section: { status?: string | null }): boolean {
+	return CANCELLED_STATUS.test(section.status?.trim() ?? '');
+}
+
+// An option the student could attend: not cancelled, with a scheduled meeting
+function isRealOption(event: ChoiceEvent): boolean {
+	return !isCancelledSection(event.section) && hasScheduledMeeting(event);
+}
+
+/**
+ * The section types (categoryKey) that have a choice: two or more distinct sections that are
+ * real options, counted over all of the type's sections, active or not (so a type stays a
+ * choice after a pick hides its other options). Any other type is fixed: nothing to pick.
+ */
+export function typesWithChoice(events: readonly ChoiceEvent[]): Set<string> {
+	const options = new Map<string, Set<number>>();
+	for (const event of events) {
+		if (!isRealOption(event)) {
+			continue;
+		}
+		const key = categoryKey(event);
+		const ids = options.get(key) ?? new Set<number>();
+		ids.add(event.section.id);
+		options.set(key, ids);
+	}
+	return new Set(Array.from(options).flatMap(([key, ids]) => (ids.size >= 2 ? [key] : [])));
+}
+
 /** A section category is one course's sections of one class type (its precepts, its labs, ...). */
 export function categoryKey(event: ChoiceEvent): string {
 	return `${event.course.guid}|${event.section.class_type ?? ''}`;
 }
 
 export type CategoryChoiceState = {
-	unresolved: Set<string>; // several options, none chosen
-	singleOption: Set<string>; // at most one option
+	unresolved: Set<string>; // a choice (typesWithChoice), none chosen
+	singleOption: Set<string>; // marked needsChoice, but no choice: at most one real option
 };
 
 /** Works out, per section category, whether a choice is still pending. */
 export function categoryChoiceState(events: readonly ChoiceEvent[]): CategoryChoiceState {
-	const categories = new Map<string, { options: Set<number>; chosen: boolean }>();
+	const withChoice = typesWithChoice(events);
+	const marked = new Set<string>();
+	const chosen = new Set<string>();
 	for (const event of events) {
 		if (!event.needsChoice) {
 			continue;
 		}
 		const key = categoryKey(event);
-		const entry = categories.get(key) ?? { options: new Set<number>(), chosen: false };
-		if (event.isActive && (event.isChosen || hasScheduledMeeting(event))) {
-			entry.options.add(event.section.id);
-			entry.chosen ||= event.isChosen;
+		marked.add(key);
+		if (event.isActive && event.isChosen) {
+			chosen.add(key);
 		}
-		categories.set(key, entry);
 	}
 	const unresolved = new Set<string>();
 	const singleOption = new Set<string>();
-	for (const [key, entry] of categories) {
-		if (entry.options.size <= 1) {
+	for (const key of marked) {
+		if (!withChoice.has(key)) {
 			singleOption.add(key);
-		} else if (!entry.chosen) {
+		} else if (!chosen.has(key)) {
 			unresolved.add(key);
 		}
 	}
