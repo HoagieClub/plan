@@ -20,7 +20,7 @@ export const MIN_FIT_HOUR_PX = 22;
 /** The phone/short layout (SHORT_LAYOUT_QUERY) keeps the earlier rule: fit only from 26px. */
 export const SHORT_LAYOUT_MIN_FIT_HOUR_PX = 26;
 /** The phone/short layout of Calendar.css (grid first, sidebar below, the page scrolls). */
-export const SHORT_LAYOUT_QUERY = '(max-width: 639.98px), (max-height: 499.98px)';
+export const SHORT_LAYOUT_QUERY = '(max-width: 719.98px), (max-height: 499.98px)';
 /**
  * Hysteresis: once scrolling, Fit day only fits again with this much more room. Only the
  * phone/short layout can still reach the edge (elsewhere every window fits).
