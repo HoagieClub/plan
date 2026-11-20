@@ -142,20 +142,14 @@ const CalendarCard: FC<CalendarCardProps> = ({
 	};
 
 	const summary = `${dept} ${number} ${sectionCode}, ${event.startTime} to ${event.endTime}`;
-	const start = shortTime(event.startTime);
-	const end = shortTime(event.endTime);
 
+	// The same input the grid's slot rule sees (CalendarGrid, slotOrientation), so the two
+	// never drift apart; the height follows this card's rows
 	const text = chooseCardText(
 		{
+			...cardFitInput(event, { width, hourPx, columnPx, linePx }),
 			heightPx:
 				((endIndex - startIndex) * (hourPx ?? FALLBACK_HOUR_PX) * GRID_MINUTES_PER_ROW) / 60,
-			widthPx: (columnPx ?? FALLBACK_COLUMN_PX) * width - 2,
-			dept,
-			number,
-			section: sectionCode,
-			start,
-			end,
-			linePx,
 			orientation,
 		},
 		measure
