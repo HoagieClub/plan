@@ -41,6 +41,9 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 		? resultCountText(meta.count, meta.total, meta.truncated, meta.alreadyAdded)
 		: null;
 	const capped = Boolean(meta?.truncated && meta.total);
+	// The full count text when it is cut off (and, when capped, how to see the rest)
+	const countTitle =
+		countText && capped ? `${countText}. Add search text or a filter to see the rest` : countText;
 
 	return (
 		<div className='mt-2 flex flex-col gap-1.5'>
@@ -57,7 +60,7 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 							: 'Loading your calendar'
 					}
 				/>
-				{/* The count gives way (truncates) before the chip ever wraps */}
+				{/* The count gives way (truncates, full text in its title) before the chip ever wraps */}
 				{searchFailed && !loading ? (
 					<span className='min-w-0 truncate whitespace-nowrap text-xs text-red-700'>
 						Search failed ·{' '}
@@ -73,7 +76,7 @@ export const CalendarScheduleFilterBar: FC<CalendarScheduleFilterBarProps> = ({
 					<span
 						className='min-w-0 truncate whitespace-nowrap text-xs text-gray-600'
 						aria-live='polite'
-						title={capped ? 'Add search text or a filter to see the rest' : undefined}
+						title={loading ? undefined : (countTitle ?? undefined)}
 					>
 						{loading ? 'Searching…' : countText}
 					</span>
