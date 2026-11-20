@@ -206,7 +206,14 @@ export const Search: FC = () => {
 			setLoading(false);
 			const shown = filterRequirementCourses(requirementSearch.courses, filters);
 			setSearchResults(shown);
-			announce(shown.length === 1 ? '1 course' : `${shown.length} courses`);
+			// The same words as the chip ("500 or more courses" for a capped list)
+			announce(
+				requirementCountText(
+					shown.length,
+					requirementSearch.courses.length,
+					requirementSearch.truncated
+				).long
+			);
 			return;
 		}
 
