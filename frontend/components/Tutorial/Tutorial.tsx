@@ -28,8 +28,9 @@ export function useTutorialModal() {
 	const [tutorialType, setTutorialType] = useState<string>('dashboard');
 	const profile = useUserSlice((state) => state.profile);
 	const pathname = usePathname();
-	// The stored "seen" status, once known: closing a tutorial already marked seen sends nothing
-	const hasSeen = useRef(false);
+	// The stored "seen" status (null: not fetched yet; it is fetched on /dashboard only):
+	// closing a tutorial already marked seen sends nothing
+	const hasSeen = useRef<boolean | null>(null);
 
 	useEffect(() => {
 		if (pathname !== '/dashboard') {
@@ -44,7 +45,7 @@ export function useTutorialModal() {
 			try {
 				const response = await fetch(`/api/hoagie/tutorial/get-status`);
 				const data = await response.json();
-				hasSeen.current = data.hasSeenTutorial === true;
+				hasSeen.current = typeof data.hasSeenTutorial === 'boolean' ? data.hasSeenTutorial : null;
 				if (data.hasSeenTutorial === false) {
 					setIsModalOpen(true);
 				}
@@ -68,10 +69,16 @@ export function useTutorialModal() {
 	// Closes at once (Esc or Close never waits on, or is blocked by, the status request)
 	const finishTutorial = async () => {
 		setIsModalOpen(false);
-		if (hasSeen.current) {
-			return;
-		}
 		try {
+			// Outside /dashboard the status is not known yet: ask first, and mark it only if unseen
+			if (hasSeen.current === null) {
+				const status = await fetch(`/api/hoagie/tutorial/get-status`);
+				const data = status.ok ? await status.json() : null;
+				hasSeen.current = typeof data?.hasSeenTutorial === 'boolean' ? data.hasSeenTutorial : null;
+			}
+			if (hasSeen.current !== false) {
+				return;
+			}
 			const response = await fetch(`/api/hoagie/tutorial/set-status`, {
 				method: 'POST',
 			});
