@@ -261,8 +261,10 @@ function chooseRotatedText(
 			lines.reduce((sum, line) => sum + thickness(line), 0) + 2 * CARD_PAD_X_VERTICAL <=
 			input.widthPx + 0.01;
 		for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
+			// Up to 0.5px over (the last glyph's side bearing) only with the tight padding
+			const slack = padY === CARD_PAD_Y_TIGHT ? 0.5 : 0.01;
 			const along = lines.every(
-				(line) => measure(line.text, line.bold) + 2 * padY <= input.heightPx + 0.5
+				(line) => measure(line.text, line.bold) + 2 * padY <= input.heightPx + slack
 			);
 			if (across && along) {
 				return { variant, lines, tight: padY === CARD_PAD_Y_TIGHT, narrow: true, vertical: true };
