@@ -111,7 +111,8 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 			<div
 				className={styles.header}
 				style={{
-					// The Lift gradient; the "+" segment darkens to the slot's L4 on hover
+					// The Lift gradient; the "+" segment lightens on hover and darkens to the slot's
+					// L4 while pressed
 					...getLiftLook(headerSlot),
 					['--course-next' as string]: getLevelColors(headerSlot, 4).c1,
 				}}

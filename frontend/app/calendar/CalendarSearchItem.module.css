@@ -123,7 +123,8 @@
 	text-overflow: ellipsis;
 }
 
-/* Add segment: full header height, flush right; hover darkens to L4 (--course-next) */
+/* Add segment: full header height, flush right; hover lightens (same hue), a press darkens to
+   L4 (--course-next) */
 .addButton {
 	display: flex;
 	flex-shrink: 0;
@@ -165,7 +166,12 @@
 	opacity: 1;
 }
 
-.addButton:hover,
+.addButton:hover {
+	/* A white tint over the header's own color: lighter, same hue (owner: "upon hover lighter") */
+	background-color: rgba(255, 255, 255, 0.18);
+	color: inherit;
+}
+
 .addButton:active {
 	background-color: var(--course-next);
 	color: inherit;
