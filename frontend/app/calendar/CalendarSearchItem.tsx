@@ -9,7 +9,7 @@ import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import type { Course } from '@/types';
 import { announce } from '@/utils/announce';
 import { describeCourseFit, evaluateCourseFit } from '@/utils/calendarConflicts';
-import { courseCode, getCourseLook, getLevelColors, preferredSlot } from '@/utils/courseColors';
+import { courseCode, getLevelColors, getLiftLook, preferredSlot } from '@/utils/courseColors';
 import { courseRating } from '@/utils/courseRating';
 import { getRatingColor } from '@/utils/ratingColors';
 
@@ -34,7 +34,8 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 
 	const termCode = course.guid.slice(0, 4);
 	const committed = useTermCommittedMeetings(termCode);
-	// The course's own color (preferredSlot), the same as its blocks once added
+	// The course's own Lift colors, as on its dashboard chip (owner decision B): varied on a full
+	// calendar too. The hover ghost on the grid shows the color it would get once added.
 	const headerSlot = preferredSlot(courseCode(course));
 
 	// Pre-add check against the active calendar's committed classes (results never include
@@ -94,12 +95,12 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 			onFocus={showPreview}
 			onBlur={hidePreview}
 		>
-			{/* Header in the course's color: the same gradient as its grid blocks */}
+			{/* Header in the course's Lift colors, as on its dashboard chip */}
 			<div
 				className={styles.header}
 				style={{
-					// L3 like a picked block at rest; the "+" segment darkens to L4 on hover
-					...getCourseLook(headerSlot, { level: 3, angle: 90 }),
+					// The Lift gradient; the "+" segment darkens to the slot's L4 on hover
+					...getLiftLook(headerSlot),
 					['--course-next' as string]: getLevelColors(headerSlot, 4).c1,
 				}}
 			>
