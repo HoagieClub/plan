@@ -330,6 +330,23 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 export const isTurned = (text: CardText) =>
 	Boolean(text.vertical || text.letters || text.variant === 'I');
 
+/**
+ * One orientation per overlapping slot (owner: never some upright and some sideways side by
+ * side). All upright when every block fits upright text; else every block turns: stacked
+ * letters when every lane is under 13px (too narrow for an 11px rotated column), otherwise
+ * rotated text (stacked letters then only where nothing rotated fits).
+ */
+export function slotOrientation(inputs: CardFitInput[], measure: MeasureText): CardOrientation {
+	const auto = inputs.map((input) => ({ ...input, orientation: 'auto' as const }));
+	if (!auto.some((input) => isTurned(chooseCardText(input, measure)))) {
+		return 'auto';
+	}
+	const allUnder13 = auto.every(
+		(input) => input.widthPx < (input.linePx ?? CARD_LINE_PX) + 2 * CARD_PAD_X_VERTICAL
+	);
+	return allUnder13 ? 'letters' : 'rotated';
+}
+
 /** In the browser: canvas text measuring with the card's font, cached per string. */
 export function createCanvasMeasure(
 	fontFamily: string,

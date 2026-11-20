@@ -152,6 +152,8 @@ export type CalendarEvent = {
 	endRowIndex: number;
 	width?: number;
 	offsetLeft?: number;
+	// Overlap group (layoutClusterKeys): one text orientation for every block in it
+	slotKey?: string;
 	color?: string;
 	textColor?: string;
 	// Set by Calendar.tsx when this committed meeting overlaps another course's.

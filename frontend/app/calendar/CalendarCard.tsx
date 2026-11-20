@@ -4,7 +4,13 @@ import useCalendarStore from '@/store/calendarSlice';
 import type { CalendarEvent } from '@/types';
 import './Calendar.scss';
 import { GRID_MINUTES_PER_ROW, describeConflicts } from '@/utils/calendarConflicts';
-import { chooseCardText, estimateTextWidth, type MeasureText } from '@/utils/cardFit';
+import {
+	chooseCardText,
+	estimateTextWidth,
+	type CardFitInput,
+	type CardOrientation,
+	type MeasureText,
+} from '@/utils/cardFit';
 import {
 	courseCode,
 	courseLevel,
@@ -39,6 +45,8 @@ interface CalendarCardProps {
 	linePx?: number;
 	// Tells the grid which block is hovered or focused (for the label above a crowded slot)
 	onHoverChange?: (key: string | null) => void;
+	// The slot's text orientation (CalendarGrid, slotOrientation): one for every block in it
+	orientation?: CardOrientation;
 }
 
 // Before the grid is measured: the Zoom hour and a typical day column
@@ -47,6 +55,32 @@ const FALLBACK_COLUMN_PX = 150;
 
 // "10:00 AM" -> "10:00"; the hover label keeps AM/PM
 const shortTime = (time: string) => time.split(' ')[0];
+
+/** The room and text a card fits (utils/cardFit.ts); the grid uses it for the slot rule too. */
+export function cardFitInput(
+	event: CalendarEvent,
+	{
+		width = 1,
+		hourPx = null,
+		columnPx = null,
+		linePx,
+	}: { width?: number; hourPx?: number | null; columnPx?: number | null; linePx?: number }
+): CardFitInput {
+	return {
+		heightPx:
+			((event.endRowIndex - event.startRowIndex) *
+				(hourPx ?? FALLBACK_HOUR_PX) *
+				GRID_MINUTES_PER_ROW) /
+			60,
+		widthPx: (columnPx ?? FALLBACK_COLUMN_PX) * width - 2,
+		dept: event.course.department_code,
+		number: String(event.course.catalog_number),
+		section: event.section.class_section,
+		start: shortTime(event.startTime),
+		end: shortTime(event.endTime),
+		linePx,
+	};
+}
 
 /**
  * One meeting of one section on the weekly grid: the original HoagiePlan card (the course's
@@ -66,6 +100,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 	measure = estimateTextWidth,
 	linePx,
 	onHoverChange,
+	orientation = 'auto',
 }) => {
 	const setHighlightedCourse = useCalendarStore((state) => state.setHighlightedCourse);
 	const clearHighlightedCourse = useCalendarStore((state) => state.clearHighlightedCourse);
@@ -121,6 +156,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 			start,
 			end,
 			linePx,
+			orientation,
 		},
 		measure
 	);

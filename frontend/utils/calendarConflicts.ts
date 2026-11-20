@@ -561,6 +561,27 @@ export type LayoutSlot = { width: number; offsetLeft: number };
  */
 export function layoutColumns(items: LayoutItem[]): Map<string, LayoutSlot> {
 	const result = new Map<string, LayoutSlot>();
+	forEachCluster(items, (cluster) => layoutCluster(cluster, result));
+	return result;
+}
+
+/**
+ * Each block's overlap group (the cluster that shares its slot's lanes): blocks with the same
+ * value are drawn side by side. The grid gives every block of a group one text orientation.
+ */
+export function layoutClusterKeys(items: LayoutItem[]): Map<string, string> {
+	const result = new Map<string, string>();
+	forEachCluster(items, (cluster) => {
+		const id = `${cluster[0].day}:${cluster[0].key}`;
+		for (const item of cluster) {
+			result.set(item.key, id);
+		}
+	});
+	return result;
+}
+
+// Blocks that overlap, directly or through a chain, per day, in layout order
+function forEachCluster(items: LayoutItem[], visit: (cluster: LayoutItem[]) => void) {
 	const byDay = new Map<number, LayoutItem[]>();
 	for (const item of items) {
 		if (item.endRow <= item.startRow) {
@@ -576,7 +597,7 @@ export function layoutColumns(items: LayoutItem[]): Map<string, LayoutSlot> {
 		let clusterEnd = -Infinity;
 		const flush = () => {
 			if (cluster.length > 0) {
-				layoutCluster(cluster, result);
+				visit(cluster);
 			}
 			cluster = [];
 			clusterEnd = -Infinity;
@@ -590,7 +611,6 @@ export function layoutColumns(items: LayoutItem[]): Map<string, LayoutSlot> {
 		}
 		flush();
 	}
-	return result;
 }
 
 function compareStrings(a: string, b: string): number {

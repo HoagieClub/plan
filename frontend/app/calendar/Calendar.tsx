@@ -19,6 +19,7 @@ import {
 	GRID_END_HOUR,
 	GRID_HEADER_ROWS,
 	formatMinutes12h,
+	layoutClusterKeys,
 	layoutColumns,
 	minutesToGridRow,
 	searchCourseMeetings,
@@ -178,7 +179,7 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 		}));
 		// Shared-slot state comes from real blocks only; ghosts just squeeze lanes
 		const shared = sharedSlotKeys(realBlocks);
-		const slots = layoutColumns([
+		const layoutItems = [
 			...realBlocks,
 			...ghostEvents.map((event) => ({
 				key: event.key,
@@ -188,10 +189,17 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 				sortKey: sortKey(event),
 				priority: 1,
 			})),
-		]);
+		];
+		const slots = layoutColumns(layoutItems);
+		const slotKeys = layoutClusterKeys(layoutItems);
 		const place = (event: CalendarEvent): CalendarEvent => {
 			const slot = slots.get(event.key) ?? { width: 1, offsetLeft: 0 };
-			return { ...event, width: slot.width, offsetLeft: slot.offsetLeft };
+			return {
+				...event,
+				width: slot.width,
+				offsetLeft: slot.offsetLeft,
+				slotKey: slotKeys.get(event.key),
+			};
 		};
 
 		const eventsByCourse = new Map<string, CalendarEvent[]>();

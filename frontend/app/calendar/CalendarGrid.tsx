@@ -8,10 +8,12 @@ import {
 	CARD_LINE_PX,
 	createCanvasMeasure,
 	estimateTextWidth,
+	slotOrientation,
+	type CardOrientation,
 	type MeasureText,
 } from '@/utils/cardFit';
 
-import CalendarCard, { type CalendarCardHighlight } from './CalendarCard';
+import CalendarCard, { cardFitInput, type CalendarCardHighlight } from './CalendarCard';
 // import CalendarTime from "./CalendarTime";
 
 interface CalendarGridProps {
@@ -160,6 +162,23 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 			observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
 			return () => observer.disconnect();
 		}, []);
+		// One text orientation per overlapping slot: all upright, or all turned (slotOrientation)
+		const orientations = useMemo(() => {
+			const bySlot = new Map<string, CalendarEvent[]>();
+			for (const event of [...events, ...previewEvents]) {
+				const slot = event.slotKey ?? event.key;
+				bySlot.set(slot, [...(bySlot.get(slot) ?? []), event]);
+			}
+			const result = new Map<string, CardOrientation>();
+			for (const [slot, slotEvents] of bySlot) {
+				const inputs = slotEvents.map((event) =>
+					cardFitInput(event, { width: event.width, hourPx, columnPx, linePx })
+				);
+				result.set(slot, slotOrientation(inputs, measure));
+			}
+			return result;
+		}, [events, previewEvents, hourPx, columnPx, linePx, measure]);
+		const orientationOf = (event: CalendarEvent) => orientations.get(event.slotKey ?? event.key);
 		const hoveredEvent = hoveredKey ? events.find((event) => event.key === hoveredKey) : undefined;
 		// Zoomed and scrolled: a label drawn above a block near the top of the view would sit under
 		// the sticky day header, so it moves below the block (checked before it is painted)
@@ -312,6 +331,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						highlight={getHighlight(highlightedCourseGuid, event.course.guid)}
 						width={event.width}
 						offsetLeft={event.offsetLeft}
+						orientation={orientationOf(event)}
 						startIndex={event.startRowIndex}
 						endIndex={event.endRowIndex}
 					/>
@@ -328,6 +348,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 						linePx={linePx}
 						width={preview.width}
 						offsetLeft={preview.offsetLeft}
+						orientation={orientationOf(preview)}
 						startIndex={preview.startRowIndex}
 						endIndex={preview.endRowIndex}
 					/>
