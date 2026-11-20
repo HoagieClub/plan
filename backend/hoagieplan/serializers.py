@@ -69,7 +69,8 @@ class CourseSearchSerializer(CourseSerializer):
 	"""Course plus a slim list of its sections and meeting times for the course's own term.
 
 	Used only by the search endpoint when the caller asks for sections (the calendar
-	uses them to preview a course and check conflicts before it is added), so the
+	uses them to preview a course, check conflicts before it is added, and show it at once
+	when "+" is pressed: status and room are what its calendar blocks need), so the
 	other endpoints that use CourseSerializer keep their payload size.
 
 	Expects ``section_set`` (with ``term`` and ``classmeeting_set``) to be prefetched.
@@ -94,11 +95,14 @@ class CourseSearchSerializer(CourseSerializer):
 				"id": section.id,
 				"class_type": section.class_type,
 				"class_section": section.class_section,
+				"status": section.status,
 				"class_meetings": [
 					{
 						"days": meeting.days,
 						"start_time": meeting.start_time.isoformat() if meeting.start_time else None,
 						"end_time": meeting.end_time.isoformat() if meeting.end_time else None,
+						"room": meeting.room,
+						"building_name": meeting.building_name,
 					}
 					for meeting in sorted(section.classmeeting_set.all(), key=lambda meeting: meeting.id)
 				],
