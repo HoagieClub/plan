@@ -10,19 +10,34 @@
 	z-index: 1000;
 	width: 90%;
 	max-width: 500px;
+	/* On a short window it stays on screen: the drop zone scrolls, title and buttons stay */
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100vh - 2rem);
+	max-height: calc(100svh - 2rem);
 }
 
 .header {
+	flex-shrink: 0;
 	font-size: 1.5rem;
 	font-weight: 600;
 	margin-bottom: 1.5rem;
 }
 
 .content {
+	min-height: 0;
 	margin-bottom: 1.5rem;
 }
 
+/* Only where the dialog can run out of room (a scroll box renders its text a hair differently) */
+@media (max-height: 700px) {
+	.content {
+		overflow-y: auto;
+	}
+}
+
 .footer {
+	flex-shrink: 0;
 	display: flex;
 	justify-content: flex-end;
 	gap: 1rem;
