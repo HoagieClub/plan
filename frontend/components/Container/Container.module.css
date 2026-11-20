@@ -182,3 +182,19 @@
 		min-width: 0;
 	}
 }
+
+/* 1000-1050px wide: tighter semester box insets and chip gap, so a chip shows its whole code
+   (decision Q7-A; see Item.module.css). The semesters' width follows their chips' text, so
+   the requirements stay at their minimum, as they were in this band, and the room saved goes
+   to the chips. */
+@media screen and (min-width: 1000px) and (max-width: 1050px) {
+	.requirementsColumn {
+		flex-basis: 0;
+	}
+
+	.gridContainer .Container ul {
+		gap: 2px;
+		padding-left: 1px;
+		padding-right: 1px;
+	}
+}

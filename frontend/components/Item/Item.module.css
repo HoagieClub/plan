@@ -190,3 +190,27 @@
 .Actions > *:first-child:not(:last-child):focus-visible {
 	opacity: 1;
 }
+
+/* 1000-1050px wide: the semester chips are at their narrowest (about 103px), so a code showed
+   as "COS ..." (decision Q7-A). The "..." is drawn by the label button, inside its own 5px side
+   padding. Only in this band: a 2px left inset, no side padding on the label button, and the
+   label runs 5px under the drag handle's blank left edge (the handle stays a 24px target on
+   top, its grip still clear of the text). */
+@media screen and (min-width: 1000px) and (max-width: 1050px) {
+	.Item {
+		padding-left: 2px;
+	}
+
+	.TextContainer {
+		margin-right: -5px;
+	}
+
+	.TextContainer .LabelButton {
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	.Item .Handle {
+		position: relative;
+	}
+}
