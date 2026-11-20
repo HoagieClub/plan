@@ -1,7 +1,7 @@
 'use client';
 
 import type { FC, KeyboardEvent } from 'react';
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -49,6 +49,24 @@ const CalendarUI: FC = () => {
 		if (page >= 1 && page <= totalPages) {
 			setCurrentPage(page);
 		}
+	};
+
+	// An arrow that a click disables would drop focus to the page: focus then moves to the other
+	// arrow, once the new page has enabled it
+	const earlierArrow = useRef<HTMLButtonElement>(null);
+	const laterArrow = useRef<HTMLButtonElement>(null);
+	const arrowToFocus = useRef<HTMLButtonElement | null>(null);
+	useEffect(() => {
+		arrowToFocus.current?.focus();
+		arrowToFocus.current = null;
+	}, [currentPage]);
+	const pageFromArrow = (page: number) => {
+		if (page === 1) {
+			arrowToFocus.current = laterArrow.current;
+		} else if (page === totalPages) {
+			arrowToFocus.current = earlierArrow.current;
+		}
+		handlePageChange(page);
 	};
 
 	const createUserCalendarData = useCallback(
@@ -155,9 +173,10 @@ const CalendarUI: FC = () => {
 	const semesterSwitcher = (
 		<nav className='sem-switch' aria-label='Semester'>
 			<button
+				ref={earlierArrow}
 				type='button'
 				className='sem-switch__arrow'
-				onClick={() => handlePageChange(currentPage - 1)}
+				onClick={() => pageFromArrow(currentPage - 1)}
 				disabled={currentPage === 1}
 				aria-label='Earlier semesters'
 				title='Earlier semesters'
@@ -190,9 +209,10 @@ const CalendarUI: FC = () => {
 				})}
 			</div>
 			<button
+				ref={laterArrow}
 				type='button'
 				className='sem-switch__arrow'
-				onClick={() => handlePageChange(currentPage + 1)}
+				onClick={() => pageFromArrow(currentPage + 1)}
 				disabled={currentPage === totalPages}
 				aria-label='Later semesters'
 				title='Later semesters'
