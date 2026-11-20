@@ -471,6 +471,10 @@ export const Search: FC = () => {
 		</FilterModal>
 	) : null;
 
+	// "3 courses": the requirement chip's tooltip and accessible name
+	const requirementCount =
+		searchResults.length === 1 ? '1 course' : `${searchResults.length} courses`;
+
 	return (
 		<>
 			<div className='block w-full pr-3 text-left'>
@@ -508,10 +512,17 @@ export const Search: FC = () => {
 				</div>
 				{requirementSearch && (
 					<div className='mt-1.5 flex min-w-0'>
-						<span className='inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-full border border-slate-300 bg-slate-100 py-0.5 pl-2.5 pr-0.5 text-xs text-slate-800'>
-							<span className='truncate' title={requirementSearch.name}>
-								{requirementSearch.name} · {searchResults.length}{' '}
-								{searchResults.length === 1 ? 'course' : 'courses'}
+						{/* "Name 3 ×": only the name is cut short; the full text is the tooltip and is read */}
+						<span
+							className='inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-full border border-slate-300 bg-slate-100 py-0.5 pl-2.5 pr-0.5 text-xs text-slate-800'
+							title={`${requirementSearch.name} · ${requirementCount}`}
+						>
+							<span className='sr-only'>{`${requirementSearch.name}, ${requirementCount}`}</span>
+							<span className='truncate' aria-hidden='true'>
+								{requirementSearch.name}
+							</span>
+							<span className='ml-1 shrink-0 font-semibold tabular-nums' aria-hidden='true'>
+								{searchResults.length}
 							</span>
 							<button
 								type='button'
