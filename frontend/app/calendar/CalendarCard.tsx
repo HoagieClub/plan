@@ -225,7 +225,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 			onClick={
 				isChoosable && onEventClick
 					? (click) => {
-							if (isFollowUpClick(click.detail)) {
+							if (isFollowUpClick(click.detail, click.timeStamp)) {
 								return;
 							}
 							onEventClick(event, { fromKeyboard: click.detail === 0 });

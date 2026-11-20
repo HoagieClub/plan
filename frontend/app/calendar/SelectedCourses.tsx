@@ -102,7 +102,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const onRemoveClick = (event: MouseEvent<HTMLButtonElement>, key: string) => {
 		// The second click of a double-click lands on the next row's ×, which moved up under the
 		// mouse when the first click removed this row: ignore it
-		if (isFollowUpClick(event.detail)) {
+		if (isFollowUpClick(event.detail, event.timeStamp)) {
 			return;
 		}
 		// detail 0: Enter or Space, so the Undo that follows takes focus

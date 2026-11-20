@@ -177,7 +177,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 					onClick={(event) => {
 						// Already being saved or just added (a double-click, or a press while the "+"
 						// waits); the second click of a double-click never adds
-						if (adding || added || isFollowUpClick(event.detail)) {
+						if (adding || added || isFollowUpClick(event.detail, event.timeStamp)) {
 							return;
 						}
 						// From the keyboard, the card leaves the list once added: keep focus in the
