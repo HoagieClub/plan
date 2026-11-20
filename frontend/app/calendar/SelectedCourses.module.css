@@ -237,6 +237,19 @@
 	touch-action: none;
 	user-select: none;
 	border-radius: 6px;
+	/* Above the boxes it overlaps, so its 24px hit area (::after) reaches the pointer */
+	z-index: 1;
+}
+
+/* A transparent 24px-tall hit area (WCAG 2.5.8): 6px into the boxes above and below */
+.divider::after {
+	position: absolute;
+	top: 50%;
+	right: 0;
+	left: 0;
+	height: 24px;
+	transform: translateY(-50%);
+	content: '';
 }
 
 .divider::before {
