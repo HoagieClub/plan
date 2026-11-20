@@ -125,22 +125,37 @@ const CalendarCard: FC<CalendarCardProps> = ({
 		measure
 	);
 
+	const renderLines = (lines: typeof text.lines) =>
+		lines.map((line, index) => (
+			<span
+				key={index}
+				className={`calendar-card__line ${line.bold ? 'calendar-card__line--bold' : ''}`}
+			>
+				{line.text}
+			</span>
+		));
 	const content = (
 		<span
-			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''} ${text.fontPx ? 'calendar-card__body--small' : ''}`}
+			className={`calendar-card__body ${text.tight ? 'calendar-card__body--tight' : ''} ${text.narrow ? 'calendar-card__body--narrow' : ''} ${text.vertical ? 'calendar-card__body--vertical' : ''} ${text.header ? 'calendar-card__body--stacked' : ''} ${text.fontPx ? 'calendar-card__body--small' : ''}`}
 			// Below 11px only when the text would not fit otherwise (utils/cardFit.ts)
 			style={text.fontPx ? ({ '--card-font-px': `${text.fontPx}px` } as CSSProperties) : undefined}
 			data-variant={text.variant}
 			data-overflows={text.overflows ? 'true' : undefined}
 		>
-			{text.lines.map((line, index) => (
-				<span
-					key={index}
-					className={`calendar-card__line ${line.bold ? 'calendar-card__line--bold' : ''}`}
-				>
-					{line.text}
-				</span>
-			))}
+			{text.header ? (
+				// H1-H3: upright labels across the top, the class rotated below
+				<>
+					<span
+						className='calendar-card__header'
+						style={{ '--card-header-px': `${text.headerPx}px` } as CSSProperties}
+					>
+						{renderLines(text.header)}
+					</span>
+					<span className='calendar-card__rotated'>{renderLines(text.lines)}</span>
+				</>
+			) : (
+				renderLines(text.lines)
+			)}
 		</span>
 	);
 

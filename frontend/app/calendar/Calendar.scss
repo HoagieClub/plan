@@ -117,6 +117,30 @@ $course-color-transition: color 120ms ease;
 	}
 }
 
+// H1-H3 (tall narrow blocks): the section and times upright across the top, centred, at
+// --card-header-px (10px, down to 8px only to fit; utils/cardFit.ts), the class rotated below
+.calendar-card__body--stacked {
+	flex-direction: column;
+	gap: 2px;
+	align-items: center;
+	justify-content: flex-start;
+}
+
+.calendar-card__rotated {
+	display: flex;
+	flex: 1;
+	flex-direction: row-reverse;
+	min-height: 0;
+}
+
+.calendar-card__body--vertical .calendar-card__header .calendar-card__line {
+	padding: 0 1px;
+	font-size: var(--card-header-px, 10px);
+	line-height: calc(var(--card-header-px, 10px) + 1px);
+	text-align: center;
+	writing-mode: horizontal-tb;
+}
+
 // A department too long for the block at 11px: the largest size that fits, 10px down to 8px,
 // or its initial at 8px (--card-font-px, set inline; utils/cardFit.ts)
 .calendar-card__body--small .calendar-card__line {
