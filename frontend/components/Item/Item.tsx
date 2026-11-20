@@ -146,7 +146,7 @@ export const Item = memo(
 									{/* A button, so the course details open from the keyboard too */}
 									<button
 										type='button'
-										className={cn(infoStyles.Action, styles.Label, styles.LabelButton)}
+										className={cn(infoStyles.Action, styles.LabelButton)}
 										aria-label={`Details for ${value.toString().split('|')[1] ?? ''}`}
 										style={{
 											cursor: 'pointer',
