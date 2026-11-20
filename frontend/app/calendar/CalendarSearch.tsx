@@ -48,6 +48,7 @@ import useCalendarStore, {
 	whenWritesDone,
 } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
+import { useJustAddedStore } from '@/store/justAddedSlice';
 import { useSortStore } from '@/store/sortSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course, Filter } from '@/types';
@@ -639,9 +640,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 	// Results leave out the courses already on the active calendar; removing one from
 	// Selected Courses brings it back. The count says how many are shown.
 	const termEvents = useTermEvents(termFilter);
+	// A card just added with "+" stays in place for a moment, showing "Added" (stress3 M1)
+	const heldCards = useJustAddedStore((state) => state.held);
 	const unaddedResults = useMemo(
-		() => withoutAddedCourses(calendarSearchResults, termEvents),
-		[calendarSearchResults, termEvents]
+		() => withoutAddedCourses(calendarSearchResults, termEvents, heldCards),
+		[calendarSearchResults, termEvents, heldCards]
 	);
 	const hiddenCount = calendarSearchResults.length - unaddedResults.length;
 	// With "Fits my week" on, a result that the calendar's latest change makes clash goes at

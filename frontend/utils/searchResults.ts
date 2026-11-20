@@ -8,9 +8,11 @@ type CalendarEventCourse = { course: { guid: string; course_id?: CourseId } };
 
 const idOf = (id: CourseId) => (id === null || id === undefined || id === '' ? null : String(id));
 
+// `held`: guids of just-added courses whose card stays in place for a moment (ADDED_HOLD_MS)
 export function withoutAddedCourses<T extends ResultCourse>(
 	results: readonly T[],
-	events: readonly CalendarEventCourse[]
+	events: readonly CalendarEventCourse[],
+	held: Readonly<Record<string, true>> = {}
 ): T[] {
 	if (events.length === 0) {
 		return [...results];
@@ -18,6 +20,9 @@ export function withoutAddedCourses<T extends ResultCourse>(
 	const addedGuids = new Set(events.map((event) => event.course.guid));
 	const addedIds = new Set(events.map((event) => idOf(event.course.course_id)).filter(Boolean));
 	return results.filter((course) => {
+		if (held[course.guid]) {
+			return true;
+		}
 		const id = idOf(course.course_id);
 		return !addedGuids.has(course.guid) && !(id && addedIds.has(id));
 	});

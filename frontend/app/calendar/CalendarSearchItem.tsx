@@ -1,10 +1,11 @@
 import type { FC, KeyboardEvent } from 'react';
 import { useEffect, useId, useMemo, useRef } from 'react';
 
-import { PlusIcon } from '@heroicons/react/20/solid';
+import { CheckIcon, PlusIcon } from '@heroicons/react/20/solid';
 
 import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPopOver';
 import useCalendarStore, { useTermCommittedMeetings } from '@/store/calendarSlice';
+import { ADDED_HOLD_MS, useJustAddedStore } from '@/store/justAddedSlice';
 import { useSearchCardPrefs } from '@/store/searchCardPrefsSlice';
 import type { Course } from '@/types';
 import { announce } from '@/utils/announce';
@@ -12,6 +13,7 @@ import { describeCourseFit, evaluateCourseFit } from '@/utils/calendarConflicts'
 import { courseCode, getLevelColors, getLiftLook, preferredSlot } from '@/utils/courseColors';
 import { courseRating } from '@/utils/courseRating';
 import { getRatingColor } from '@/utils/ratingColors';
+import { isFollowUpClick } from '@/utils/removeGuard';
 
 import styles from './CalendarSearchItem.module.css';
 
@@ -26,14 +28,24 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 	const addCourse = useCalendarStore((state) => state.addCourse);
 	// Its add is being saved (only seen when the result came without its sections)
 	const adding = useCalendarStore((state) => Boolean(state.addingCourses[course.guid]));
+	// Just added with "+": the card stays in place for a moment (ADDED_HOLD_MS), showing "Added"
+	const held = useJustAddedStore((state) => Boolean(state.held[course.guid]));
+	const holdCard = useJustAddedStore((state) => state.hold);
+	const termOfCourse = course.guid.slice(0, 4);
+	const added = useCalendarStore(
+		(state) =>
+			held &&
+			Object.values(state.selectedCourses[termOfCourse] ?? {}).some(
+				(event) => event.course.guid === course.guid
+			)
+	);
 	const showRating = useSearchCardPrefs((state) => state.showRating);
 	const setPreviewCourse = useCalendarStore((state) => state.setPreviewCourse);
 	const clearPreviewCourse = useCalendarStore((state) => state.clearPreviewCourse);
 	const hoverTimer = useRef<number | undefined>(undefined);
 	const conflictId = useId();
 
-	const termCode = course.guid.slice(0, 4);
-	const committed = useTermCommittedMeetings(termCode);
+	const committed = useTermCommittedMeetings(termOfCourse);
 	// The course's own Lift colors, as on its dashboard chip (owner decision B): varied on a full
 	// calendar too. The hover ghost on the grid shows the color it would get once added.
 	const headerSlot = preferredSlot(courseCode(course));
@@ -157,8 +169,9 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 					type='button'
 					className={`${styles.addButton} ${adding ? styles.addButtonPending : ''}`}
 					onClick={(event) => {
-						// Already being saved (a double-click, or a press while the "+" waits)
-						if (adding) {
+						// Already being saved or just added (a double-click, or a press while the "+"
+						// waits); the second click of a double-click never adds
+						if (adding || added || isFollowUpClick(event.detail)) {
 							return;
 						}
 						// From the keyboard, the card leaves the list once added: keep focus in the
@@ -183,9 +196,12 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 								next?.focus();
 							});
 						};
+						holdCard(course.guid);
 						const saved = addCourse(course);
-						// Drawn at once (pending) when the result has its sections: the card is gone now
+						// Drawn at once (pending) when the result has its sections: the card shows
+						// "Added", and leaves the list once the hold is over
 						keepFocusInResults();
+						window.setTimeout(keepFocusInResults, ADDED_HOLD_MS + 50);
 						void saved.then(() => {
 							const term = course.guid.substring(0, 4);
 							const added = Object.values(
@@ -197,13 +213,21 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 							keepFocusInResults();
 						});
 					}}
-					aria-disabled={adding || undefined}
+					aria-disabled={adding || added || undefined}
 					aria-busy={adding || undefined}
-					aria-label={`Add ${code}, ${course.title}, to your calendar`}
+					aria-label={
+						added
+							? `Added ${code}, ${course.title}, to your calendar`
+							: `Add ${code}, ${course.title}, to your calendar`
+					}
 					aria-describedby={conflictText ? conflictId : undefined}
-					title={`Add ${code}`}
+					title={added ? `Added ${code}` : `Add ${code}`}
 				>
-					<PlusIcon className='h-4 w-4' aria-hidden='true' />
+					{added ? (
+						<CheckIcon className='h-4 w-4' aria-hidden='true' />
+					) : (
+						<PlusIcon className='h-4 w-4' aria-hidden='true' />
+					)}
 				</button>
 			</div>
 			{conflictText && (
