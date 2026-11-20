@@ -1,4 +1,4 @@
-import type { ChangeEvent, FC, KeyboardEvent } from 'react';
+import type { ChangeEvent, CompositionEvent, FC, KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -175,6 +175,13 @@ function findRememberedCalendar(list: Schedule[], term: string): Schedule | unde
 function rememberActiveCalendar(term: string, id: string) {
 	writeAccountItem(activeCalendarKey(term), id);
 }
+
+// The typed name, cut to the limit. While an input method (Japanese, Chinese…) is still
+// composing, the text is not final: the cut waits for compositionend (nameAfterComposition).
+const typedCalendarName = (e: ChangeEvent<HTMLInputElement>) =>
+	(e.nativeEvent as InputEvent).isComposing ? e.target.value : limitCalendarName(e.target.value);
+const nameAfterComposition = (e: CompositionEvent<HTMLInputElement>) =>
+	limitCalendarName(e.currentTarget.value);
 
 // Live name counter (CALENDAR_NAME_MAX at most, in characters as the server counts them: an emoji
 // is one) and the reason a name can't be used
@@ -1452,7 +1459,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							type='text'
 							value={newScheduleName}
 							onChange={(e) => {
-								setNewScheduleName(limitCalendarName(e.target.value));
+								setNewScheduleName(typedCalendarName(e));
+							}}
+							onCompositionEnd={(e) => {
+								setNewScheduleName(nameAfterComposition(e));
 							}}
 							onKeyDown={(e) => {
 								// Enter creates, as the Create button would
@@ -1526,7 +1536,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							type='text'
 							value={newScheduleName}
 							onChange={(e) => {
-								setNewScheduleName(limitCalendarName(e.target.value));
+								setNewScheduleName(typedCalendarName(e));
+							}}
+							onCompositionEnd={(e) => {
+								setNewScheduleName(nameAfterComposition(e));
 							}}
 							// Not editable while the delete confirm asks (Tab stays in the confirm)
 							inert={confirmingDelete || undefined}
