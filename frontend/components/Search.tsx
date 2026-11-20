@@ -206,13 +206,16 @@ export const Search: FC = () => {
 			setLoading(false);
 			const shown = filterRequirementCourses(requirementSearch.courses, filters);
 			setSearchResults(shown);
-			// The same words as the chip ("500 or more courses" for a capped list)
+			// The same words as the chip ("500 or more courses" for a capped list), or the note
+			// shown under it when the filters hide the whole list
 			announce(
-				requirementCountText(
-					shown.length,
-					requirementSearch.courses.length,
-					requirementSearch.truncated
-				).long
+				shown.length === 0 && requirementSearch.courses.length > 0
+					? 'No courses match these filters.'
+					: requirementCountText(
+							shown.length,
+							requirementSearch.courses.length,
+							requirementSearch.truncated
+						).long
 			);
 			return;
 		}
@@ -562,12 +565,17 @@ export const Search: FC = () => {
 					requirementSearch.courses.length > 0 &&
 					searchResults.length === 0 &&
 					areFiltersActive() && (
-						<p className='mb-0 mt-1.5 text-xs text-slate-700' role='status'>
+						// Announced by the list's effect above (a live region that mounts with its text
+						// is read unreliably). Reset removes this note, so focus goes to the search box.
+						<p className='mb-0 mt-1.5 text-xs text-slate-700'>
 							No courses match these filters.{' '}
 							<button
 								type='button'
 								className='font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900'
-								onClick={() => useDashboardFilterStore.getState().resetFilters()}
+								onClick={() => {
+									useDashboardFilterStore.getState().resetFilters();
+									inputRef.current?.focus();
+								}}
 							>
 								Reset filters
 							</button>
