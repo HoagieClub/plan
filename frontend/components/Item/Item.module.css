@@ -182,13 +182,9 @@
 }
 
 /* Windows under 1280px: chips are 104-138px, so the label gets the room the side padding
-   took (12px text, 2px sides on the label, handle and remove) and "COS 226" fits whole. The
-   handle stays. */
+   took (2px sides on the label, handle and remove) and "COS 226" fits whole. The handle
+   stays. */
 @media (max-width: 1279px) {
-	.TextContainer {
-		font-size: 12px;
-	}
-
 	/* 1px sides and no label padding: the drag handle keeps its 24px target (above), and
 	   that room comes from here, so "COS 226" still fits whole in a 102px chip */
 	.Item {
