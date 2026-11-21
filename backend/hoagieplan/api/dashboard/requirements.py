@@ -1055,6 +1055,11 @@ def update_courses(request):
 			user_course = UserCourses.objects.get(user=user_inst, course=course_inst)
 			user_course.delete()
 		else:
+			# The dashboard sends the class year its boxes are named for; one changed since (in
+			# Settings, maybe in another tab) would shift the course by whole years, so refuse it
+			sent_year = data.get("classYear")
+			if sent_year is not None and sent_year != class_year:
+				return JsonResponse({"status": "error", "message": "Class year changed."}, status=409)
 			try:
 				semester = parse_semester(container, class_year)
 			except (ValueError, AttributeError, TypeError):
