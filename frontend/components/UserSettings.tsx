@@ -375,7 +375,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 								disablePortal: true,
 							},
 						}}
-						value={classYear}
+						// null when cleared: undefined would switch the Autocomplete to uncontrolled (MUI warning)
+						value={classYear ?? null}
 						isOptionEqualToValue={(option, value) => value === undefined || option === value}
 						onChange={(event, newClassYear: number | undefined) => {
 							event.stopPropagation();
