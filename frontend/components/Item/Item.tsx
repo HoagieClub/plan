@@ -7,7 +7,7 @@ import type { Course } from '@/types';
 
 import infoStyles from '../InfoComponent/InfoComponent.module.css';
 
-import { Handle, Remove } from './components';
+import { Remove } from './components';
 import styles from './Item.module.css';
 
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
@@ -86,6 +86,7 @@ export const Item = memo(
 			// popover to this exact course even when another course shares the code text.
 			const idText = value.toString();
 			const idCourseId = idText.includes('|') ? idText.split('|')[0] : undefined;
+			const label = idText.split('|')[1] ?? '';
 
 			let tabIndex: number | undefined;
 			if (disabled) {
@@ -143,36 +144,46 @@ export const Item = memo(
 									coursenum={course ? String(course.catalog_number) : undefined}
 									courseId={course ? String(course.course_id) : idCourseId}
 								>
-									{/* A button, so the course details open from the keyboard too */}
+									{/* A button, so the course details open from the keyboard too; the mouse goes
+									    to the move target over it, whose click opens the same details */}
 									<button
 										type='button'
 										className={cn(infoStyles.Action, styles.LabelButton)}
-										aria-label={`Details for ${value.toString().split('|')[1] ?? ''}`}
+										aria-label={`Details for ${label}`}
 										style={{
-											cursor: 'pointer',
 											maxWidth: '100%',
 											overflow: 'hidden',
 											whiteSpace: 'nowrap',
 											textOverflow: 'ellipsis',
 										}}
 									>
-										{value.toString().split('|')[1] ?? ''}
+										{label}
 									</button>
+									{/* The whole chip is the drag target (no handle icon): a press that moves
+									    drags; a plain click bubbles to the popover and opens the details. The
+									    remove button sits above it, so a press on it never drags. */}
+									{handle ? (
+										<button
+											type='button'
+											ref={handleProps}
+											{...handleAttributes}
+											{...listeners}
+											className={styles.MoveTarget}
+											aria-label={`Move ${label}`}
+											data-cypress='draggable-handle'
+											onClick={(event) => {
+												// Enter or Space picks the chip up instead: keep the popover closed
+												if (event.detail === 0) {
+													event.stopPropagation();
+												}
+											}}
+										/>
+									) : null}
 								</InfoComponentPopOver>
 							) : (
 								(value.toString().split('|')[1] ?? '')
 							)}
 						</div>
-
-						{!disabled && handle ? (
-							<Handle
-								ref={handleProps}
-								{...handleAttributes}
-								{...listeners}
-								aria-label={`Move ${value.toString().split('|')[1] ?? ''}`}
-								className={styles.Handle}
-							/>
-						) : null}
 
 						{/* Actions Container for the Remove button */}
 						{/* Only where removing means something (not on search results, where the
@@ -182,7 +193,7 @@ export const Item = memo(
 								<Remove
 									className={styles.Remove}
 									onClick={onRemove}
-									aria-label={`Remove ${value.toString().split('|')[1] ?? ''}`}
+									aria-label={`Remove ${label}`}
 								/>
 							</span>
 						) : null}

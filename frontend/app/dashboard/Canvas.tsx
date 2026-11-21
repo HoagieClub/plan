@@ -119,6 +119,10 @@ type Props = {
 
 export const PLACEHOLDER_ID = 'placeholder';
 
+// Drag starts: see the sensors below
+export const CHIP_MOUSE_ACTIVATION = { distance: 5 };
+export const CHIP_TOUCH_ACTIVATION = { delay: 250, tolerance: 5 };
+
 const CHANGES_OFF_MESSAGE = 'Changes are off until your courses load.';
 // A save that has not answered by then is treated as failed
 const SAVE_TIMEOUT_MS = 20_000;
@@ -577,9 +581,11 @@ export function Canvas({
 		[activeId, items]
 	);
 	const [clonedItems, setClonedItems] = useState<Items | null>(null);
+	// The whole chip drags (no handle): a press that moves 5px drags, a shorter one is a click
+	// that opens the details; on touch a 250ms hold drags and a quick swipe still scrolls
 	const sensors = useSensors(
-		useSensor(MouseSensor),
-		useSensor(TouchSensor),
+		useSensor(MouseSensor, { activationConstraint: CHIP_MOUSE_ACTIVATION }),
+		useSensor(TouchSensor, { activationConstraint: CHIP_TOUCH_ACTIVATION }),
 		useSensor(KeyboardSensor, {
 			coordinateGetter,
 		})
