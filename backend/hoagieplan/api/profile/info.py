@@ -46,6 +46,11 @@ def get_user_courses(request):
 
 		user_course_dict = {sem: [] for sem in range(1, 9)}
 		for course in all_courses:
+			# A semester outside 1-8 (saved before update_courses checked it) has no box; it must
+			# not fail the whole list, which turns every change off on the dashboard
+			if course.semester not in user_course_dict:
+				logger.warning("Planned course %s has semester %s outside 1-8; skipped", course.id, course.semester)
+				continue
 			serialized = CourseSerializer(course).data
 			user_course_dict[course.semester].append(serialized)
 
@@ -72,7 +77,22 @@ def update_profile(request):
 			user_inst.username = request.user.net_id
 			user_inst.first_name = data.get("firstName", user_inst.first_name)
 			user_inst.last_name = data.get("lastName", user_inst.last_name)
-			user_inst.class_year = data.get("classYear", user_inst.class_year)
+			# Planned courses are stored as semesters 1-8 counted from the class year, so only a
+			# real class year may replace it; anything else (null, text, 1900) keeps the old one
+			class_year = data.get("classYear")
+			if class_year is not None:
+				if (
+					isinstance(class_year, bool)
+					or not isinstance(class_year, int)
+					or class_year not in VALID_CLASS_YEAR_RANGE
+				):
+					return JsonResponse(
+						{
+							"error": f"Class year must be between {VALID_CLASS_YEAR_RANGE.start} and {VALID_CLASS_YEAR_RANGE.stop - 1}"
+						},
+						status=400,
+					)
+				user_inst.class_year = class_year
 
 			# Update major
 			major_code = data.get("major", {}).get("code", UNDECLARED["code"])

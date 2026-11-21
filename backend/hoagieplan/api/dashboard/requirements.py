@@ -295,6 +295,12 @@ def create_courses(user_inst):
 			"cat_num": course_inst.course.catalog_number,
 		}
 
+		# A semester outside 1-8 (saved before update_courses checked it) would index the wrong
+		# list (-1 is the last) or fail; leave that course out instead
+		if course_inst.semester not in PLAN_SEMESTERS:
+			logger.warning("UserCourses %s has semester %s outside 1-8; skipped", course_inst.id, course_inst.semester)
+			continue
+
 		req_ids = [req.id for req in course_inst.requirements.all()]
 		course["manually_settled"] = req_ids
 		courses[course_inst.semester - 1].append(course)
@@ -874,15 +880,28 @@ def requirement_info(request):
 	return JsonResponse(info)
 
 
+# A plan's semesters are numbered 1 (freshman fall) to 8 (senior spring), counted from the class year
+PLAN_SEMESTERS = range(1, 9)
+
+
 def parse_semester(semester_id, class_year):
+	"""Semester number (1-8) of a box name such as "Fall 2025" for a student of ``class_year``.
+
+	Raises ValueError for a malformed name or one outside the four years of the plan (for example
+	a box name left over from an earlier class year), so nothing outside 1-8 is ever saved.
+	"""
 	try:
 		term, year = semester_id.split(" ")
 		year = int(year)  # Ensure it's an integer
-		is_Fall = 1 if term == "Fall" else 0
-		semester_num = 8 - ((class_year - year) * 2 - is_Fall)
-		return semester_num
 	except ValueError:
 		raise ValueError(f"Invalid semester format: {semester_id}") from None
+	if term not in ("Fall", "Spring"):
+		raise ValueError(f"Invalid semester format: {semester_id}")
+	is_Fall = 1 if term == "Fall" else 0
+	semester_num = 8 - ((class_year - year) * 2 - is_Fall)
+	if semester_num not in PLAN_SEMESTERS:
+		raise ValueError(f"Semester outside the plan for class year {class_year}: {semester_id}")
+	return semester_num
 
 
 def assign_sequential_semesters(transcript_data):
@@ -940,6 +959,17 @@ def update_transcript_courses_helper(user_inst, data, unmatched=None):
 				semester_number = semester_mapping[semester]
 
 				for course_name in courses:
+					# A plan has eight semesters: courses from a ninth term on are reported, not saved
+					if semester_number not in PLAN_SEMESTERS:
+						missing_courses.append(
+							{
+								"guid": course_name,
+								"course_id": course_name[-6:] if len(course_name) >= 6 else course_name,
+								"semester": semester,
+							}
+						)
+						continue
+
 					# Try finding course by GUID first
 					course_inst = (
 						Course.objects.select_related("department").filter(guid=course_name).order_by("-guid").first()
