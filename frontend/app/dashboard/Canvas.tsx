@@ -370,7 +370,8 @@ export function Canvas({
 			// With a time limit: a save that never answers would hold back every reload
 			void fetch('/api/hoagie/update_courses', {
 				method: 'POST',
-				body: JSON.stringify({ courseId, crosslistings, semesterId }),
+				// The class year the box names come from: the server refuses the save if it changed
+				body: JSON.stringify({ courseId, crosslistings, semesterId, classYear }),
 				signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
 			})
 				.then((response) => {
@@ -390,7 +391,7 @@ export function Canvas({
 					}
 				});
 		},
-		[revertMove, saveTracker, updateRequirements]
+		[classYear, revertMove, saveTracker, updateRequirements]
 	);
 
 	// Returns null, and flags the error, when the request fails or returns an error body
