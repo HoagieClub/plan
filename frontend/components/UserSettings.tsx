@@ -107,7 +107,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 			major: major ?? undeclared,
 			minors: minors,
 			certificates: certificates,
-			classYear: classYear,
+			// A cleared box keeps the saved class year: the dashboard's semester names come from it
+			classYear: classYear ?? oldProfile.classYear,
 		};
 
 		try {
