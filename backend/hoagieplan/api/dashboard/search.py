@@ -134,14 +134,14 @@ def sort_by_rating(courses, ratings):
 	return sorted(courses, key=key)
 
 
-def attach_terms(serialized_courses, course_objects, max_term=None, rows=None):
+def attach_terms(serialized_courses, course_objects, rows=None):
 	"""Bulk-fetch each course's offerings and add ``terms``, ``rating`` and ``rating_term``.
 
 	One query for all results (no N+1): every offering's guid and rating, newest first.
 
-	- ``terms``: the term codes the course was offered in, newest first. Independent of
-	  which offering was serialized, so a course whose rated offering is old still lists
-	  its newer terms.
+	- ``terms``: every term code the course was offered in, newest first. Independent of
+	  which offering was serialized and of the search's term filter (the filter only picks
+	  which courses match), so a course found in an older term still lists its newer terms.
 	- ``rating`` / ``rating_term``: the serialized offering's own rating and term when it
 	  has one; otherwise the most recent rating of the same course from an earlier term
 	  (a term not evaluated yet, e.g. the upcoming one, has no ratings), but only from an
@@ -152,8 +152,6 @@ def attach_terms(serialized_courses, course_objects, max_term=None, rows=None):
 	Args:
 	    serialized_courses: Serialized course dicts to add the keys to.
 	    course_objects: The Course instances that were serialized.
-	    max_term: Optional term code. If given, later terms are left out, so a
-	        search filtered to a term lists that term and the ones before it.
 	    rows: ``offering_rows(course_objects)`` when the caller already has them (sort=rating).
 
 	"""
@@ -161,7 +159,7 @@ def attach_terms(serialized_courses, course_objects, max_term=None, rows=None):
 		rows = offering_rows(course_objects)
 	terms_map: dict[str, list[str]] = {}
 	for course_id, guid, _rating, _title in rows:
-		if not guid or (max_term and guid[:4] > str(max_term)):
+		if not guid:
 			continue
 		terms_map.setdefault(course_id, []).append(guid[:4])
 	ratings_map = ratings_by_course(rows)
@@ -525,7 +523,7 @@ def _results_payload(courses, has_text, sort, dept, term, serializer_class):
 		truncated = True
 
 	serialized_courses = serializer_class(courses, many=True)
-	with_terms = attach_terms(serialized_courses.data, courses, term, rows=rows)
+	with_terms = attach_terms(serialized_courses.data, courses, rows=rows)
 	sorted_data = with_terms if sort == "rating" else sorted(with_terms, key=make_sort_key(dept))
 	payload = {"courses": sorted_data}
 	if truncated:
@@ -588,7 +586,7 @@ def search_courses_helper(
 			if exact_match_course:
 				# If an exact match is found, return only that course
 				serialized_course = serializer_class(exact_match_course, many=True)
-				courses_data = attach_terms(serialized_course.data, exact_match_course, term)
+				courses_data = attach_terms(serialized_course.data, exact_match_course)
 				return JsonResponse({"courses": courses_data})
 
 		filtered_query = query_conditions
