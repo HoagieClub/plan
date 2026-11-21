@@ -148,6 +148,9 @@
 	width: 26vw;
 	/* The tab menu's own minimum (240px) plus its side margins */
 	min-width: calc(240px + 1vw);
+	/* Keep 26vw, as on preview: the semesters' wide content would otherwise squeeze this
+	   column down to its minimum (253px instead of 330px in a 1271px window) */
+	flex-shrink: 0;
 }
 
 @media screen and (max-width: 999px) {
