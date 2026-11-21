@@ -194,22 +194,25 @@ export function Canvas({
 		return semesters;
 	};
 
+	// The semester boxes of this class year only: boxes named for an earlier class year are
+	// dropped, since a course dropped into one would be saved outside the plan's eight semesters
 	const updateSemesters = (
 		prevItems: Items,
 		classYear: number,
 		userCourses: Record<string, Course[]>
 	): Items => {
+		const next: Items = { [SEARCH_RESULTS_ID]: prevItems[SEARCH_RESULTS_ID] ?? [] };
 		const startYear = classYear - 4;
 		let semester = 1;
 		for (let year = startYear; year < classYear; ++year) {
 			// Unique course ids; a semester missing from the data is treated as empty
-			prevItems[`Fall ${year}`] = semesterCourseIds(userCourses, semester);
+			next[`Fall ${year}`] = semesterCourseIds(userCourses, semester);
 			semester += 1;
 
-			prevItems[`Spring ${year + 1}`] = semesterCourseIds(userCourses, semester);
+			next[`Spring ${year + 1}`] = semesterCourseIds(userCourses, semester);
 			semester += 1;
 		}
-		return prevItems;
+		return next;
 	};
 
 	const semesters = generateSemesters(classYear);
@@ -442,7 +445,7 @@ export function Canvas({
 			if (fetchedData && !saveTracker.reloadIsStale()) {
 				setSaveError(false);
 				setItems((prevItems) => {
-					const next = { ...updateSemesters(prevItems, classYear, fetchedData) };
+					const next = updateSemesters(prevItems, classYear, fetchedData);
 					// A course whose save failed goes back to the search list
 					next[SEARCH_RESULTS_ID] = searchIdsNotPlanned(plannedIds(next), searchResults);
 					return next;
@@ -464,6 +467,19 @@ export function Canvas({
 	const loadCoursesRef = useRef(loadCourses);
 	loadCoursesRef.current = loadCourses;
 	useEffect(() => {
+		// A new class year renames every box: until the reload answers, show this year's boxes
+		// (empty) rather than the old ones, so no course can be dropped into an old name
+		setItems((prevItems) => {
+			const names = Object.keys(prevItems).filter((key) => key !== SEARCH_RESULTS_ID);
+			const wanted = Object.keys(generateSemesters(classYear));
+			if (names.length === wanted.length && wanted.every((name) => name in prevItems)) {
+				return prevItems;
+			}
+			return {
+				[SEARCH_RESULTS_ID]: prevItems[SEARCH_RESULTS_ID] ?? [],
+				...generateSemesters(classYear),
+			};
+		});
 		void loadCoursesRef.current();
 	}, [classYear]);
 
