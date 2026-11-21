@@ -61,6 +61,43 @@ def get_user_courses(request):
 		return JsonResponse({"error": "Internal Server Error"}, status=500)
 
 
+NAME_MAX_LENGTH = 100  # CustomUser.first_name / last_name
+
+
+def _program_list_problem(value, field):
+	if not isinstance(value, list) or not all(
+		isinstance(item, dict) and isinstance(item.get("code"), str) for item in value
+	):
+		return f"{field} must be a list of objects with a code"
+	return None
+
+
+def profile_update_problem(data):
+	"""Why ``data`` cannot update a profile, or None.
+
+	A wrong shape used to raise (500) or, for minors and certificates given as strings, silently
+	clear them.
+	"""
+	if not isinstance(data, dict):
+		return "Expected a JSON object"
+	for field in ("firstName", "lastName"):
+		value = data.get(field)
+		if value is None:
+			continue
+		if not isinstance(value, str) or "\x00" in value:
+			return f"{field} must be text"
+		if len(value) > NAME_MAX_LENGTH:
+			return f"{field} must be at most {NAME_MAX_LENGTH} characters"
+	if "major" in data and (not isinstance(data["major"], dict) or not isinstance(data["major"].get("code", ""), str)):
+		return "major must be an object with a code"
+	for field in ("minors", "certificates"):
+		if field in data:
+			problem = _program_list_problem(data[field], field)
+			if problem:
+				return problem
+	return None
+
+
 @api_view(["POST"])
 def update_profile(request):
 	"""Update user profile information."""
@@ -68,6 +105,9 @@ def update_profile(request):
 		data = oj.loads(request.body)
 	except oj.JSONDecodeError:
 		return JsonResponse({"error": "Invalid JSON"}, status=400)
+	problem = profile_update_problem(data)
+	if problem:
+		return JsonResponse({"error": problem}, status=400)
 
 	try:
 		with transaction.atomic():

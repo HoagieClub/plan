@@ -1040,7 +1040,12 @@ def find_course_for_update(user_inst, crosslistings, course_id=None):
 def update_courses(request):
 	try:
 		# update_transcript_courses(request)
-		data = json.loads(request.body)
+		try:
+			data = json.loads(request.body)
+		except ValueError:
+			return JsonResponse({"status": "error", "message": "Invalid JSON."}, status=400)
+		if not isinstance(data, dict):
+			return JsonResponse({"status": "error", "message": "Expected a JSON object."}, status=400)
 		crosslistings = data.get("crosslistings")
 		container = data.get("semesterId")
 		user_inst = request.user
@@ -1052,8 +1057,8 @@ def update_courses(request):
 			return JsonResponse({"status": "error", "message": "Course not found."}, status=404)
 
 		if container == "Search Results":
-			user_course = UserCourses.objects.get(user=user_inst, course=course_inst)
-			user_course.delete()
+			# Removing a course that is not planned (already removed, e.g. in another tab) is done
+			UserCourses.objects.filter(user=user_inst, course=course_inst).delete()
 		else:
 			# The dashboard sends the class year its boxes are named for; one changed since (in
 			# Settings, maybe in another tab) would shift the course by whole years, so refuse it
