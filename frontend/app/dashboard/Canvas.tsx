@@ -32,6 +32,7 @@ import {
 	isFailedResponse,
 	loginUrl,
 } from '@/services/requestFailure';
+import { fetchCustomUser } from '@/services/userService';
 import useSearchStore from '@/store/searchSlice';
 import { useSortStore } from '@/store/sortSlice';
 import useUserSlice from '@/store/userSlice';
@@ -383,6 +384,15 @@ export function Canvas({
 					if (isFailedResponse(response)) {
 						failed(failureFromResponse(response).sessionExpired);
 					}
+					// The class year changed elsewhere (another tab): take the saved one, which renames
+					// the boxes and reloads the plan, so the next move saves
+					if (response.status === 409) {
+						void fetchCustomUser().then((user) => {
+							if (user?.classYear) {
+								useUserSlice.getState().updateProfile({ classYear: user.classYear });
+							}
+						});
+					}
 					void updateRequirements();
 				})
 				.catch(() => failed())
@@ -472,18 +482,20 @@ export function Canvas({
 	const loadCoursesRef = useRef(loadCourses);
 	loadCoursesRef.current = loadCourses;
 	useEffect(() => {
-		// A new class year renames every box: until the reload answers, show this year's boxes
-		// (empty) rather than the old ones, so no course can be dropped into an old name
+		// A new class year renames every box, so no course can be dropped into an old name. Courses
+		// are stored as semesters 1-8 counted from the class year, so each box keeps its courses
+		// under its new name (the first box is still freshman fall) until the reload answers.
 		setItems((prevItems) => {
 			const names = Object.keys(prevItems).filter((key) => key !== SEARCH_RESULTS_ID);
 			const wanted = Object.keys(generateSemesters(classYear));
 			if (names.length === wanted.length && wanted.every((name) => name in prevItems)) {
 				return prevItems;
 			}
-			return {
-				[SEARCH_RESULTS_ID]: prevItems[SEARCH_RESULTS_ID] ?? [],
-				...generateSemesters(classYear),
-			};
+			const next: Items = { [SEARCH_RESULTS_ID]: prevItems[SEARCH_RESULTS_ID] ?? [] };
+			wanted.forEach((name, index) => {
+				next[name] = names.length === wanted.length ? (prevItems[names[index]] ?? []) : [];
+			});
+			return next;
 		});
 		void loadCoursesRef.current();
 	}, [classYear]);
