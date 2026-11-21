@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FC } from 'react';
+import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 
 import {
 	Autocomplete,
@@ -54,6 +54,8 @@ function generateClassYears() {
 // TODO: Should probably id these corresponding to the ids in the database
 const undeclared = { code: 'Undeclared', name: 'Undeclared' };
 const defaultClassYear = new Date().getFullYear();
+// CustomUser.first_name / last_name max_length
+const NAME_MAX_LENGTH = 100;
 
 export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => {
 	const updateProfile = useUserSlice((state) => state.updateProfile);
@@ -69,6 +71,7 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 	const [certificates, setCertificates] = useState<MajorMinorType[]>(profile.certificates || []);
 	const [openSnackbar, setOpenSnackbar] = useState(false);
 	const [openSaveErrorSnackbar, setOpenSaveErrorSnackbar] = useState(false);
+	const saving = useRef(false);
 	// const [timeFormat24h, setTimeFormat24h] = useState<boolean>(profile.timeFormat24h);
 	// const [themeDarkMode, setThemeDarkMode] = useState<boolean>(profile.themeDarkMode);
 
@@ -99,6 +102,11 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 	};
 
 	const handleSave = useCallback(async () => {
+		// One save at a time: a second click (or Enter) while it is in flight is ignored
+		if (saving.current) {
+			return;
+		}
+		saving.current = true;
 		const oldProfile = useUserSlice.getState().profile;
 		const profile = {
 			...oldProfile,
@@ -121,6 +129,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 			// Keep the dialog open with the user's edits so they can retry.
 			console.error('Error updating profile:', error);
 			setOpenSaveErrorSnackbar(true);
+		} finally {
+			saving.current = false;
 		}
 	}, [
 		updateProfile,
@@ -165,6 +175,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 						variant='soft'
 						autoComplete='off'
 						value={firstName}
+						// The account stores at most 100 characters
+						slotProps={{ input: { maxLength: NAME_MAX_LENGTH } }}
 						onChange={(event) => {
 							event.stopPropagation();
 							setFirstName(event.target.value);
@@ -178,6 +190,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 						variant='soft'
 						autoComplete='off'
 						value={lastName}
+						// The account stores at most 100 characters
+						slotProps={{ input: { maxLength: NAME_MAX_LENGTH } }}
 						onChange={(event) => {
 							event.stopPropagation();
 							setLastName(event.target.value);
