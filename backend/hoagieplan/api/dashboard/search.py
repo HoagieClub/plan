@@ -38,17 +38,16 @@ def make_sort_key(dept):
 	return sort_key
 
 
-def attach_terms(serialized_courses, course_objects, max_term=None):
+def attach_terms(serialized_courses, course_objects):
 	"""Bulk-fetch the term codes each course was offered in and inject them into the serialized dicts.
 
 	Terms are listed newest first. The list is independent of which offering was
-	serialized, so a course whose rated offering is old still lists its newer terms.
+	serialized and of the search's term filter (the filter only picks which courses
+	match), so a course found in an older term still lists its newer terms.
 
 	Args:
 	    serialized_courses: Serialized course dicts to add a ``terms`` key to.
 	    course_objects: The Course instances that were serialized.
-	    max_term: Optional term code. If given, later terms are left out, so a
-	        search filtered to a term lists that term and the ones before it.
 
 	"""
 	course_ids = [c.course_id for c in course_objects]
@@ -57,10 +56,7 @@ def attach_terms(serialized_courses, course_objects, max_term=None):
 	for course_id, guid in rows:
 		if not guid:
 			continue
-		term_code = guid[:4]
-		if max_term and term_code > str(max_term):
-			continue
-		terms_map.setdefault(course_id, []).append(term_code)
+		terms_map.setdefault(course_id, []).append(guid[:4])
 	result = []
 	for item in serialized_courses:
 		item = dict(item)
@@ -241,7 +237,7 @@ def search_courses_helper(
 		if exact_match_course:
 			# If an exact match is found, return only that course
 			serialized_course = CourseSerializer(exact_match_course, many=True)
-			return JsonResponse({"courses": attach_terms(serialized_course.data, exact_match_course, term)})
+			return JsonResponse({"courses": attach_terms(serialized_course.data, exact_match_course)})
 
 		filtered_query = query_conditions
 		if len(search_key) > 3:
@@ -282,7 +278,7 @@ def search_courses_helper(
 
 		if courses:
 			serialized_courses = CourseSerializer(courses, many=True)
-			with_terms = attach_terms(serialized_courses.data, courses, term)
+			with_terms = attach_terms(serialized_courses.data, courses)
 			sorted_data = sorted(with_terms, key=make_sort_key(dept))
 			return JsonResponse({"courses": sorted_data})
 		return JsonResponse({"courses": []})
