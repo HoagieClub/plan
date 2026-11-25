@@ -27,10 +27,24 @@ export type CardVariant =
 	| 'N3'
 	| 'E'
 	| 'F'
+	| 'RA'
+	| 'RB'
 	| 'V1'
 	| 'S'
 	| 'I';
-export type CardLine = { text: string; bold: boolean };
+/**
+ * `tail`: regular-weight text after the bold text in the same line (rotated RA/RB: the time
+ * after the class in one column, as "AAS 339 S01 · 1:30–2:50").
+ */
+export type CardLine = { text: string; bold: boolean; tail?: string };
+
+/** Between a rotated line's class and its time */
+export const CARD_TAIL_SEPARATOR = ' · ';
+
+/** A line's length along the text: its text, then its tail (regular) if any */
+export const lineLength = (line: CardLine, measure: MeasureText) =>
+	measure(line.text, line.bold) +
+	(line.tail ? measure(`${CARD_TAIL_SEPARATOR}${line.tail}`, false) : 0);
 /**
  * `tight`: 1px top/bottom padding; `narrow`: 2px side padding (each only when needed);
  * `vertical`: each line is a column of top-to-bottom text; `fontPx`: V1 or I below 11px (10 to
@@ -222,7 +236,7 @@ function fitRotated(
 	}
 	for (const padY of [CARD_PAD_Y, CARD_PAD_Y_TIGHT]) {
 		const slack = padY === CARD_PAD_Y_TIGHT ? 0.5 : 0.01;
-		if (lines.every((line) => measure(line.text, line.bold) + 2 * padY <= input.heightPx + slack)) {
+		if (lines.every((line) => lineLength(line, measure) + 2 * padY <= input.heightPx + slack)) {
 			return { variant, lines, tight: padY === CARD_PAD_Y_TIGHT, narrow: true, vertical: true };
 		}
 	}
@@ -282,11 +296,22 @@ function chooseVerticalText(input: CardFitInput, measure: MeasureText): CardText
 		}
 	}
 	// The upright ladder turned a quarter turn: each line a column (A "COS 226 P01" | its
-	// range, ..., E "COS 226", F "COS" | "226"), then V1 the department alone
-	for (const [variant, lines] of [
-		...cardCandidates(input),
-		['V1', [b(input.dept)]] as [CardVariant, CardLine[]],
-	]) {
+	// range, ..., E "COS 226", F "COS" | "226"), then V1 the department alone. Lanes too narrow
+	// for a second (time) column keep the time in the class's column: RA "AAS 339 S01 · 1:30–2:50"
+	// after A, RB "COS 240 L01 · 2:55" (the start only) after B.
+	const full = `${input.dept} ${input.number} ${input.section}`;
+	const ladder: [CardVariant, CardLine[]][] = [];
+	for (const candidate of cardCandidates(input)) {
+		ladder.push(candidate);
+		if (candidate[0] === 'A') {
+			ladder.push(['RA', [{ text: full, bold: true, tail: `${input.start}–${input.end}` }]]);
+		}
+		if (candidate[0] === 'B') {
+			ladder.push(['RB', [{ text: full, bold: true, tail: input.start }]]);
+		}
+	}
+	ladder.push(['V1', [b(input.dept)]]);
+	for (const [variant, lines] of ladder) {
 		const chosen = fitRotated(input, measure, variant, lines);
 		if (chosen) {
 			return chosen;

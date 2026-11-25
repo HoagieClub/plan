@@ -5,6 +5,7 @@ import type { CalendarEvent } from '@/types';
 import './Calendar.scss';
 import { GRID_MINUTES_PER_ROW, describeConflicts } from '@/utils/calendarConflicts';
 import {
+	CARD_TAIL_SEPARATOR,
 	chooseCardText,
 	estimateTextWidth,
 	type CardFitInput,
@@ -162,6 +163,12 @@ const CalendarCard: FC<CalendarCardProps> = ({
 				className={`calendar-card__line ${line.bold ? 'calendar-card__line--bold' : ''} ${index > 0 && index === text.stackBreak ? 'calendar-card__line--gap' : ''}`}
 			>
 				{line.text}
+				{line.tail ? (
+					<span className='calendar-card__tail'>
+						{CARD_TAIL_SEPARATOR}
+						{line.tail}
+					</span>
+				) : null}
 			</span>
 		));
 	const content = (

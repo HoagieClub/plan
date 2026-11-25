@@ -164,6 +164,12 @@ $course-color-transition: color 120ms ease;
 	font-weight: 700;
 }
 
+// RA/RB (narrow rotated lanes): the time after the class in the same column, as the time line
+.calendar-card__tail {
+	font-size: 10px;
+	font-weight: 400;
+}
+
 // Unpicked (striped) blocks use the same text as picked ones: the course line bold, the time
 // line regular, no shadow. The ink passes 4.5:1 on both stripe parts (see courseColors.ts).
 
