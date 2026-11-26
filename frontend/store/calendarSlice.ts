@@ -81,9 +81,9 @@ interface CalendarStore extends RecentSearchesSlice {
 	// fromKeyboard: the remove was a keyboard press, so the Undo button takes focus (`at`: when)
 	undo: { message: string; run: () => void; fromKeyboard?: boolean; at?: number } | null;
 	clearUndo: () => void;
-	// Courses whose add is being saved, by addingKey(calendar name, guid): the "+" of a result
+	// Courses whose add is being saved, by addingKey(calendar id, guid): the "+" of a result
 	// shown without its sections waits on this. Per calendar, so an add still saving on one
-	// calendar does not block the same course's "+" on another
+	// calendar does not block the same course's "+" on another (and a rename keeps the mark)
 	addingCourses: Record<string, true>;
 
 	// Loads courses for a given semester. keepShown: a reload of the calendar on screen keeps its
@@ -211,10 +211,13 @@ export function queueWrite<T>(calendarId: string, write: () => Promise<T>): Prom
 	return next;
 }
 
-// Courses being added, as `${calendar}:${guid}` (see addCourse)
+// Courses being added, as `${calendar id}:${guid}` (see addCourse)
 const addsInFlight = new Set<string>();
-/** The key of a course's add on one calendar (addingCourses, and the one-add-at-a-time guard). */
-export const addingKey = (calendarName: string, guid: string) => `${calendarName}:${guid}`;
+/**
+ * The key of a course's add on one calendar (addingCourses, and the one-add-at-a-time guard).
+ * By calendar id, as the write queue is: a rename keeps it, and a same-named calendar has its own.
+ */
+export const addingKey = (calendarId: string, guid: string) => `${calendarId}:${guid}`;
 
 // Loads still out, each with the courses written on its calendar (by id) since it started: its
 // answer may not show those writes (see withLateWrites)
@@ -492,7 +495,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		}
 		// One add per course at a time: a double-click sent two or three POSTs, and a later
 		// answer (all sections unpicked) could overwrite a pick made in between
-		const addKey = addingKey(name, course.guid);
+		const calendarId = get().activeCalendarId;
+		const addKey = addingKey(calendarId, course.guid);
 		if (addsInFlight.has(addKey)) {
 			return;
 		}
@@ -526,7 +530,6 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			return update;
 		});
 
-		const calendarId = get().activeCalendarId;
 		noteLateWrite(calendarId, course.guid);
 
 		try {
