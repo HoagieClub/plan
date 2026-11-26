@@ -432,13 +432,20 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			loadsOut.delete(load);
 		}
 
-		// The active calendar changed while we were fetching (also a rename back to the same
-		// name: the id differs); drop this stale response
-		if (get().activeCalendarName !== name || get().activeCalendarId !== calendarId) {
+		// The active calendar changed while we were fetching (also a switch to a same-named
+		// calendar: the id differs); drop this stale response
+		if (!get().activeCalendarName || get().activeCalendarId !== calendarId) {
 			// A newer loadCourses owns eventsLoading unless no calendar is active at all
 			if (!get().activeCalendarName) {
 				set({ eventsLoading: false });
 			}
+			return;
+		}
+		// Same calendar, renamed while we were fetching (stress 5 #2): its answer is still this
+		// calendar's. A failed one may be the GET reaching the old name after the rename, so ask
+		// again under the new name, keeping what is shown
+		if (get().activeCalendarName !== name && !events) {
+			void get().loadCourses(semester, { keepShown: true });
 			return;
 		}
 
