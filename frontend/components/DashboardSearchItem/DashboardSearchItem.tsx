@@ -103,7 +103,10 @@ export const DashboardSearchItem: FC<DashboardSearchItemProps> = ({
 						<div className={styles.termRow}>
 							<SemesterTag semester={displaySemester} />
 							{offeredTerms.length > 0 && (
-								<span className={styles.termList}>{offeredTerms.join(', ')}</span>
+								// The list is cut with "…" in a narrow card: the tooltip shows every term
+								<span className={styles.termList} title={offeredTerms.join(', ')}>
+									{offeredTerms.join(', ')}
+								</span>
 							)}
 						</div>
 					</>
