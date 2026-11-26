@@ -79,7 +79,9 @@ interface CalendarStore extends RecentSearchesSlice {
 	eventsLoading: boolean;
 	// The last remove or section change, undoable for a few seconds ("Removed COS 226 · Undo")
 	// fromKeyboard: the remove was a keyboard press, so the Undo button takes focus (`at`: when)
-	undo: { message: string; run: () => void; fromKeyboard?: boolean; at?: number } | null;
+	// run: true when it put the change back, false when it did nothing (already run, or the login
+	// has expired), so "Restored" is said only when something was restored
+	undo: { message: string; run: () => boolean; fromKeyboard?: boolean; at?: number } | null;
 	clearUndo: () => void;
 	// Courses whose add is being saved, by addingKey(calendar id, guid): the "+" of a result
 	// shown without its sections waits on this. Per calendar, so an add still saving on one
@@ -96,10 +98,11 @@ interface CalendarStore extends RecentSearchesSlice {
 	removeCourse: (sectionKey: string, options?: { fromKeyboard?: boolean }) => void; // Removes all instances of a course from selectedCourses and selectedSections
 	// Activates a selected section (`undoable: false` for the undo itself)
 	// fromKeyboard: picked with Enter or Space, so the Undo button takes focus
+	// Returns false when nothing changed (no calendar, or the login has expired)
 	activateSection: (
 		event: OldCalendarEvent,
 		options?: { undoable?: boolean; fromKeyboard?: boolean }
-	) => void;
+	) => boolean;
 	setError: (error: string | null) => void;
 	setSaveError: (saveError: SaveError | null) => void;
 	setLoading: (loading: boolean) => void;
@@ -308,15 +311,15 @@ function restoreCourse(
 	name: string,
 	term: string,
 	events: Record<string, OldCalendarEvent>
-) {
+): boolean {
 	// Once only: a second press (a double-click on Undo) would re-add the course again
 	if (!get().undo) {
-		return;
+		return false;
 	}
 	// Logged out: nothing is sent (the alert says so again), and the offer goes away
 	if (blockedByExpiredLogin(get, set)) {
 		set({ undo: null });
-		return;
+		return false;
 	}
 	set((state) => ({
 		undo: null,
@@ -375,6 +378,7 @@ function restoreCourse(
 			}
 			set({ saveError });
 		});
+	return true;
 }
 
 const useCalendarStore = create<CalendarStore>()((set, get) => ({
@@ -636,11 +640,11 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 	activateSection: (clickedSection, { undoable = true, fromKeyboard = false } = {}) => {
 		const name = get().activeCalendarName;
 		if (!name) {
-			return;
+			return false;
 		}
 
 		if (blockedByExpiredLogin(get, set)) {
-			return;
+			return false;
 		}
 
 		const term = clickedSection.course.guid.substring(0, 4);
@@ -701,16 +705,14 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				run: () => {
 					// Once only (a double-click on Undo would toggle the section back again)
 					if (get().undo !== undo) {
-						return;
+						return false;
 					}
 					set({ undo: null });
 					const current = Object.values(get().selectedCourses[term] ?? {}).find(
 						(section) =>
 							section.course.guid === target.course.guid && section.section.id === target.section.id
 					);
-					if (current) {
-						get().activateSection(current, { undoable: false });
-					}
+					return current ? get().activateSection(current, { undoable: false }) : false;
 				},
 				fromKeyboard,
 				at: Date.now(),
@@ -763,6 +765,7 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 			// the server has once this calendar's queue is done
 			reloadAfterWrites(get, calendarId, term);
 		});
+		return true;
 	},
 
 	removeCourse: (sectionKey, { fromKeyboard = false } = {}) => {

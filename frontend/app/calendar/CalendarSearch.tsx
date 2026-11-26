@@ -1070,8 +1070,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								) {
 									return;
 								}
-								if (undo) {
-									undo.run();
+								// Said only when something came back (not after an expired login)
+								if (undo?.run()) {
 									announce(
 										undo.message
 											.replace(/^Removed /, 'Restored ')
