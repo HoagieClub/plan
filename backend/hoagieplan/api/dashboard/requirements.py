@@ -706,7 +706,8 @@ def group_course_pks(req_inst):
 	"""Return the Course pks under a group heading (a requirement with sub-requirements), and whether more were left out.
 
 	From all its descendants: each one's course_list minus its own excluded_course_list (by
-	course_id), five sample courses per department in a dept_list, and the courses of dist_req
+	course_id), five sample courses per department in a dept_list (minus the courses every
+	descendant listing that department excludes), and the courses of dist_req
 	areas. One query per tree level plus a few for the lists; at most GROUP_COURSE_LIMIT pks, one
 	per course_id.
 	"""
@@ -734,12 +735,20 @@ def group_course_pks(req_inst):
 		if course_id not in excluded[requirement_id]:
 			ordered.append((course_id, pk))
 
-	depts = sorted(
-		{dept for child in descendants if child["dept_list"] for dept in ensure_list(oj.loads(child["dept_list"]))}
-	)
-	for dept in depts:
+	# Each department's samples leave out a course only when every descendant listing that
+	# department excludes it (another one listing the department still counts it)
+	dept_excluded = {}
+	for child in descendants:
+		if child["dept_list"]:
+			for dept in ensure_list(oj.loads(child["dept_list"])):
+				if dept in dept_excluded:
+					dept_excluded[dept] &= excluded[child["id"]]
+				else:
+					dept_excluded[dept] = set(excluded[child["id"]])
+	for dept in sorted(dept_excluded):
 		ordered.extend(
 			Course.objects.filter(department__code=dept)
+			.exclude(course_id__in=dept_excluded[dept])
 			.order_by("course_id", "-guid")
 			.distinct("course_id")
 			.values_list("course_id", "id")[:5]
@@ -790,6 +799,9 @@ def requirement_info(request):
 
 		explanation = req_inst.explanation
 		completed_by_semester = req_inst.completed_by_semester
+		# Courses this requirement does not count, by course_id (every offering of each). The
+		# course list and the department samples both leave them out.
+		excluded_course_ids = list(req_inst.excluded_course_list.values_list("course_id", flat=True).distinct())
 		if req_inst.dist_req:
 			dist_req = ensure_list(oj.loads(req_inst.dist_req))
 			query = Q()
@@ -803,7 +815,6 @@ def requirement_info(request):
 				.distinct("course_id")
 			)
 		else:
-			excluded_course_ids = req_inst.excluded_course_list.values_list("course_id", flat=True).distinct()
 			course_list = (
 				req_inst.course_list.select_related("department")
 				.prefetch_related("instructors")
@@ -840,6 +851,7 @@ def requirement_info(request):
 				# for group headings: without distinct, the 5 could be offerings of one course
 				dept_course_ids = (
 					Course.objects.filter(department__code=dept)
+					.exclude(course_id__in=excluded_course_ids)
 					.order_by("course_id", "-guid")
 					.distinct("course_id")
 					.values_list("id", flat=True)[:5]
