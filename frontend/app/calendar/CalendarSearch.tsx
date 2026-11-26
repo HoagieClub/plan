@@ -1470,6 +1470,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								if (
 									e.key === 'Enter' &&
 									!e.nativeEvent.isComposing &&
+									// Safari sends the composing Enter after compositionend: keyCode 229
+									e.nativeEvent.keyCode !== 229 &&
 									!scheduleActionPending &&
 									nameOk
 								) {
@@ -1555,6 +1557,8 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								if (
 									e.key === 'Enter' &&
 									!e.nativeEvent.isComposing &&
+									// Safari sends the composing Enter after compositionend: keyCode 229
+									e.nativeEvent.keyCode !== 229 &&
 									!scheduleActionPending &&
 									nameOk
 								) {
