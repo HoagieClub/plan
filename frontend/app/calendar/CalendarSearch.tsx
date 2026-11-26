@@ -214,6 +214,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 			announce(undo.message);
 		}
 	}, [undo]);
+	// Leaving the page drops the offer: otherwise coming back to /calendar would mount with the
+	// old undo and say "Removed COS 226" again
+	useEffect(() => clearUndo, [clearUndo]);
 	const [dialogFailure, setDialogFailure] = useState<DialogFailure | null>(null);
 	// A failed calendar action (always run from the Create / Edit dialog): an expired login or
 	// no connection is said inside the open dialog (with "Log in" when needed), not also in the
