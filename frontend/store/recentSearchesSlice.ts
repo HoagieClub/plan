@@ -13,7 +13,9 @@ export const RECENT_SEARCHES_MAX = 5;
 // Two searches are the same when they differ only in case or spacing ("COS 126", "cos126")
 const sameSearchKey = (query: string) => query.replace(/\s+/g, '').toLowerCase();
 
-// Newest first, at most five; the same query in another case or spacing replaces the older one
+// Newest first, at most five; the same query in another case or spacing replaces the older one.
+// A search typed on from the newest one ("MAT", then "MAT 20", then "MAT 202") replaces it, so
+// half-typed prefixes do not push real searches out of the five.
 export function computeAddRecentSearch(current: string[], query: string): string[] {
 	// Runs of spaces or tabs are kept as one space
 	const trimmed = query.trim().replace(/\s+/g, ' ').slice(0, 120);
@@ -21,7 +23,9 @@ export function computeAddRecentSearch(current: string[], query: string): string
 		return current;
 	}
 	const key = sameSearchKey(trimmed);
-	return [trimmed, ...current.filter((item) => sameSearchKey(item) !== key)].slice(
+	const [newest, ...older] = current;
+	const rest = newest !== undefined && key.startsWith(sameSearchKey(newest)) ? older : current;
+	return [trimmed, ...rest.filter((item) => sameSearchKey(item) !== key)].slice(
 		0,
 		RECENT_SEARCHES_MAX
 	);
