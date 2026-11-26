@@ -1,6 +1,6 @@
 'use client';
 
-import type { FC, KeyboardEvent } from 'react';
+import type { FC, KeyboardEvent, MouseEvent } from 'react';
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
@@ -51,21 +51,34 @@ const CalendarUI: FC = () => {
 		}
 	};
 
-	// An arrow that a click disables would drop focus to the page: focus then moves into the row
-	// of terms (its tab stop: the selected term, else the first one shown), once the new page is
-	// drawn. Not to the other arrow, where the next Enter would scroll back the other way.
+	// An arrow that a key press disables would drop focus to the page: focus then moves into the
+	// row of terms, to the selected term, once the new page is drawn. Never to another term, where
+	// the next Enter would switch the planner to it. When the selected term is not on that page,
+	// focus goes to the other arrow (an Enter there only scrolls back). A mouse click leaves focus
+	// where the browser puts it.
 	const semesterTrack = useRef<HTMLDivElement>(null);
-	const focusTrackAfterPage = useRef(false);
+	const earlierArrow = useRef<HTMLButtonElement>(null);
+	const laterArrow = useRef<HTMLButtonElement>(null);
+	const focusAfterPage = useRef<'earlier' | 'later' | null>(null);
 	useEffect(() => {
-		if (focusTrackAfterPage.current) {
-			semesterTrack.current
-				?.querySelector<HTMLButtonElement>('[role="radio"][tabindex="0"]')
-				?.focus();
+		const from = focusAfterPage.current;
+		focusAfterPage.current = null;
+		if (!from) {
+			return;
 		}
-		focusTrackAfterPage.current = false;
+		const selected = semesterTrack.current?.querySelector<HTMLButtonElement>(
+			'[role="radio"][aria-checked="true"]'
+		);
+		(selected ?? (from === 'earlier' ? laterArrow : earlierArrow).current)?.focus();
 	}, [currentPage]);
-	const pageFromArrow = (page: number) => {
-		focusTrackAfterPage.current = page === 1 || page === totalPages;
+	const pageFromArrow = (page: number, event: MouseEvent<HTMLButtonElement>) => {
+		// detail 0: Enter or Space, not a pointer click
+		const keyboard = event.detail === 0;
+		const atEnd = page === 1 || page === totalPages;
+		focusAfterPage.current = null;
+		if (keyboard && atEnd) {
+			focusAfterPage.current = page < currentPage ? 'earlier' : 'later';
+		}
 		handlePageChange(page);
 	};
 
@@ -175,7 +188,8 @@ const CalendarUI: FC = () => {
 			<button
 				type='button'
 				className='sem-switch__arrow'
-				onClick={() => pageFromArrow(currentPage - 1)}
+				ref={earlierArrow}
+				onClick={(event) => pageFromArrow(currentPage - 1, event)}
 				disabled={currentPage === 1}
 				aria-label='Earlier semesters'
 				title='Earlier semesters'
@@ -211,7 +225,8 @@ const CalendarUI: FC = () => {
 			<button
 				type='button'
 				className='sem-switch__arrow'
-				onClick={() => pageFromArrow(currentPage + 1)}
+				ref={laterArrow}
+				onClick={(event) => pageFromArrow(currentPage + 1, event)}
 				disabled={currentPage === totalPages}
 				aria-label='Later semesters'
 				title='Later semesters'
