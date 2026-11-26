@@ -1,5 +1,6 @@
 import React, {
 	useEffect,
+	useId,
 	useMemo,
 	useRef,
 	useState,
@@ -137,8 +138,9 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		setSelectedTermIdx(idx === -1 ? 0 : idx);
 	}, [terms]);
 	const [showTermDropdown, setShowTermDropdown] = useState(false);
-	// The term row's toggle, where focus goes when Escape closes the list
+	// The term row's toggle, where focus goes when Escape closes the list or a term is chosen
 	const termToggleRef = useRef<HTMLDivElement>(null);
+	const termListId = useId();
 
 	const instanceId = useRef(Math.random());
 	const triggerRef = useRef<HTMLDivElement | null>(null);
@@ -543,6 +545,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 									aria-label={`Term: ${termName(selectedTerm)}`}
 									aria-haspopup={terms.length > 1 ? 'listbox' : undefined}
 									aria-expanded={terms.length > 1 ? showTermDropdown : undefined}
+									aria-controls={terms.length > 1 ? termListId : undefined}
 									onClick={(e) => {
 										e.stopPropagation();
 										setShowTermDropdown((prev) => !prev);
@@ -614,6 +617,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 								{/* Dropdown list */}
 								{showTermDropdown && terms.length > 1 && (
 									<div
+										id={termListId}
 										role='listbox'
 										aria-label='Terms'
 										style={{
@@ -629,15 +633,20 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 												aria-selected={i === selectedTermIdx}
 												aria-label={termName(term)}
 												tabIndex={0}
+												// The list closes on a choice: focus goes back to the toggle, not to the page
 												onClick={(e) => {
 													e.stopPropagation();
+													e.preventDefault();
 													setSelectedTermIdx(i);
 													setShowTermDropdown(false);
+													termToggleRef.current?.focus();
 												}}
 												onKeyDown={(e) => {
 													if (e.key === 'Enter' || e.key === ' ') {
+														e.preventDefault();
 														setSelectedTermIdx(i);
 														setShowTermDropdown(false);
+														termToggleRef.current?.focus();
 													}
 												}}
 												style={{
