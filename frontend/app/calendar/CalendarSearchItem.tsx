@@ -29,8 +29,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 	// Its add is being saved (only seen when the result came without its sections)
 	const adding = useCalendarStore((state) =>
 		Boolean(
-			state.activeCalendarName &&
-				state.addingCourses[addingKey(state.activeCalendarName, course.guid)]
+			state.activeCalendarId && state.addingCourses[addingKey(state.activeCalendarId, course.guid)]
 		)
 	);
 	// Just added with "+": the card stays in place for a moment (ADDED_HOLD_MS), showing "Added"
