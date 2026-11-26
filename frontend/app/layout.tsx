@@ -23,6 +23,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Poppins } from 'next/font/google';
 
+import { LiveRegionMount } from '@/components/LiveRegionMount';
 import { MuiTheme } from '@/components/MuiTheme';
 import { Toaster } from '@/components/ui/toaster';
 import { auth0 } from '@/lib/auth0';
@@ -77,6 +78,7 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
 						</div>
 						{children}
 						<Toaster />
+						<LiveRegionMount />
 					</Layout>
 				</MuiTheme>
 			</Theme>
