@@ -211,13 +211,26 @@ export function queueWrite<T>(calendarId: string, write: () => Promise<T>): Prom
 	return next;
 }
 
-// Courses being added, as `${calendar id}:${guid}` (see addCourse)
-const addsInFlight = new Set<string>();
+// Courses being added, as `${calendar id}:${guid}`, each to its add's id (see addCourse). A
+// remove of the pending course ends its hold, so the next "+" is a new add (stress 5 M1)
+const addsInFlight = new Map<string, number>();
 /**
  * The key of a course's add on one calendar (addingCourses, and the one-add-at-a-time guard).
  * By calendar id, as the write queue is: a rename keeps it, and a same-named calendar has its own.
  */
 export const addingKey = (calendarId: string, guid: string) => `${calendarId}:${guid}`;
+
+// An add no longer holds its course: the "+" takes a new add again
+function releaseAdd(
+	set: (update: (state: CalendarStore) => Partial<CalendarStore>) => void,
+	addKey: string
+) {
+	addsInFlight.delete(addKey);
+	set((state) => {
+		const { [addKey]: _done, ...rest } = state.addingCourses;
+		return { addingCourses: rest };
+	});
+}
 
 // Loads still out, each with the courses written on its calendar (by id) since it started: its
 // answer may not show those writes (see withLateWrites)
@@ -500,8 +513,8 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		if (addsInFlight.has(addKey)) {
 			return;
 		}
-		addsInFlight.add(addKey);
 		const addId = nextAddId++;
+		addsInFlight.set(addKey, addId);
 		// The course's events as the server will create them, drawn at once as pending (null:
 		// the result lacks data for an exact drawing, so the "+" shows it is waiting instead)
 		const predicted = predictAddedEvents(course);
@@ -574,11 +587,10 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 				saveError: saveErrorFor(`add ${courseCode(course)}`, takeLastFailure()),
 			});
 		} finally {
-			addsInFlight.delete(addKey);
-			set((state) => {
-				const { [addKey]: _done, ...rest } = state.addingCourses;
-				return { addingCourses: rest };
-			});
+			// Unless a remove ended this add's hold and a newer add of the course holds the key
+			if (addsInFlight.get(addKey) === addId) {
+				releaseAdd(set, addKey);
+			}
 		}
 	},
 
@@ -815,6 +827,11 @@ const useCalendarStore = create<CalendarStore>()((set, get) => ({
 		)?.pendingAdd;
 		if (addId !== undefined) {
 			undoAddIds.set(undo, addId);
+			// The next "+" is a new add (its POST goes after this DELETE), not a double press
+			const addKey = addingKey(currentState.activeCalendarId, courseToRemove);
+			if (addsInFlight.get(addKey) === addId) {
+				releaseAdd(set, addKey);
+			}
 		}
 		set({ undo });
 
