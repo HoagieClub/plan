@@ -1,3 +1,7 @@
+/* Nav bar layout. These rules live in a CSS module, not inline styles, because inline styles
+   cannot express the width breakpoints, :hover or :focus-visible used here. The strip and bar
+   heights stay inline in index.tsx on purpose: they must be right before Evergreen's runtime
+   CSS loads (app/layout.tsx reserves the same 58px). */
 /* The nav bar's inner row: logo on the left, links, help and avatar on the right. Full width
    (no max-width): a 1200px cap centered the row, so on windows wider than 1200 CSS px (1440 and
    up at 100%, or a smaller window zoomed out) the logo drifted toward the middle. */
@@ -19,6 +23,7 @@
 	white-space: nowrap;
 }
 
+/* gap replaces Evergreen's marginLeft={majorScale(4)} (4 x 8px = 32px) on help and the avatar */
 .right {
 	display: flex;
 	align-items: center;
@@ -49,6 +54,8 @@
 	outline-offset: 2px;
 }
 
+/* The menu button is rendered at every width; it is hidden here and shown only by the
+   max-width: 859px query below, which hides .tabs in the same step. Change them together. */
 .menu {
 	position: relative;
 	display: none;
@@ -141,6 +148,8 @@
 	}
 }
 
+/* The tabs/menu swap. Keep it paired with .menu above; raise this width if tabs are added and
+   the row overflows before it */
 @media (max-width: 859px) {
 	.tabs {
 		display: none;
@@ -151,8 +160,9 @@
 	}
 }
 
-/* "Skip to content": hidden until it has keyboard focus, then a small card at the top left
-   (Tailwind does not scan lib/, so this lives here) */
+/* "Skip to content": hidden until it has keyboard focus, then a small card at the top left.
+   Parked off-screen with transform, not display: none, because a display: none element cannot
+   take focus. (Tailwind does not scan lib/, so this lives here) */
 .skipLink {
 	position: absolute;
 	top: 8px;

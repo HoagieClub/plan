@@ -61,7 +61,9 @@ const NavMenu: FC<{ tabs: Array<{ title: string; href: string }>; pathname: stri
 	const rootRef = useRef<HTMLDivElement>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
 
-	// Closes on Esc (focus back on the button) and on a click anywhere else
+	// Closes on Esc and on a click anywhere else. Esc puts focus back on the menu button: the
+	// focused link is removed with the list, and without this focus falls back to the top of
+	// the page, so a keyboard user would have to Tab through everything again
 	useEffect(() => {
 		if (!open) {
 			return;
@@ -193,6 +195,7 @@ export const Nav: FC<NavProps> = ({
 								<LogoComponent />
 							) : (
 								<Pane>
+									{/* spans, not headings: each page's heading outline must start at its own h1 */}
 									<Text is='span' display='inline-block' className='hoagie logo' color='gray900'>
 										hoagie
 									</Text>
