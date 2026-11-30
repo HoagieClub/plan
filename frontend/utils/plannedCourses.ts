@@ -77,3 +77,25 @@ export function failedMoveStillInPlace(
 	const moved = toSemester ? (items[to] ?? []).includes(id) : !(items[from] ?? []).includes(id);
 	return moved && !(toSemester && from !== searchId && (items[from] ?? []).includes(id));
 }
+
+/**
+ * The boxes for a new class year's box names (`wanted`, in order), keeping the search results.
+ * Courses are stored as semesters 1-8 counted from the class year, so box i keeps its courses
+ * under its new name. The same names give back `prev` itself; a different box count starts
+ * every box empty.
+ */
+export function renameSemesterBoxes<T>(
+	prev: Record<string, T[]>,
+	wanted: readonly string[],
+	searchId: string
+): Record<string, T[]> {
+	const names = Object.keys(prev).filter((key) => key !== searchId);
+	if (names.length === wanted.length && wanted.every((name) => name in prev)) {
+		return prev;
+	}
+	const next: Record<string, T[]> = { [searchId]: prev[searchId] ?? [] };
+	wanted.forEach((name, index) => {
+		next[name] = names.length === wanted.length ? (prev[names[index]] ?? []) : [];
+	});
+	return next;
+}

@@ -43,6 +43,7 @@ import {
 	dashboardId,
 	failedMoveStillInPlace,
 	readPlannedCourses,
+	renameSemesterBoxes,
 	searchIdsNotPlanned,
 	semesterCourseIds,
 } from '@/utils/plannedCourses';
@@ -485,18 +486,9 @@ export function Canvas({
 		// A new class year renames every box, so no course can be dropped into an old name. Courses
 		// are stored as semesters 1-8 counted from the class year, so each box keeps its courses
 		// under its new name (the first box is still freshman fall) until the reload answers.
-		setItems((prevItems) => {
-			const names = Object.keys(prevItems).filter((key) => key !== SEARCH_RESULTS_ID);
-			const wanted = Object.keys(generateSemesters(classYear));
-			if (names.length === wanted.length && wanted.every((name) => name in prevItems)) {
-				return prevItems;
-			}
-			const next: Items = { [SEARCH_RESULTS_ID]: prevItems[SEARCH_RESULTS_ID] ?? [] };
-			wanted.forEach((name, index) => {
-				next[name] = names.length === wanted.length ? (prevItems[names[index]] ?? []) : [];
-			});
-			return next;
-		});
+		setItems((prevItems) =>
+			renameSemesterBoxes(prevItems, Object.keys(generateSemesters(classYear)), SEARCH_RESULTS_ID)
+		);
 		void loadCoursesRef.current();
 	}, [classYear]);
 
