@@ -23,12 +23,6 @@ export function normalizeStoredSortOrder(value: unknown): SortOrder {
 	return isSortOrder(value) ? value : DEFAULT_SORT_ORDER;
 }
 
-// The search API sorts by rating itself (sort=rating, PLAN-53), before its result cap, so a
-// capped search returns the top-rated courses. Course number is its default order.
-export function sortQuery(order: SortOrder): string {
-	return order === 'rating' ? '&sort=rating' : '';
-}
-
 const codeCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 type SortableCourse = Pick<Course, 'crosslistings'> & RatedCourse;
