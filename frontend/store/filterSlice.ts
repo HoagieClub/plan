@@ -70,8 +70,9 @@ export function mergePersistedFilters<T extends object>(persisted: unknown, curr
 	return merged as T;
 }
 
-// How the filters are stored. The version is bumped when the stored shape changes; any older
-// version keeps its stored object, and mergePersistedFilters picks the valid parts.
+// How the filters are stored. The version is bumped when the stored shape changes. Filters
+// saved before version 1 keep only their term, so lists picked before this release never narrow
+// a search unseen; mergePersistedFilters then picks the valid parts.
 export const FILTER_PERSIST_OPTIONS: PersistOptions<
 	FilterState,
 	Omit<FilterState, 'timeDayFilter' | 'fitsScheduleFilter' | 'showPopup'>
@@ -79,7 +80,10 @@ export const FILTER_PERSIST_OPTIONS: PersistOptions<
 	name: 'filter-settings',
 	version: 1,
 	partialize: persistedFilters,
-	migrate: (persisted) => persisted as FilterState,
+	migrate: (persisted, version) =>
+		(version < 1
+			? { termFilter: (persisted as { termFilter?: unknown } | null)?.termFilter }
+			: persisted) as FilterState,
 	merge: mergePersistedFilters,
 };
 
