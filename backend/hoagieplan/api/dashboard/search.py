@@ -13,7 +13,6 @@ from hoagieplan.api.calendar.conflicts import (
 	committed_events,
 	meeting_slots,
 	parse_day_token,
-	parse_days,
 	WEEKDAYS,
 )
 from hoagieplan.logger import logger
@@ -197,12 +196,10 @@ def parse_time_param(name, value):
 
 def parse_days_param(value):
 	"""Parse ``days=M,W,F``. Empty means unconstrained; unknown tokens are an error."""
-	if value is None or not any(t.strip() for t in value.split(",")):
-		return None
-	unknown = [t.strip() for t in value.split(",") if t.strip() and parse_day_token(t) is None]
-	if unknown:
+	days = {parse_day_token(t) for t in (value or "").split(",") if t.strip()}
+	if None in days:
 		raise SearchParamError(f"Invalid days. Use a comma separated list of {', '.join(WEEKDAYS)}.")
-	return parse_days(value)
+	return frozenset(days) or None
 
 
 def course_fits_time_constraint(course, start_time, end_time, term_id=None, days=None, busy=None):
