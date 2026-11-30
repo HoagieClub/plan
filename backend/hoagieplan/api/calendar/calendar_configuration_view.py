@@ -75,8 +75,6 @@ class CalendarConfigurationView(APIView):
 		term_id = get_object_or_404(AcademicTerm, term_code=str(term)).id
 
 		calendar_name = request.data.get("calendar_name", self.DEFAULT_CALENDAR_NAME)
-		if not calendar_name:
-			return Response({"detail": "Calendar name is required."}, status=status.HTTP_400_BAD_REQUEST)
 		name_error = calendar_name_error(calendar_name)
 		if name_error:
 			return Response({"detail": name_error}, status=status.HTTP_400_BAD_REQUEST)
