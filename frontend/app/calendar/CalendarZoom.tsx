@@ -15,6 +15,7 @@ import {
 
 import { Bars3Icon, MagnifyingGlassPlusIcon } from '@heroicons/react/16/solid';
 
+import { withStorage } from '@/utils/browserStorage';
 import {
 	DAY_HEADER_PX,
 	HOURS_SHOWN,
@@ -31,15 +32,6 @@ const STORAGE_KEY = 'hoagieplan.calendarZoom';
 // in the window and the page itself never scrolls
 const BOTTOM_GAP_PX = 8;
 
-// Storage can be blocked (private mode): then the choice just isn't remembered
-function storage<T>(access: (store: Storage) => T, fallback: T): T {
-	try {
-		return access(window.localStorage);
-	} catch {
-		return fallback;
-	}
-}
-
 // Zoom state plus the calendar box height (from `boxRef`'s top to the window bottom), also
 // published as --calendar-height on the page root so the sidebar can match it
 export function useCalendarZoom(
@@ -54,7 +46,9 @@ export function useCalendarZoom(
 
 	useEffect(() => {
 		setZoomState(
-			storage((store) => store.getItem(STORAGE_KEY), null) === 'comfortable' ? 'comfortable' : 'fit'
+			withStorage((store) => store.getItem(STORAGE_KEY), null) === 'comfortable'
+				? 'comfortable'
+				: 'fit'
 		);
 	}, []);
 
@@ -157,7 +151,7 @@ export function useCalendarZoom(
 
 	const setZoom = (next: CalendarZoom) => {
 		setZoomState(next);
-		storage((store) => store.setItem(STORAGE_KEY, next), undefined);
+		withStorage((store) => store.setItem(STORAGE_KEY, next), undefined);
 	};
 
 	const style =
