@@ -9,10 +9,6 @@ export function setStorageAccount(id: string): void {
 	account = id.trim();
 }
 
-export function storageAccount(): string {
-	return account;
-}
-
 /** `base` for the signed-in account ("hoagieplan.x.u.<netId>"), or null when nobody is signed in. */
 export function accountKey(base: string, id: string = account): string | null {
 	return id ? `${base}.u.${encodeURIComponent(id)}` : null;
