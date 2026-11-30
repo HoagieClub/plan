@@ -65,10 +65,11 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 	const zoomBoxRef = useRef<HTMLDivElement>(null);
 	const { termFilter } = useFilterStore((state) => state);
 	const termEvents = useTermEvents(termFilter);
-	// When the grid scrolls inside its box it opens 30 minutes before the first class
+	// When the grid scrolls inside its box it opens 30 minutes before the first class (a
+	// cancelled section is not drawn, so it does not count)
 	const firstClassMinutes = useMemo(() => {
 		const starts = termEvents
-			.filter((event) => event.isActive)
+			.filter((event) => event.isActive && !isCancelledSection(event.section))
 			.map((event) => timeToMinutes(event.startTime))
 			.filter((minutes): minutes is number => minutes !== null);
 		return starts.length > 0 ? Math.min(...starts) : null;
