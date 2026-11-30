@@ -130,16 +130,15 @@ def generate_class_meeting_ical(
 	section_number = section.get("class_section")
 
 	days_of_week = class_meeting.get("days")
-	if not days_of_week:
-		logger.info("Export: skipped a section with no meetings")
-		return cal
-	# One odd meeting (a weekend day, no times of its own) is skipped, not a 500 for the whole
-	# export; the event's own times belong to another meeting, so they are not borrowed
-	if any(day.strip() not in DAY_INDEX for day in days_of_week.split(",")):
-		logger.info("Export: skipped a meeting on unsupported days")
-		return cal
-	if not class_meeting.get("start_time") or not class_meeting.get("end_time"):
-		logger.info("Export: skipped a meeting with no times")
+	# A meeting with no days, an odd day (a weekend) or no times of its own is skipped, not a 500
+	# for the whole export; the event's own times belong to another meeting, so they are not borrowed
+	if (
+		not days_of_week
+		or any(day.strip() not in DAY_INDEX for day in days_of_week.split(","))
+		or not class_meeting.get("start_time")
+		or not class_meeting.get("end_time")
+	):
+		logger.info("Export: skipped a meeting with no usable days or times")
 		return cal
 
 	start_time = parse_time(class_meeting.get("start_time"))
