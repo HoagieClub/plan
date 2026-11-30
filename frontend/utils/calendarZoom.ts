@@ -1,10 +1,10 @@
 // Height math for the calendar zoom (app/calendar/CalendarZoom.tsx).
-import { GRID_MINUTES_PER_ROW, GRID_START_HOUR } from './calendarConflicts';
+import { GRID_END_HOUR, GRID_MINUTES_PER_ROW, GRID_START_HOUR } from './calendarConflicts';
 
 export type CalendarZoom = 'fit' | 'comfortable';
 
 /** Hours on the grid: 8 AM to 11 PM. */
-export const HOURS_SHOWN = 15;
+export const HOURS_SHOWN = GRID_END_HOUR - GRID_START_HOUR;
 /** First hour on the grid, in minutes since midnight. */
 export const GRID_START_MINUTES = GRID_START_HOUR * 60;
 /** The day header row above the hours (CalendarGrid): 13px day names in a 22px row. */
