@@ -60,7 +60,6 @@ const activateSection = (event: CalendarEvent): void => {
 	useCalendarStore.getState().activateSection(event);
 };
 
-/** "Friend 101", from the section's first meeting with a place (empty when unknown). */
 export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 	const calendarElementRef = useRef<HTMLDivElement>(null);
 	const zoomBoxRef = useRef<HTMLDivElement>(null);

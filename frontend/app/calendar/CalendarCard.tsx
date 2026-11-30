@@ -138,7 +138,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 		gridColumn: `${event.startColumnIndex + 1} / span 1`,
 		width: `calc(100% * ${width} - 2px)`,
 		marginLeft: `calc(100% * ${offsetLeft} + 1px)`,
-		// Highlighted course only: the 1px ring color (Calendar.scss .calendar-card--raised)
+		// Highlighted course only: the 1.5px ring color (Calendar.scss .calendar-card--raised)
 		...(highlight === 'raised' ? { '--ring-color': getHighlightRingColor(slot) } : {}),
 	};
 
@@ -192,7 +192,7 @@ const CalendarCard: FC<CalendarCardProps> = ({
 		);
 	}
 
-	// Only blocks with a section choice are tab stops; clicking them picks or un-picks it
+	// Only blocks with a section choice react to a click: it picks or un-picks the section
 	const isChoosable = event.needsChoice;
 	// The detail label already has code, section, time and state; else the summary and hints
 	const description = (
