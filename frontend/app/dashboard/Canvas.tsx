@@ -277,29 +277,19 @@ export function Canvas({
 	// A blocked action (drop, remove, import) briefly outlines the error message and puts the
 	// reason in a polite live region, so screen-reader users hear why nothing happened
 	const [alertNudge, setAlertNudge] = useState(false);
-	const [liveText, setLiveText] = useState('');
 	const nudgeTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const liveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const nudgeAlert = () => {
 		setAlertNudge(true);
 		if (nudgeTimeout.current) {
 			clearTimeout(nudgeTimeout.current);
 		}
 		nudgeTimeout.current = setTimeout(() => setAlertNudge(false), 1200);
-		// Empty the line, then fill it a moment later, so a repeat is announced again
-		setLiveText('');
-		if (liveTimeout.current) {
-			clearTimeout(liveTimeout.current);
-		}
-		liveTimeout.current = setTimeout(() => setLiveText(CHANGES_OFF_MESSAGE), 50);
+		announce(CHANGES_OFF_MESSAGE);
 	};
 	useEffect(
 		() => () => {
 			if (nudgeTimeout.current) {
 				clearTimeout(nudgeTimeout.current);
-			}
-			if (liveTimeout.current) {
-				clearTimeout(liveTimeout.current);
 			}
 		},
 		[]
@@ -420,11 +410,6 @@ export function Canvas({
 			}
 			if (data !== null) {
 				setSessionExpired(false);
-				// Loaded: drop the "changes are off" line so a later load error does not repeat it
-				if (liveTimeout.current) {
-					clearTimeout(liveTimeout.current);
-				}
-				setLiveText('');
 			}
 			return data;
 		} catch {
@@ -685,10 +670,6 @@ export function Canvas({
 					</button>
 				</div>
 			)}
-			{/* Says why a drop, removal or import was refused */}
-			<div aria-live='polite' className='sr-only'>
-				{coursesLoadError ? liveText : ''}
-			</div>
 			<DndContext
 				accessibility={{ announcements }}
 				sensors={sensors}
