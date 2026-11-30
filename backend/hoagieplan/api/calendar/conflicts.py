@@ -96,15 +96,10 @@ def busy_slots_from_events(events) -> list[BusySlot]:
 	Events without times or with an unknown weekday column are skipped.
 	"""
 	busy = []
-	seen = set()
 	for event in events:
 		day = COLUMN_TO_DAY.get(event.start_column_index)
 		if day is None or event.start_time is None or event.end_time is None:
 			continue
-		key = (event.course_id, day, event.start_time, event.end_time)
-		if key in seen:
-			continue
-		seen.add(key)
 		label = (event.course.crosslistings or "").split("/")[0].strip() if event.course else ""
 		busy.append(
 			BusySlot(day=day, start=event.start_time, end=event.end_time, course_pk=event.course_id, label=label)
