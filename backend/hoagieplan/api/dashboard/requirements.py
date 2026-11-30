@@ -972,23 +972,18 @@ def update_transcript_courses_helper(user_inst, data, unmatched=None):
 
 				for course_name in courses:
 					# A plan has eight semesters: courses from a ninth term on are reported, not saved
-					if semester_number not in PLAN_SEMESTERS:
-						missing_courses.append(
-							{
-								"guid": course_name,
-								"course_id": course_name[-6:] if len(course_name) >= 6 else course_name,
-								"semester": semester,
-							}
+					course_inst = None
+					if semester_number in PLAN_SEMESTERS:
+						# Try finding course by GUID first
+						course_inst = (
+							Course.objects.select_related("department")
+							.filter(guid=course_name)
+							.order_by("-guid")
+							.first()
 						)
-						continue
-
-					# Try finding course by GUID first
-					course_inst = (
-						Course.objects.select_related("department").filter(guid=course_name).order_by("-guid").first()
-					)
 
 					# If not found by GUID, try finding by course_id
-					if not course_inst and len(course_name) >= 6:
+					if semester_number in PLAN_SEMESTERS and not course_inst and len(course_name) >= 6:
 						course_id = course_name[-6:]
 						course_inst = (
 							Course.objects.select_related("department")
