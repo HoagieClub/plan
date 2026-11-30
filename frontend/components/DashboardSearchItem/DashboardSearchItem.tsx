@@ -60,7 +60,7 @@ export const DashboardSearchItem: FC<DashboardSearchItemProps> = ({
 	const auditColor = getAuditColor(auditTag);
 	const displaySemester = getDisplaySemester(offeredTerms);
 	// The same rating as the calendar search cards: its own, or the latest earlier same-title
-	// rating with a term hint ("F25"). Requirement course lists show the newest offering,
+	// rating (no term hint, courseRating.ts). Requirement course lists show the newest offering,
 	// which is often not rated yet, so quality_of_course alone left them without ratings.
 	const rated = courseRating(course);
 
