@@ -393,12 +393,6 @@ def search_courses(request):
 	except LookupError:
 		return JsonResponse({"error": "Calendar not found."}, status=404)
 
-	has_text = bool(query and query.strip())
-	# Text-free search only for schedule filters. Distribution/level/grading alone stay
-	# empty: they are persisted in the browser and would otherwise load hundreds of courses on mount.
-	if not has_text and not schedule_filter.active:
-		return JsonResponse({"courses": []})
-
 	return search_courses_helper(
 		query or "",
 		term,
@@ -562,14 +556,15 @@ def search_courses_helper(
 	query = (query or "")[:MAX_QUERY_CHARS]
 	dept, num, search_key = parse_course_query(query)
 	has_text = bool(search_key)
+	# Text-free search only for schedule filters. Distribution/level/grading alone stay
+	# empty: they are persisted in the browser and would otherwise load hundreds of courses on mount.
+	# Checked before the filters, so no text with a bad grading is still empty, not a 400.
+	if not has_text and not schedule_filter.active:
+		return JsonResponse({"courses": []})
 	try:
 		query_conditions = filter_conditions(term, distribution, levels, grading_options)
 	except SearchParamError as error:
 		return JsonResponse({"error": error.user_message}, status=400)
-
-	if not has_text and not schedule_filter.active:
-		# Nothing to search for: never dump the whole catalog
-		return JsonResponse({"courses": []})
 
 	try:
 		if schedule_filter.active and term:
