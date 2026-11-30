@@ -119,7 +119,6 @@ export function sliderRange(value: TimeDayFilterValue): [number, number] {
 	return [clamp(start ?? SLIDER_MIN), clamp(end ?? SLIDER_MAX)];
 }
 
-// The filter's times for slider thumbs: a thumb at the end of the scale means no bound
 /**
  * The slider's two handles at least one step apart (a zero-length window is never offered).
  * The handle being moved pushes the other one along (MUI's "minimum distance" pattern), so a
@@ -142,6 +141,7 @@ export function keepSliderGap(
 	return [a, b];
 }
 
+// The filter's times for slider thumbs: a thumb at the end of the scale means no bound
 export function rangeToTimes([start, end]: readonly number[]): Pick<
 	TimeDayFilterValue,
 	'startTime' | 'endTime'
@@ -152,13 +152,15 @@ export function rangeToTimes([start, end]: readonly number[]): Pick<
 	};
 }
 
+// The chosen days in week order (M T W Th F)
+const orderedDays = (value: TimeDayFilterValue) =>
+	WEEKDAYS.filter((d) => value.days.includes(d.value)).map((d) => d.value);
+
 export function describeDays(value: TimeDayFilterValue): string | null {
 	if (value.days.length === 0) {
 		return null;
 	}
-	return WEEKDAYS.filter((d) => value.days.includes(d.value))
-		.map((d) => d.value)
-		.join(' ');
+	return orderedDays(value).join(' ');
 }
 
 // A start that is not before the end makes an empty window; the backend rejects it too.
@@ -184,8 +186,7 @@ export function scheduleFilterQuery(
 		}
 	}
 	if (value.days.length > 0) {
-		const ordered = WEEKDAYS.filter((d) => value.days.includes(d.value)).map((d) => d.value);
-		query += `&days=${ordered.map(encodeURIComponent).join(',')}`;
+		query += `&days=${orderedDays(value).map(encodeURIComponent).join(',')}`;
 	}
 	if (options.noConflictWith) {
 		query += `&no_conflict_with=${encodeURIComponent(options.noConflictWith)}`;
