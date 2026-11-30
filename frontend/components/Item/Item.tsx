@@ -139,7 +139,7 @@ export const Item = memo(
 						<div className={styles.TextContainer}>
 							{!disabled ? (
 								<InfoComponentPopOver
-									value={value.toString().split('|')[1] ?? ''}
+									value={label}
 									dept={course?.department_code}
 									coursenum={course ? String(course.catalog_number) : undefined}
 									courseId={course ? String(course.course_id) : idCourseId}
@@ -181,7 +181,7 @@ export const Item = memo(
 									) : null}
 								</InfoComponentPopOver>
 							) : (
-								(value.toString().split('|')[1] ?? '')
+								label
 							)}
 						</div>
 
