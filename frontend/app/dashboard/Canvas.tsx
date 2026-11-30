@@ -29,7 +29,7 @@ import { useUploadModal } from '@/components/UploadModal/Upload';
 import useSearchStore from '@/store/searchSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course, Profile } from '@/types';
-import { getPrimaryColor, getSecondaryColor } from '@/utils/departmentColors';
+import { getPrimaryColor, getSecondaryColor } from '@/utils/courseColors';
 
 import { SEARCH_RESULTS_ID } from './constants';
 import { coordinateGetter as multipleContainersCoordinateGetter } from './multipleContainersKeyboardCoordinates';
