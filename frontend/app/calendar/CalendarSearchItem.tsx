@@ -195,6 +195,9 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 								(event) => event.course.guid === course.guid
 							);
 						};
+						// The + now at this card's place in the list, else the search box
+						const pickNext = (buttons: HTMLElement[]) =>
+							buttons[Math.min(Math.max(index, 0), buttons.length - 1)] ?? searchBox();
 						const keepFocusInResults = () => {
 							if (!fromKeyboard) {
 								return;
@@ -203,10 +206,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 								if (document.activeElement && document.activeElement !== document.body) {
 									return;
 								}
-								const remaining = addButtons();
-								const next =
-									remaining[Math.min(Math.max(index, 0), remaining.length - 1)] ?? searchBox();
-								next?.focus();
+								pickNext(addButtons())?.focus();
 							});
 						};
 						// When the hold ends, an added card leaves the list: move focus on just before,
@@ -216,9 +216,7 @@ const CalendarSearchItem: FC<CalendarSearchItemProps> = ({ course }) => {
 							if (!fromKeyboard || document.activeElement !== button || !onCalendar()) {
 								return;
 							}
-							const others = addButtons().filter((other) => other !== button);
-							const next = others[Math.min(Math.max(index, 0), others.length - 1)] ?? searchBox();
-							next?.focus();
+							pickNext(addButtons().filter((other) => other !== button))?.focus();
 						};
 						holdCard(course.guid, handFocusOn);
 						const saved = addCourse(course);
