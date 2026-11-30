@@ -113,7 +113,6 @@ function filterState(initialTerm: string): StateCreator<FilterState> {
 				gradingFilter: filter.gradingFilter,
 			}),
 		setShowPopup: (show) => set({ showPopup: show }),
-		// TODO: Do we need a reset filters function?
 		resetFilters: () =>
 			set({
 				termFilter: '',

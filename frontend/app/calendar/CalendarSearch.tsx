@@ -398,7 +398,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		async (searchQuery: string, filter: Filter, sortOrder: SortOrder): Promise<void> => {
 			const seq = ++searchSeqRef.current;
 			lastFilterRef.current = filter;
-			// The backend only answers text-free searches for schedule filters; skip the round trip
+			// With no text and no schedule filter there is nothing to ask the server
 			const scheduleActive =
 				isTimeDayFilterActive(filter.timeDayFilter ?? EMPTY_TIME_DAY_FILTER) ||
 				Boolean(filter.noConflictWith);
