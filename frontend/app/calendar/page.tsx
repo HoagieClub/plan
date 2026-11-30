@@ -8,6 +8,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 
 import { Calendar } from '@/app/calendar/Calendar';
 import { CalendarSearch } from '@/app/calendar/CalendarSearch';
+import { SelectedCourses } from '@/app/calendar/SelectedCourses';
 import { SkeletonApp } from '@/components/SkeletonApp';
 import {
 	bulkAddCalendarEventsToCalendar,
@@ -265,6 +266,7 @@ const CalendarUI: FC = () => {
 								{/* Slim semester bar, top-aligned with the calendar grid */}
 								<div className='calendar-semester-bar'>{semesterSwitcher}</div>
 								<CalendarSearch tabsTarget={tabsSlot} />
+								<SelectedCourses />
 							</div>
 							<div className='margin min-w-0 flex-1 pr-2'>
 								{userProfile && userProfile.netId !== '' ? (
