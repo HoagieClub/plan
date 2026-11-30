@@ -11,6 +11,7 @@ import useCalendarStore, {
 	useTermEvents,
 } from '@/store/calendarSlice';
 import { useFilterStore } from '@/store/filterSlice';
+import { withStorage } from '@/utils/browserStorage';
 import {
 	courseSectionSummary,
 	describeConflicts,
@@ -49,24 +50,19 @@ const KEY_STEP_PX = 16;
 const KEY_STEP_LARGE_PX = 64;
 
 function readStoredHeight(): number | null {
-	try {
-		const value = Number(window.localStorage.getItem(HEIGHT_STORAGE_KEY));
-		return Number.isFinite(value) && value > 0 ? value : null;
-	} catch {
-		return null;
-	}
+	const value = Number(withStorage((store) => store.getItem(HEIGHT_STORAGE_KEY), null));
+	return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+// Storage blocked: the split still works for this visit
 function storeHeight(height: number | null) {
-	try {
+	withStorage((store) => {
 		if (height === null) {
-			window.localStorage.removeItem(HEIGHT_STORAGE_KEY);
+			store.removeItem(HEIGHT_STORAGE_KEY);
 		} else {
-			window.localStorage.setItem(HEIGHT_STORAGE_KEY, String(Math.round(height)));
+			store.setItem(HEIGHT_STORAGE_KEY, String(Math.round(height)));
 		}
-	} catch {
-		// Storage blocked: the split still works for this visit
-	}
+	}, undefined);
 }
 
 interface SelectedCoursesProps {
