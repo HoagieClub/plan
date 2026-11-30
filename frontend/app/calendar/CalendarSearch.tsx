@@ -79,7 +79,6 @@ import {
 	type TimeDayFilterValue,
 } from '@/utils/scheduleFilters';
 import {
-	alreadyAddedForCount,
 	totalWithoutAdded,
 	withoutAddedCourses,
 	withoutClashingCourses,
@@ -671,7 +670,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		(hiddenCount > 0 || clashingCount > 0 || (resultMeta.truncated && coursesOnCalendar > 0))
 			? {
 					...resultMeta,
-					alreadyAdded: alreadyAddedForCount(hiddenCount, fitFilterOn),
+					// With Fits my week on, "0 courses" when every result is hidden (owner, Q6-B):
+					// the calendar's own courses fit around themselves, so only the client hides them
+					alreadyAdded: fitFilterOn ? 0 : hiddenCount,
 					count: shownCount,
 					// Only a text-free Fits my week search is sure to count every calendar course
 					// (each fits around itself); otherwise take off just the ones this page hid
