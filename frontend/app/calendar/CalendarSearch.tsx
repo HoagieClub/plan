@@ -679,11 +679,15 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 					...resultMeta,
 					alreadyAdded: alreadyAddedForCount(hiddenCount, fitFilterOn),
 					count: shownCount,
+					// Only a text-free Fits my week search is sure to count every calendar course
+					// (each fits around itself); otherwise take off just the ones this page hid
 					total: totalWithoutAdded(
 						resultMeta.total,
 						shownCount,
 						hiddenCount + clashingCount,
-						coursesOnCalendar + clashingCount
+						fitFilterOn && !query.trim()
+							? coursesOnCalendar + clashingCount
+							: hiddenCount + clashingCount
 					),
 				}
 			: resultMeta;
