@@ -112,7 +112,7 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const setHighlightedCourse = useCalendarStore((state) => state.setHighlightedCourse);
 	const clearHighlightedCourse = useCalendarStore((state) => state.clearHighlightedCourse);
 
-	// One row per course, in add order (its lowest event id, the order colors use), so a reload
+	// One row per course, in add order (its lowest event id), so a reload
 	// or a duplicated calendar lists the courses the same way. A course put back by Undo keeps
 	// the row it had (rowOrder), not the end its new ids would give it.
 	const uniqueCourses = useMemo(() => {
