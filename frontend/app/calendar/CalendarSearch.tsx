@@ -560,9 +560,10 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		[setActiveCalendarName, loadCourses]
 	);
 
-	// Load (or create) the calendars for the selected term
+	// Load (or create) the calendars for the selected term, once the account is known: the
+	// last-open calendar is stored per account, so reading it earlier finds nothing
 	useEffect(() => {
-		if (!termFilter) {
+		if (!termFilter || !netId) {
 			return;
 		}
 
@@ -624,6 +625,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		};
 	}, [
 		termFilter,
+		netId,
 		calendarsAttempt,
 		selectCalendar,
 		setActiveCalendarName,
