@@ -3,7 +3,7 @@ import { closestCorners, getFirstCollision, KeyboardCode } from '@dnd-kit/core';
 import type { DroppableContainer, KeyboardCoordinateGetter } from '@dnd-kit/core';
 
 /**
- * False for a chip scrolled out of view inside its semester box (a box showing "+N more").
+ * False for a chip scrolled out of view inside its semester box.
  * Its rect lies below (or above) the box, over the next box, so a drop or an arrow key aimed
  * at that next box would land in this one. Containers and unscrolled lists always count.
  */

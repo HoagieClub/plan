@@ -514,7 +514,7 @@ export function Canvas({
 	 */
 	const collisionDetectionStrategy: CollisionDetection = useCallback(
 		(allArgs) => {
-			// Chips scrolled out of view in a "+N more" box lie over the box below: they never
+			// Chips scrolled out of view inside their semester box lie over the box below: they never
 			// catch a drop meant for that box (the dragged chip itself always counts)
 			const args = {
 				...allArgs,
