@@ -1,4 +1,3 @@
-import re
 from enum import Enum
 from typing import List
 
@@ -10,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from hoagieplan.logger import logger
+from hoagieplan.api.calendar.conflicts import CANCELLED_STATUS
 from hoagieplan.api.model_getters import (
 	get_calendar,
 	get_course,
@@ -25,9 +25,6 @@ DAYS_TO_START_COLUMN_INDEX = {
 	"Th": 4,  # Thursday
 	"F": 5,  # Friday
 }
-
-# Registrar statuses of a section that will not meet ("X" is the registrar's cancelled code)
-CANCELLED_STATUS = re.compile(r"^(x|cancel)", re.IGNORECASE)
 
 
 def types_with_choice(sections) -> set[str]:
@@ -122,6 +119,9 @@ class CalendarEventView(APIView):
 		# Creating the CalendarEvent objects
 		calendar_events_to_create: List[CalendarEvent] = []
 		for section in sections:
+			# A cancelled section will not meet: no row, so it never shows or blocks time as committed
+			if CANCELLED_STATUS.match((section.status or "").strip()):
+				continue
 			for class_meeting in section.unique_class_meetings:
 				start_column_indices = self._get_start_column_index_for_days(class_meeting.days)
 				for start_column_index in start_column_indices:

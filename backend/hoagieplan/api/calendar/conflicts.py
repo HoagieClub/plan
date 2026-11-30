@@ -8,8 +8,12 @@ isCommittedEvent (the export rule).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import time
+
+# Registrar statuses of a section that will not meet ("X" is the registrar's cancelled code)
+CANCELLED_STATUS = re.compile(r"^(x|cancel)", re.IGNORECASE)
 
 # Canonical weekday tokens, as stored in ClassMeeting.days ("M,W", "T,Th").
 WEEKDAYS: tuple[str, ...] = ("M", "T", "W", "Th", "F", "Sa", "Su")
@@ -83,8 +87,13 @@ def committed_events(calendar):
 
 	An active row counts when it needs no choice, is the chosen option, or is the only option
 	of its category (course, class_type), so a lone precept blocks its time like the export.
+	Rows of cancelled sections never count: the section will not meet.
 	"""
-	events = list(calendar.calendar_events.filter(is_active=True).select_related("course", "section").order_by("id"))
+	events = [
+		event
+		for event in calendar.calendar_events.filter(is_active=True).select_related("course", "section").order_by("id")
+		if not CANCELLED_STATUS.match((event.section.status or "").strip())
+	]
 	# category -> section ids that are real options (chosen, or with a drawable meeting)
 	options: dict[tuple, set[int]] = {}
 	for event in events:
