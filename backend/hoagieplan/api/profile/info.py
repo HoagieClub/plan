@@ -10,6 +10,9 @@ from hoagieplan.serializers import CourseSerializer
 
 UNDECLARED = {"code": "Undeclared", "name": "Undeclared"}
 VALID_CLASS_YEAR_RANGE = range(2023, 2100)
+CLASS_YEAR_ERROR = {
+	"error": f"Class year must be between {VALID_CLASS_YEAR_RANGE.start} and {VALID_CLASS_YEAR_RANGE.stop - 1}"
+}
 
 
 @api_view(["GET"])
@@ -118,20 +121,12 @@ def update_profile(request):
 			user_inst.first_name = data.get("firstName", user_inst.first_name)
 			user_inst.last_name = data.get("lastName", user_inst.last_name)
 			# Planned courses are stored as semesters 1-8 counted from the class year, so only a
-			# real class year may replace it; anything else (null, text, 1900) keeps the old one
+			# real class year may replace it: null or missing keeps it, anything else is a 400
+			# (True and False are ints but outside the range)
 			class_year = data.get("classYear")
 			if class_year is not None:
-				if (
-					isinstance(class_year, bool)
-					or not isinstance(class_year, int)
-					or class_year not in VALID_CLASS_YEAR_RANGE
-				):
-					return JsonResponse(
-						{
-							"error": f"Class year must be between {VALID_CLASS_YEAR_RANGE.start} and {VALID_CLASS_YEAR_RANGE.stop - 1}"
-						},
-						status=400,
-					)
+				if not isinstance(class_year, int) or class_year not in VALID_CLASS_YEAR_RANGE:
+					return JsonResponse(CLASS_YEAR_ERROR, status=400)
 				user_inst.class_year = class_year
 
 			# Update major
@@ -166,12 +161,7 @@ def update_class_year(request):
 	try:
 		class_year = int(request.body)
 		if class_year not in VALID_CLASS_YEAR_RANGE:
-			return JsonResponse(
-				{
-					"error": f"Class year must be between {VALID_CLASS_YEAR_RANGE.start} and {VALID_CLASS_YEAR_RANGE.stop - 1}"
-				},
-				status=400,
-			)
+			return JsonResponse(CLASS_YEAR_ERROR, status=400)
 
 		user_inst = request.user
 		user_inst.class_year = class_year
