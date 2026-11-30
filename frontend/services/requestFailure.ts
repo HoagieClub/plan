@@ -7,16 +7,6 @@ export type RequestFailure = {
 	sessionExpired: boolean;
 };
 
-export class RequestError extends Error {
-	readonly failure: RequestFailure;
-
-	constructor(failure: RequestFailure, message = 'Request failed') {
-		super(message);
-		this.name = 'RequestError';
-		this.failure = failure;
-	}
-}
-
 const isLoginRedirect = (r: Pick<Response, 'redirected' | 'url'>) =>
 	r.redirected && /\/auth\/login/.test(r.url);
 
@@ -34,37 +24,6 @@ export function isFailedResponse(response: Pick<Response, 'ok' | 'redirected' | 
 
 export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Log in again to save changes.';
 
-export function failureMessage(action: string, failure: RequestFailure | null): string {
-	if (failure?.sessionExpired) {
-		return SESSION_EXPIRED_MESSAGE;
-	}
-	if (!failure || failure.status === null) {
-		return `Couldn't reach the server, so we couldn't ${action}. Check your connection and try again.`;
-	}
-	return `We couldn't ${action} (error ${failure.status}). Please try again.`;
-}
-
 export function loginUrl(returnTo = '/calendar'): string {
 	return `/auth/login?connection=Princeton-CAS&returnTo=${encodeURIComponent(returnTo)}`;
-}
-
-// The last failure seen by the calendar services (read once by the caller that reacts)
-let lastFailure: RequestFailure | null = null;
-
-export function recordFailure(failure: RequestFailure) {
-	lastFailure = failure;
-}
-
-export function takeLastFailure(): RequestFailure | null {
-	const failure = lastFailure;
-	lastFailure = null;
-	return failure;
-}
-
-/** The failure carried by an error thrown by a service, else the last recorded one. */
-export function failureOf(error: unknown): RequestFailure | null {
-	if (error instanceof RequestError) {
-		return error.failure;
-	}
-	return takeLastFailure();
 }
