@@ -17,27 +17,15 @@ CANCELLED_STATUS = re.compile(r"^(x|cancel)", re.IGNORECASE)
 
 # Canonical weekday tokens, as stored in ClassMeeting.days ("M,W", "T,Th").
 WEEKDAYS: tuple[str, ...] = ("M", "T", "W", "Th", "F", "Sa", "Su")
-_DAY_ALIASES = {token.lower(): token for token in WEEKDAYS} | {
-	"r": "Th",
-	"tr": "Th",
-	"thu": "Th",
-	"thur": "Th",
-	"thurs": "Th",
-	"mon": "M",
-	"tue": "T",
-	"tues": "T",
-	"wed": "W",
-	"fri": "F",
-	"sat": "Sa",
-	"sun": "Su",
-}
+# The frontend sends canonical tokens (M,T,W,Th,F); only their case is forgiven
+_DAY_ALIASES = {token.lower(): token for token in WEEKDAYS}
 
 # CalendarEvent.start_column_index -> weekday token (1 = Monday ... 5 = Friday).
 COLUMN_TO_DAY = {1: "M", 2: "T", 3: "W", 4: "Th", 5: "F"}
 
 
 def parse_day_token(raw: str) -> str | None:
-	"""Map one day token ("th", "Thu", "R") to its canonical form, or None if unknown."""
+	"""Map one day token ("th", "TH") to its canonical form, or None if unknown."""
 	return _DAY_ALIASES.get(raw.strip().lower())
 
 
