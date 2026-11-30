@@ -130,7 +130,11 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 		// The course's own color, the same as on its search card and once added
 		const colorSlot = preferredSlot(courseCode(previewCourse));
 
-		return meetings.map((meeting): CalendarEvent => {
+		// A cancelled section is not added, so it gets no ghost (the stripes above still count it)
+		const added = meetings.filter(
+			(meeting) => !isCancelledSection(sectionsByCode.get(meeting.sectionCode) ?? {})
+		);
+		return added.map((meeting): CalendarEvent => {
 			const section = sectionsByCode.get(meeting.sectionCode);
 			return {
 				key: meeting.id,

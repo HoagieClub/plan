@@ -231,6 +231,7 @@ export type Section = {
 
 // Slim section shape returned by search (CourseSearchSerializer), limited to the course's term
 export type SearchSection = Pick<Section, 'id' | 'class_type' | 'class_section'> & {
+	status?: string | null;
 	class_meetings: {
 		days: string;
 		start_time: string | null;

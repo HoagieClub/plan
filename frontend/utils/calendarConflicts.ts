@@ -382,11 +382,14 @@ export function eventToMeeting(event: CalendarEvent): Meeting | null {
 	};
 }
 
-/** Meetings for the committed events in a list (see isCommittedEvent). */
+/**
+ * Meetings for the committed events in a list (see isCommittedEvent). A cancelled section's
+ * row (stored before the backend stopped saving them) never takes time, as on the server.
+ */
 export function committedMeetings(events: CalendarEvent[]): Meeting[] {
 	const { singleOption } = categoryChoiceState(events);
 	return events
-		.filter((event) => isCommittedEvent(event, singleOption))
+		.filter((event) => isCommittedEvent(event, singleOption) && !isCancelledSection(event.section))
 		.map(eventToMeeting)
 		.filter((meeting): meeting is Meeting => meeting !== null);
 }
@@ -503,6 +506,10 @@ export function evaluateCourseFit(
 	const byType = new Map<string, { fits: string[]; clashes: string[] }>();
 
 	for (const section of sections) {
+		// A cancelled section will not meet, so it neither fits nor clashes
+		if (isCancelledSection(section)) {
+			continue;
+		}
 		const sectionMeetings = meetings.filter((m) => m.sectionCode === section.class_section);
 		const clashes = others.filter((other) =>
 			sectionMeetings.some((meeting) => meetingsOverlap(meeting, other))
