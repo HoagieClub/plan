@@ -59,11 +59,6 @@ def meeting_slots(meeting) -> list[Slot]:
 	return [Slot(day=d, start=meeting.start_time, end=meeting.end_time) for d in days]
 
 
-def overlaps_busy(slot: Slot, busy) -> bool:
-	"""Whether ``slot`` overlaps any of the ``busy`` slots."""
-	return any(slot.overlaps(b) for b in busy)
-
-
 def committed_events(calendar):
 	"""Events of ``calendar`` the student has committed to, the rule of frontend isCommittedEvent.
 

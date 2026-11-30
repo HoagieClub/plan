@@ -12,7 +12,6 @@ from hoagieplan.api.calendar.conflicts import (
 	busy_slots_from_events,
 	committed_events,
 	meeting_slots,
-	overlaps_busy,
 	parse_day_token,
 	parse_days,
 	WEEKDAYS,
@@ -214,18 +213,28 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 	Built on PR #385's time filter. TBA meetings never fail; a time/day search also needs one fitting
 	scheduled meeting, and a TBA section counts for its type only when the type has none scheduled.
 	"""
-	start_time, end_time = _with_default_bounds(start_time, end_time)
+	# A missing bound takes the default (8:30 AM / 11 PM) when the other one is given
+	if start_time is not None or end_time is not None:
+		start_time, end_time = start_time or DEFAULT_START_TIME, end_time or DEFAULT_END_TIME
 	has_window = start_time is not None or end_time is not None or days is not None
 	others = [b for b in busy or [] if b.course_pk != course.pk]
-	sections = _term_sections(course, term_id)
+	# Sections without a term always count
+	sections = [s for s in course.section_set.all() if term_id is None or s.term_id is None or s.term_id == term_id]
 	if not sections:
 		return False
 
-	# class_type -> [(section fits, section has a scheduled meeting), ...]
+	# class_type -> [(every slot of the section fits, the section has a scheduled slot), ...]
 	fits_by_type = {}
 	for section in sections:
-		fits = _section_fit(section, start_time, end_time, days, others)
-		fits_by_type.setdefault(section.class_type or "Unknown", []).append(fits)
+		slots = [slot for meeting in section.classmeeting_set.all() for slot in meeting_slots(meeting)]
+		fits = all(
+			(start_time is None or slot.start >= start_time)
+			and (end_time is None or slot.end <= end_time)
+			and (days is None or slot.day in days)
+			and not any(slot.overlaps(b) for b in others)
+			for slot in slots
+		)
+		fits_by_type.setdefault(section.class_type or "Unknown", []).append((fits, bool(slots)))
 
 	def type_fits(fits):
 		# In a time/day window a TBA section stands in for its type only when the type has no
@@ -235,40 +244,6 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 
 	scheduled_fit = any(ok and scheduled for fits in fits_by_type.values() for ok, scheduled in fits)
 	return all(type_fits(fits) for fits in fits_by_type.values()) and (scheduled_fit or not has_window)
-
-
-def _with_default_bounds(start_time, end_time):
-	"""A missing bound takes the default (8:30 AM / 11 PM), when the other one is given."""
-	if start_time is None and end_time is None:
-		return None, None
-	return start_time or DEFAULT_START_TIME, end_time or DEFAULT_END_TIME
-
-
-def _term_sections(course, term_id):
-	"""The course's sections in the term (sections without a term always count)."""
-	return [s for s in course.section_set.all() if term_id is None or s.term_id is None or s.term_id == term_id]
-
-
-def _slot_fits(slot, start_time, end_time, days, others):
-	"""One meeting slot inside the window, on an allowed day and clear of the busy slots."""
-	return not (
-		(start_time is not None and slot.start < start_time)
-		or (end_time is not None and slot.end > end_time)
-		or (days is not None and slot.day not in days)
-		or overlaps_busy(slot, others)
-	)
-
-
-def _section_fit(section, start_time, end_time, days, others):
-	"""(every slot of the section fits, the section has at least one scheduled slot). TBA fits."""
-	section_fits = True
-	scheduled = False
-	for meeting in section.classmeeting_set.all():
-		for slot in meeting_slots(meeting):
-			scheduled = True
-			if not _slot_fits(slot, start_time, end_time, days, others):
-				section_fits = False
-	return section_fits, scheduled
 
 
 @dataclass
