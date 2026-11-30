@@ -45,10 +45,9 @@ class Slot:
 
 @dataclass(frozen=True)
 class BusySlot(Slot):
-	"""A slot the student is already committed to, with a label for conflict reports."""
+	"""A slot the student is already committed to, in course ``course_pk``."""
 
 	course_pk: int | None = None
-	label: str = ""
 
 
 def meeting_slots(meeting) -> list[Slot]:
@@ -100,8 +99,5 @@ def busy_slots_from_events(events) -> list[BusySlot]:
 		day = COLUMN_TO_DAY.get(event.start_column_index)
 		if day is None or event.start_time is None or event.end_time is None:
 			continue
-		label = (event.course.crosslistings or "").split("/")[0].strip() if event.course else ""
-		busy.append(
-			BusySlot(day=day, start=event.start_time, end=event.end_time, course_pk=event.course_id, label=label)
-		)
+		busy.append(BusySlot(day=day, start=event.start_time, end=event.end_time, course_pk=event.course_id))
 	return busy
