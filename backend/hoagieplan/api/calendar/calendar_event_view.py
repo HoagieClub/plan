@@ -106,7 +106,6 @@ class CalendarEventView(APIView):
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
 		except Exception as error:
-			# Details go to the server log only, never to the client
 			log_lookup_failure(error)
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -246,7 +245,6 @@ class CalendarEventView(APIView):
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
 		except Exception as error:
-			# Details go to the server log only, never to the client
 			log_lookup_failure(error)
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -258,7 +256,6 @@ class CalendarEventView(APIView):
 			deleted_count, _ = events_to_delete.delete()
 			return Response({"detail": f"Deleted {deleted_count} events."}, status=status.HTTP_200_OK)
 		except Exception:
-			# Details go to the server log only, never to the client
 			logger.exception("Calendar event lookup failed")
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -278,7 +275,6 @@ class CalendarEventView(APIView):
 			term_id = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 		except Exception as error:
-			# Details go to the server log only, never to the client
 			log_lookup_failure(error)
 			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
