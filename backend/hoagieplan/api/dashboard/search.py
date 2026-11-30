@@ -244,28 +244,20 @@ def course_fits_time_constraint(course, start_time, end_time, term_id=None, days
 	if not sections:
 		return False
 
+	# class_type -> [(section fits, section has a scheduled meeting), ...]
 	fits_by_type = {}
-	# Per type: does a scheduled section fit, does a TBA one, and does the type have scheduled sections
-	scheduled_fits_by_type = {}
-	has_scheduled_by_type = {}
 	for section in sections:
-		class_type = section.class_type or "Unknown"
-		section_fits, scheduled = _section_fit(section, start_time, end_time, days, others)
-		fits_by_type[class_type] = fits_by_type.get(class_type, False) or section_fits
-		scheduled_fits_by_type[class_type] = scheduled_fits_by_type.get(class_type, False) or (
-			section_fits and scheduled
-		)
-		has_scheduled_by_type[class_type] = has_scheduled_by_type.get(class_type, False) or scheduled
+		fits = _section_fit(section, start_time, end_time, days, others)
+		fits_by_type.setdefault(section.class_type or "Unknown", []).append(fits)
 
-	if has_window:
+	def type_fits(fits):
 		# In a time/day window a TBA section stands in for its type only when the type has no
 		# scheduled section at all (precept times announced late); otherwise a scheduled one must fit
-		for class_type, has_scheduled in has_scheduled_by_type.items():
-			if has_scheduled:
-				fits_by_type[class_type] = scheduled_fits_by_type[class_type]
-	scheduled_fit = any(scheduled_fits_by_type.values())
+		tba_counts = not has_window or not any(scheduled for _, scheduled in fits)
+		return any(ok and (scheduled or tba_counts) for ok, scheduled in fits)
 
-	return all(fits_by_type.values()) and (scheduled_fit or not has_window)
+	scheduled_fit = any(ok and scheduled for fits in fits_by_type.values() for ok, scheduled in fits)
+	return all(type_fits(fits) for fits in fits_by_type.values()) and (scheduled_fit or not has_window)
 
 
 def _with_default_bounds(start_time, end_time):
