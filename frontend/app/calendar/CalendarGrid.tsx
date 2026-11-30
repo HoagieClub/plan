@@ -2,7 +2,7 @@ import { type FC } from 'react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { CalendarEvent } from '@/types';
-import { GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
+import { GRID_HEADER_ROWS, GRID_START_HOUR, minutesToGridRow } from '@/utils/calendarConflicts';
 import { DAY_HEADER_PX } from '@/utils/calendarZoom';
 import {
 	CARD_LINE_PX,
@@ -205,8 +205,6 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 		// The day header is a fixed DAY_HEADER_PX (the zoom math uses the same number)
 		const gridTemplateRows: string = `${DAY_HEADER_PX}px repeat(${totalRows}, minmax(0, 1fr))`;
 
-		const headerRows = 2; // Rows taken up by the header
-
 		// The grid's background (corner, day names, hour labels, row lines, day lines) depends only
 		// on the days and hours: built once, not again on every hover (the label or highlight)
 		const dayKey = days.join('|');
@@ -264,7 +262,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 								fontSize: '0.75rem',
 								fontWeight: 'normal',
 								fontVariantNumeric: 'tabular-nums',
-								gridRow: `${rowIndex * 6 + headerRows} / span 6`,
+								gridRow: `${rowIndex * 6 + GRID_HEADER_ROWS} / span 6`,
 								gridColumn: '1',
 								borderColor: calendarColors.gridBorder,
 								borderBottom: `1px solid ${calendarColors.gridBorder}`,
@@ -289,7 +287,7 @@ const CalendarGrid: FC<CalendarGridProps> = memo(
 							key={`grid-row-${rowIndex}`}
 							className='border-b'
 							style={{
-								gridRow: `${rowIndex + headerRows}`,
+								gridRow: `${rowIndex + GRID_HEADER_ROWS}`,
 								gridColumn: '2 / -1',
 								borderColor: calendarColors.gridBorder,
 								visibility: (rowIndex + 1) % 6 !== 0 ? 'hidden' : 'visible',
