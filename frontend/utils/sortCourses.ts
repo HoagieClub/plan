@@ -23,6 +23,11 @@ export function normalizeStoredSortOrder(value: unknown): SortOrder {
 	return isSortOrder(value) ? value : DEFAULT_SORT_ORDER;
 }
 
+// Cache key for a search's results: the same text sorted differently is a different result
+export function searchCacheKey(query: string, order: SortOrder): string {
+	return `${order}|${query}`;
+}
+
 const codeCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 type SortableCourse = Pick<Course, 'crosslistings'> & RatedCourse;
