@@ -1,10 +1,4 @@
-"""Calendar-side schedule helpers for search's schedule filter (course_fits_time_constraint).
-
-Rules: a course needs, for every class_type, one section that fits; TBA meetings (no days,
-no times, or start == end) never fail a window or clash; a time/day search also needs one
-fitting section with a real meeting. Committed calendar sections match the frontend's
-isCommittedEvent (the export rule).
-"""
+"""Calendar-side helpers for search's schedule filter (course_fits_time_constraint)."""
 
 from __future__ import annotations
 

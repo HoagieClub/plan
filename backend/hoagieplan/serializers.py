@@ -66,15 +66,9 @@ class CourseSerializer(serializers.ModelSerializer):
 
 
 class CourseSearchSerializer(CourseSerializer):
-	"""Course plus a slim list of its sections and meeting times for the course's own term.
+	"""Course plus its term's sections and meetings, for search with include_sections only.
 
-	Used only by the search endpoint when the caller asks for sections (the calendar
-	uses them to preview a course, check conflicts before it is added, and show it at once
-	when "+" is pressed: status and room are what its calendar blocks need), so the
-	other endpoints that use CourseSerializer keep their payload size.
-
-	Expects ``section_set`` (with ``term`` and ``classmeeting_set``) to be prefetched.
-	The filtering and sorting below run in memory, so they add no queries.
+	Expects ``section_set`` (with ``term`` and ``classmeeting_set``) prefetched; no extra queries.
 	"""
 
 	sections = serializers.SerializerMethodField()

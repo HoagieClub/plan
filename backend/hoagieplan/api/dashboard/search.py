@@ -54,11 +54,7 @@ MAX_ID_DIGITS = 18
 
 
 class SearchParamError(ValueError):
-	"""A query parameter could not be understood.
-
-	``user_message`` is written by our own validation and safe to show users; responses use it
-	instead of the exception text itself.
-	"""
+	"""A query parameter could not be understood; ``user_message`` is ours and safe to show."""
 
 	def __init__(self, user_message: str):
 		super().__init__(user_message)
@@ -135,25 +131,10 @@ def sort_by_rating(courses, ratings):
 
 
 def attach_terms(serialized_courses, course_objects, rows=None):
-	"""Bulk-fetch each course's offerings and add ``terms``, ``rating`` and ``rating_term``.
+	"""Add ``terms`` (every term offered, newest first) and ``rating``/``rating_term`` in one query.
 
-	One query for all results (no N+1): every offering's guid and rating, newest first.
-
-	- ``terms``: every term code the course was offered in, newest first. Independent of
-	  which offering was serialized and of the search's term filter (the filter only picks
-	  which courses match), so a course found in an older term still lists its newer terms.
-	- ``rating`` / ``rating_term``: the serialized offering's own rating and term when it
-	  has one; otherwise the most recent rating of the same course from an earlier term
-	  (a term not evaluated yet, e.g. the upcoming one, has no ratings), but only from an
-	  offering with the same title (case and spacing ignored), so a topics course never
-	  borrows another topic's rating. A stored 0 counts as no rating. Both are None when
-	  there is nothing to show.
-
-	Args:
-	    serialized_courses: Serialized course dicts to add the keys to.
-	    course_objects: The Course instances that were serialized.
-	    rows: ``offering_rows(course_objects)`` when the caller already has them (sort=rating).
-
+	The rating is the offering's own, else the newest earlier-term rating of an offering with the
+	same title (effective_rating). ``rows``: ``offering_rows(course_objects)`` when already fetched.
 	"""
 	if rows is None:
 		rows = offering_rows(course_objects)
@@ -230,12 +211,8 @@ def parse_days_param(value):
 def course_fits_time_constraint(course, start_time, end_time, term_id=None, days=None, busy=None):
 	"""Check that every section type has a section meeting inside the window, on ``days`` and clear of ``busy``.
 
-	Built on PR #385's time filter: the same loop over sections and their meetings.
-	Per class_type (precepts and labs count), with a default for a missing bound (8:30 AM /
-	11 PM), days and calendar conflicts. TBA meetings never fail; a time/day search also needs
-	one fitting section with a real meeting, and there a TBA section counts for its type only when
-	the type has no scheduled section.
-	Reads the prefetched ``section_set`` so it never queries per course.
+	Built on PR #385's time filter. TBA meetings never fail; a time/day search also needs one fitting
+	scheduled meeting, and a TBA section counts for its type only when the type has none scheduled.
 	"""
 	start_time, end_time = _with_default_bounds(start_time, end_time)
 	has_window = start_time is not None or end_time is not None or days is not None
