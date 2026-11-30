@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import time as dtime
 from itertools import groupby
-from re import IGNORECASE, compile
+from re import ASCII, IGNORECASE, compile, fullmatch
 
 from django.db.models import Prefetch, Q
 from django.http import JsonResponse
@@ -48,8 +48,6 @@ FILTER_ONLY_RESULT_LIMIT = 500
 SORT_OPTIONS = (None, "rating")
 # Longer search text is cut before any parsing (course codes and titles are far shorter)
 MAX_QUERY_CHARS = 200
-# Calendar ids in no_conflict_with=id:<n>
-MAX_ID_DIGITS = 18
 
 
 class SearchParamError(ValueError):
@@ -274,10 +272,10 @@ def resolve_calendar(user, value, term):
 	if user is None or not getattr(user, "is_authenticated", False):
 		raise SearchParamError("Sign in to filter by your calendar.")
 	# ASCII digits only and a sane length ("id:²" passed isdigit and then failed int(): a 500)
-	digits = value[3:]
-	if not (value.startswith("id:") and digits.isascii() and digits.isdigit() and len(digits) <= MAX_ID_DIGITS):
+	match = fullmatch(r"id:(\d{1,18})", value, ASCII)
+	if match is None:
 		raise SearchParamError("Use id:<calendar id>.")
-	calendar = CalendarConfiguration.objects.filter(user=user, id=int(value[3:])).select_related("term").first()
+	calendar = CalendarConfiguration.objects.filter(user=user, id=int(match[1])).select_related("term").first()
 	if calendar is None:
 		raise LookupError("Calendar not found.")
 	if term and calendar.term and str(calendar.term.term_code) != str(term):
