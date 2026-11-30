@@ -935,7 +935,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						/>
 						<CalendarNameHint name={newScheduleName} error={nameError} />
 
-						<div className='flex justify-center gap-10'>
+						<div className='flex flex-wrap justify-center gap-x-10 gap-y-3'>
 							<button
 								style={{
 									backgroundColor: '#4b5563', // gray-600: white text 7.6:1 (was #9ca3af, 2.5:1)
@@ -1027,7 +1027,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 								<p id='confirm-delete-title' className='m-0 text-center font-semibold text-red-800'>
 									Delete &ldquo;{editingSchedule.name}&rdquo;? This can&apos;t be undone.
 								</p>
-								<div className='flex gap-3'>
+								<div className='flex flex-wrap justify-center gap-3'>
 									<button
 										type='button'
 										autoFocus
@@ -1052,13 +1052,18 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						) : null}
 
 						{/* Out of reach while the delete confirm is open, so Tab stays in the confirm */}
-						<div className='flex justify-center gap-5' inert={confirmingDelete || undefined}>
+						<div
+							className='flex flex-wrap justify-center gap-3'
+							inert={confirmingDelete || undefined}
+						>
 							<button
 								style={{
 									backgroundColor: '#4b5563', // gray-600: white text 7.6:1 (was #9ca3af, 2.5:1)
 									color: 'white',
 									fontWeight: 'bold',
-									padding: '8px 40px',
+									padding: '8px 20px',
+									flex: '1 1 0',
+									minWidth: '116px', // fits "Duplicate"
 									borderRadius: '10px',
 								}}
 								onClick={() => setShowEditModal(false)}
@@ -1071,7 +1076,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									backgroundColor: '#b91c1c', // red-700: 6.5:1 (was #fa3e3e, 3.6:1)
 									color: 'white',
 									fontWeight: 'bold',
-									padding: '8px 40px',
+									padding: '8px 20px',
+									flex: '1 1 0',
+									minWidth: '116px',
 									borderRadius: '10px',
 									opacity: schedules.length <= 1 || scheduleActionPending ? 0.5 : 1,
 								}}
@@ -1085,7 +1092,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									backgroundColor: '#0369a1', // sky-700: 5.9:1 (was #1d9ade, 3.1:1)
 									color: 'white',
 									fontWeight: 'bold',
-									padding: '8px 40px',
+									padding: '8px 20px',
+									flex: '1 1 0',
+									minWidth: '116px',
 									borderRadius: '10px',
 									opacity: scheduleActionPending ? 0.5 : 1,
 								}}
@@ -1099,7 +1108,9 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 									backgroundColor: '#047857', // emerald-700: 5.5:1 (was #10b981, 2.5:1)
 									color: 'white',
 									fontWeight: 'bold',
-									padding: '8px 40px',
+									padding: '8px 20px',
+									flex: '1 1 0',
+									minWidth: '116px',
 									borderRadius: '10px',
 									opacity: scheduleActionPending || !nameOk ? 0.5 : 1,
 								}}
