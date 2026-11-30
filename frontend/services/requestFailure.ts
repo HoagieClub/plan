@@ -1,4 +1,4 @@
-// Classifies failed calendar requests so the UI can show them (401 or a login redirect = session expired).
+// Classifies failed requests (dashboard save and load) so the UI can show them (401 or a login redirect = session expired).
 
 export type RequestFailure = {
 	/** HTTP status, or null when the request never got a response (offline, timeout). */
