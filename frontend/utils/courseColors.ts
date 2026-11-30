@@ -3,21 +3,15 @@
 // course has one fixed color everywhere: its own slot, a hash of its code (preferredSlot), on
 // every calendar, page and reload. Two courses on one calendar can share a color.
 //
-// Two themes share the 12 slots, as plain tables. 'light' (in use): Google Calendar's event
-// colors as deep solids with white text, and light stripes with a near-black same-hue ink for
-// unpicked sections. 'dark': Tailwind 500s with white text, kept for a future night mode. The tables were generated in OKLCH and frozen; edit a slot by
-// hand if needed: courseColors.test.ts checks every rule (contrast, APCA, stripes, hover step,
-// level order, distinct slots).
+// The 12 slots are one plain table: Google Calendar's event colors as deep solids with white
+// text, and light stripes with a near-black same-hue ink for unpicked sections. The table was
+// generated in OKLCH and frozen; edit a slot by hand if needed: courseColors.test.ts checks every
+// rule (contrast, APCA, stripes, hover step, level order, distinct slots).
 
-export type CourseTheme = 'light' | 'dark';
-
-// The theme the app uses. 'dark' is for night mode, once the app has one.
-export const COURSE_THEME: CourseTheme = 'light';
-
-// Number of color slots. Slot order is the table order in both themes.
+// Number of color slots. Slot order is the table order.
 export const COURSE_SLOT_COUNT = 12;
 
-// The last slot (Graphite in the light theme) is grey: no course's own slot (preferredSlot)
+// The last slot (Graphite) is grey: no course's own slot (preferredSlot)
 export const GREY_SLOT = COURSE_SLOT_COUNT - 1;
 
 // 45° stripes for unresolved courses: 6px of tint then a 5px band (11px period)
@@ -56,36 +50,14 @@ const LIGHT_ROWS = [
 	'e0e3e7 fafcff c9cbcf e0e3e7 676a70 6c6f75 575a60 5c5f65 0b0b0b 4b4e54 36393e ffffff', // Graphite
 ];
 
-// Dark: Tailwind 500s (red ... pink) plus purple-400, darkened for white text (>= 4.5:1 on
-// every part); stripes 1.10-1.12:1; each hover part >= 1.6:1 below its rest part.
-const DARK_ROWS = [
-	'b3514e b75b58 7b3d3a 85423f dc3034 c64b4e ad0012 a0253b ffffff - 9c0014 ffffff',
-	'9d6142 a2694b 6d482a 744f31 b9591f b95b00 8f3c00 874200 ffffff - 7f3500 ffffff',
-	'8b683d 917047 654b22 6c5229 9e681a 9d6b00 724c00 6b5200 ffffff - 694100 ffffff',
-	'5a773d 637e47 3c5720 435e27 54811c 598100 3c5e00 475d00 ffffff - 315300 ffffff',
-	'457962 4e806a 265842 2d5f49 25845f 008564 006145 006152 ffffff - 005539 ffffff',
-	'447783 4d7e89 265761 2d5e68 217f93 008193 005d70 005d6f ffffff - 005261 ffffff',
-	'6468b6 6c70ba 494d78 4f5380 6062ed 6a69ce 453dc6 5743a8 ffffff - 3c2fb9 ffffff',
-	'4870b1 5177b5 2d5375 345a7c 2a70e3 4274c7 004dbb 2b5499 ffffff - 0043a7 ffffff',
-	'7961b8 8069bb 5d4678 634c81 8454ee 8460cf 672dc7 7038a7 ffffff - 5c1bba ffffff',
-	'a04fac a559b0 7b2f86 83378e be2fd2 b345c3 9300a7 8d1f9d ffffff - 850095 ffffff',
-	'ae4f7b b25983 763b65 80406a d42f84 bf4987 a70064 972173 ffffff - 960058 ffffff',
-	'8360a6 8968aa 644370 6b4a77 9458cd 8d61b6 7733a6 6e447c ffffff - 68289c ffffff',
-];
-
-const parseRows = (rows: string[]) =>
-	rows.map((row) => row.split(' ').map((hex) => (hex === '-' ? 'transparent' : `#${hex}`)));
-const TABLES: Record<CourseTheme, string[][]> = {
-	light: parseRows(LIGHT_ROWS),
-	dark: parseRows(DARK_ROWS),
-};
+const TABLE = LIGHT_ROWS.map((row) => row.split(' ').map((hex) => `#${hex}`));
 
 export type LevelColors = {
 	// Gradient stops (L3, L4) or tint and stripe band (L1, L2)
 	c1: string;
 	c2: string;
 	striped: boolean;
-	// Text color, and the outline ('transparent' for none)
+	// Text color, and the outline
 	ink: string;
 	border: string;
 };
@@ -94,12 +66,8 @@ const normalizeSlot = (slot: number) =>
 	((Math.trunc(slot) % COURSE_SLOT_COUNT) + COURSE_SLOT_COUNT) % COURSE_SLOT_COUNT;
 
 // The colors of one level of a palette slot
-export function getLevelColors(
-	slot: number,
-	level: CourseLevel,
-	options: { theme?: CourseTheme } = {}
-): LevelColors {
-	const row = TABLES[options.theme ?? COURSE_THEME][normalizeSlot(slot)];
+export function getLevelColors(slot: number, level: CourseLevel): LevelColors {
+	const row = TABLE[normalizeSlot(slot)];
 	return {
 		c1: row[(level - 1) * 2],
 		c2: row[(level - 1) * 2 + 1],
@@ -118,8 +86,8 @@ export function courseLevel(striped: boolean, highlighted: boolean): CourseLevel
 }
 
 // Highlight ring: a darker shade of the course color, >= 3:1 against the white grid
-export function getHighlightRingColor(slot: number, theme: CourseTheme = COURSE_THEME): string {
-	return TABLES[theme][normalizeSlot(slot)][10];
+export function getHighlightRingColor(slot: number): string {
+	return TABLE[normalizeSlot(slot)][10];
 }
 
 // Inline style of something drawn in a course's color, through the --course-* custom
@@ -136,10 +104,10 @@ export type CourseLook = {
 // How something drawn in a course's color looks at a level
 export function getCourseLook(
 	slot: number,
-	options: { level: CourseLevel; angle?: number; theme?: CourseTheme }
+	options: { level: CourseLevel; angle?: number }
 ): CourseLook {
-	const { level, angle = 135, theme } = options;
-	const colors = getLevelColors(slot, level, { theme });
+	const { level, angle = 135 } = options;
+	const colors = getLevelColors(slot, level);
 	const backgroundImage = colors.striped
 		? `repeating-linear-gradient(45deg, var(--course-c1) 0px, var(--course-c1) ${STRIPE_TINT_PX}px, var(--course-c2) ${STRIPE_TINT_PX}px, var(--course-c2) ${STRIPE_PERIOD_PX}px)`
 		: `linear-gradient(${angle}deg, var(--course-c1), var(--course-c2))`;
