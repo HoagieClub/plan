@@ -9,13 +9,13 @@ export function calendarNameLength(name: string): number {
 }
 
 /**
- * The typed name cut to CALENDAR_NAME_MAX characters as the server counts them (code points),
+ * The typed name cut to `max` characters as the server counts them (code points),
  * keeping whole characters as people see them: an emoji built from several code points (a
  * family, a flag) is kept whole or left out, never split. The field has no maxLength, which
  * counts UTF-16 units (two for most emoji).
  */
-export function limitCalendarName(raw: string): string {
-	if (calendarNameLength(raw) <= CALENDAR_NAME_MAX) {
+export function limitCalendarName(raw: string, max = CALENDAR_NAME_MAX): string {
+	if (calendarNameLength(raw) <= max) {
 		return raw;
 	}
 	const graphemes =
@@ -29,7 +29,7 @@ export function limitCalendarName(raw: string): string {
 	let length = 0;
 	for (const grapheme of graphemes) {
 		length += calendarNameLength(grapheme);
-		if (length > CALENDAR_NAME_MAX) {
+		if (length > max) {
 			break;
 		}
 		kept += grapheme;
@@ -54,18 +54,15 @@ export function checkCalendarName(raw: string): CalendarNameCheck {
 
 /**
  * A duplicate's name: "<name> (copy)", or "(copy 2)", "(copy 3)"… so it doesn't collide with an
- * existing name, with the base cut so the whole stays within CALENDAR_NAME_MAX (stress #38).
+ * existing name, with the base cut so the whole stays within CALENDAR_NAME_MAX (stress #38),
+ * by whole characters as people see them, so an emoji is never split.
  * A copy of a copy numbers on from the same base ("Plan (copy 3)" gives "Plan (copy 4)", not
  * "Plan (copy 3) (copy)", which a long name would cut to "…( (copy)").
  */
 export function getUniqueCopyName(name: string, existingNames: readonly string[]): string {
 	const base = name.replace(/ \(copy(?: \d{1,4})?\)$/, '').trimEnd() || name;
-	const chars = [...base];
 	const withSuffix = (suffix: string) =>
-		`${chars
-			.slice(0, CALENDAR_NAME_MAX - suffix.length)
-			.join('')
-			.trimEnd()}${suffix}`;
+		`${limitCalendarName(base, CALENDAR_NAME_MAX - suffix.length).trimEnd()}${suffix}`;
 	let candidate = withSuffix(' (copy)');
 	let n = 2;
 	while (existingNames.includes(candidate)) {
