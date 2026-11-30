@@ -3,15 +3,16 @@
 // and swapped for the server's answer when the save returns (or taken away if it fails).
 //
 // The prediction follows the backend's ADD_ALL_CALENDAR_EVENTS_FOR_COURSE
-// (calendar_event_view.py): one event per section, meeting and weekday ("M,T,W,Th,F", anything
-// else column 0), first one kept per (section, column), all active and unpicked, and a section
-// type needs a choice when two or more of its sections are real options (not cancelled, with a
-// scheduled meeting; types_with_choice). When the result lacks anything a calendar block shows
-// (sections, status, room, a meeting time), there is no prediction: the caller falls back to
-// waiting for the server.
+// (calendar_event_view.py): one event per section that is not cancelled, meeting and weekday
+// ("M,T,W,Th,F", anything else column 0), first one kept per (section, column), all active and
+// unpicked, and a section type needs a choice when two or more of its sections are real options
+// (not cancelled, with a scheduled meeting; types_with_choice). When the result lacks anything a
+// calendar block shows (sections, status, room, a meeting time), there is no prediction: the
+// caller falls back to waiting for the server.
 
 import type { CalendarEvent } from '@/services/calendarService';
 import type { CalendarEvent as OldCalendarEvent, Course } from '@/types';
+import { isCancelledSection } from '@/utils/calendarConflicts';
 
 const DAYS_TO_START_COLUMN_INDEX: Readonly<Record<string, number>> = {
 	M: 1,
@@ -20,9 +21,6 @@ const DAYS_TO_START_COLUMN_INDEX: Readonly<Record<string, number>> = {
 	Th: 4,
 	F: 5,
 };
-
-// Registrar statuses of a section that will not meet (the backend's CANCELLED_STATUS)
-const CANCELLED_STATUS = /^(x|cancel)/i;
 
 // Search-only fields: a calendar event's course (CourseSerializer) has none of them
 const SEARCH_ONLY_FIELDS = ['sections', 'rating', 'rating_term', 'terms'] as const;
@@ -50,7 +48,7 @@ function startColumns(days: string): number[] {
 function typesWithChoice(sections: readonly SearchSectionFull[]): Set<string> {
 	const options = new Map<string, Set<string>>();
 	for (const section of sections) {
-		if (CANCELLED_STATUS.test((section.status ?? '').trim())) {
+		if (isCancelledSection(section)) {
 			continue;
 		}
 		if ((section.class_meetings ?? []).some((meeting) => (meeting.days ?? '').trim())) {
@@ -101,6 +99,10 @@ export function predictAddedEvents(course: Course): CalendarEvent[] | null {
 	// The server creates sections in id order, each section's meetings in id order (search
 	// sends them so)
 	for (const section of [...sections].sort((a, b) => a.id - b.id)) {
+		// The server stores no row for a cancelled section (T488)
+		if (isCancelledSection(section)) {
+			continue;
+		}
 		const meetings = section.class_meetings ?? [];
 		const eventSection = {
 			id: section.id,
