@@ -5,31 +5,14 @@
  * save, with nothing to correct it afterwards. So a reload asked for during a save waits,
  * and a save started during a reload asks for one more reload when the saves are done.
  */
-export interface SaveTracker {
-	/** Number of saves still in flight. */
-	pending(): number;
-	/** Call when a save starts. */
-	saveStarted(): void;
-	/** Call when a save finishes (ok or not). True when a reload should run now. */
-	saveFinished(): boolean;
-	/** Ask to reload. True when it may start now; false when it is deferred until saves finish. */
-	reloadRequested(): boolean;
-	/** Call when a reload that was allowed to start has finished. True when another should run now. */
-	reloadFinished(): boolean;
-	/**
-	 * True when a save started after the running reload did. That reload's answer may be from
-	 * before the save, so it should not be shown; the reload that follows shows the plan.
-	 */
-	reloadIsStale(): boolean;
-}
-
-export function createSaveTracker(): SaveTracker {
+export function createSaveTracker() {
 	let pendingSaves = 0;
 	let reloading = false;
 	let reloadWanted = false;
 	let savedDuringReload = false;
 
 	return {
+		/** Number of saves still in flight. */
 		pending: () => pendingSaves,
 		saveStarted() {
 			pendingSaves += 1;
@@ -39,6 +22,7 @@ export function createSaveTracker(): SaveTracker {
 				savedDuringReload = true;
 			}
 		},
+		/** A save finished (ok or not). True when a reload should run now. */
 		saveFinished() {
 			pendingSaves = Math.max(0, pendingSaves - 1);
 			if (pendingSaves === 0 && reloadWanted && !reloading) {
@@ -47,6 +31,7 @@ export function createSaveTracker(): SaveTracker {
 			}
 			return false;
 		},
+		/** Ask to reload. True when it may start now; false when it waits until saves finish. */
 		reloadRequested() {
 			if (pendingSaves > 0 || reloading) {
 				reloadWanted = true;
@@ -56,6 +41,7 @@ export function createSaveTracker(): SaveTracker {
 			savedDuringReload = false;
 			return true;
 		},
+		/** A reload that was allowed to start has finished. True when another should run now. */
 		reloadFinished() {
 			reloading = false;
 			if (pendingSaves === 0 && reloadWanted) {
@@ -64,6 +50,10 @@ export function createSaveTracker(): SaveTracker {
 			}
 			return false;
 		},
+		/**
+		 * True when a save started after the running reload did. That reload's answer may be from
+		 * before the save, so it is not shown; the reload that follows shows the plan.
+		 */
 		reloadIsStale: () => savedDuringReload,
 	};
 }
