@@ -12,15 +12,7 @@
 
 import type { CalendarEvent } from '@/services/calendarService';
 import type { CalendarEvent as OldCalendarEvent, Course } from '@/types';
-import { isCancelledSection } from '@/utils/calendarConflicts';
-
-const DAYS_TO_START_COLUMN_INDEX: Readonly<Record<string, number>> = {
-	M: 1,
-	T: 2,
-	W: 3,
-	Th: 4,
-	F: 5,
-};
+import { DAY_TO_COLUMN, isCancelledSection } from '@/utils/calendarConflicts';
 
 // Search-only fields: a calendar event's course (CourseSerializer) has none of them
 const SEARCH_ONLY_FIELDS = ['sections', 'rating', 'rating_term', 'terms'] as const;
@@ -41,7 +33,7 @@ type SearchSectionFull = {
 };
 
 function startColumns(days: string): number[] {
-	return days.split(',').map((day) => DAYS_TO_START_COLUMN_INDEX[day.trim()] ?? 0);
+	return days.split(',').map((day) => DAY_TO_COLUMN[day.trim()] ?? 0);
 }
 
 /** The section types with a choice: two or more real options (backend types_with_choice). */
