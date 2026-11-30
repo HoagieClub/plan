@@ -52,7 +52,7 @@ import { useJustAddedStore } from '@/store/justAddedSlice';
 import { useSortStore } from '@/store/sortSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course, Filter } from '@/types';
-import { readAccountItem, takeUnkeyedItem, writeAccountItem } from '@/utils/accountStorage';
+import { readAccountItem, writeAccountItem } from '@/utils/accountStorage';
 import { announce } from '@/utils/announce';
 import {
 	CALENDAR_NAME_MAX,
@@ -158,18 +158,12 @@ function invert(obj: TermMap): TermMap {
 }
 
 // The calendar last opened for each term, per signed-in account and by id (a rename keeps
-// it), so a reload reopens it (falls back to the first). Before, it was saved by name and for
-// every account alike: that value is read once, by the first account to load the term.
+// it), so a reload reopens it (falls back to the first)
 const activeCalendarKey = (term: string) => `hoagieplan.activeCalendarId.${term}`;
-const legacyActiveCalendarKey = (term: string) => `hoagieplan.activeCalendar.${term}`;
 
 function findRememberedCalendar(list: Schedule[], term: string): Schedule | undefined {
 	const id = readAccountItem(activeCalendarKey(term), null);
-	if (id !== null) {
-		return list.find((c) => c.id === id);
-	}
-	const legacyName = takeUnkeyedItem(legacyActiveCalendarKey(term));
-	return legacyName === null ? undefined : list.find((c) => c.name === legacyName);
+	return id === null ? undefined : list.find((c) => c.id === id);
 }
 
 function rememberActiveCalendar(term: string, id: string) {

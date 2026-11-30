@@ -60,19 +60,3 @@ export function writeAccountItem(base: string, value: string | null): void {
 		// Not remembered; the value still works for this visit
 	}
 }
-
-/** Reads and removes an unkeyed value saved before values were per account (signed in only). */
-export function takeUnkeyedItem(key: string): string | null {
-	if (!account) {
-		return null;
-	}
-	try {
-		const value = localStorage.getItem(key);
-		if (value !== null) {
-			localStorage.removeItem(key);
-		}
-		return value;
-	} catch {
-		return null;
-	}
-}
