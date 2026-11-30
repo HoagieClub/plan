@@ -173,26 +173,18 @@ export const Calendar: FC<CalendarProps> = ({ zoomTarget = null }) => {
 		const sortKey = (event: CalendarEvent) =>
 			`${event.course.department_code} ${String(event.course.catalog_number).padStart(4, '0')} ${event.section.class_section}`;
 
-		const realBlocks = visible.map((event) => ({
+		const toItem = (event: CalendarEvent, priority?: number) => ({
 			key: event.key,
 			day: event.startColumnIndex,
 			startRow: event.startRowIndex,
 			endRow: event.endRowIndex,
 			sortKey: sortKey(event),
-		}));
+			priority,
+		});
+		const realBlocks = visible.map((event) => toItem(event));
 		// Shared-slot state comes from real blocks only; ghosts just squeeze lanes
 		const shared = sharedSlotKeys(realBlocks);
-		const layoutItems = [
-			...realBlocks,
-			...ghostEvents.map((event) => ({
-				key: event.key,
-				day: event.startColumnIndex,
-				startRow: event.startRowIndex,
-				endRow: event.endRowIndex,
-				sortKey: sortKey(event),
-				priority: 1,
-			})),
-		];
+		const layoutItems = [...realBlocks, ...ghostEvents.map((event) => toItem(event, 1))];
 		const slots = layoutColumns(layoutItems);
 		const slotKeys = layoutClusterKeys(layoutItems);
 		const place = (event: CalendarEvent): CalendarEvent => {
