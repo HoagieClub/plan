@@ -19,7 +19,7 @@ import {
 	unresolvedCourseGuids,
 } from '@/utils/calendarConflicts';
 import { courseCode, courseLevel, getCourseLook, preferredSlot } from '@/utils/courseColors';
-import { type LastRemove, isFollowUpClick, isRepeatRemove } from '@/utils/removeGuard';
+import { isFollowUpClick } from '@/utils/removeGuard';
 import {
 	LIST_MIN_PX,
 	LIST_PADDING,
@@ -97,20 +97,14 @@ export const SelectedCourses: FC<SelectedCoursesProps> = ({ headerAction }) => {
 	const removeCourse = useCalendarStore((state) => state.removeCourse);
 	const loadFailed = useCalendarStore((state) => state.error === CALENDAR_LOAD_FAILED);
 	const loadCourses = useCalendarStore((state) => state.loadCourses);
-	// A second click on the same course's × (a double-click) is ignored for a moment; another
-	// row's × works at once. Undo covers a remove that was not meant.
-	const lastRemove = useRef<LastRemove | null>(null);
+	// A remove takes the row away at once (removeCourse is synchronous), so its × can't be
+	// clicked twice; another row's × works at once. Undo covers a remove that was not meant.
 	const onRemoveClick = (event: MouseEvent<HTMLButtonElement>, key: string) => {
 		// The second click of a double-click lands on the next row's ×, which moved up under the
 		// mouse when the first click removed this row: ignore it
 		if (isFollowUpClick(event.detail)) {
 			return;
 		}
-		const now = Date.now();
-		if (isRepeatRemove(lastRemove.current, key, now)) {
-			return;
-		}
-		lastRemove.current = { key, at: now };
 		// detail 0: Enter or Space, so the Undo that follows takes focus
 		removeCourse(key, { fromKeyboard: event.detail === 0 });
 	};
