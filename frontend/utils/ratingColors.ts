@@ -13,7 +13,7 @@ const COLOR_STOPS: ColorStop[] = [
 ];
 
 // Darker stops for pills with white text (dashboard cards, course popover): the same meaning
-// (grey none, red low, orange, olive, green high), each 4.9:1 or more with white (WCAG AA)
+// (grey none, red low, orange, olive, green high), each 4.8:1 or more with white (WCAG AA)
 export const PILL_COLOR_STOPS: ColorStop[] = [
 	{ rating: 0, color: '#6b7280' },
 	{ rating: 2.0, color: '#b42318' },
@@ -101,7 +101,7 @@ export function getRatingColor(rating: number): string {
 	return colorAt(COLOR_STOPS, rating);
 }
 
-/** A rating pill's fill, for white text (4.9:1 or more at every rating). */
+/** A rating pill's fill, for white text (4.8:1 or more at every rating). */
 export function getRatingBackground(rating: number): string {
 	return colorAt(PILL_COLOR_STOPS, rating);
 }
