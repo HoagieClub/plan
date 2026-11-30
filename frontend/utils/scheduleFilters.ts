@@ -1,7 +1,12 @@
 // Time-of-day and day-of-week search filters for Course Planner search.
 // Times are 24-hour "HH:MM" strings, which is what the backend's start/end params take.
 
-import { formatMinutes12h, timeToMinutes } from './calendarConflicts';
+import {
+	GRID_END_HOUR,
+	GRID_START_HOUR,
+	formatMinutes12h,
+	timeToMinutes,
+} from './calendarConflicts';
 
 export type Weekday = 'M' | 'T' | 'W' | 'Th' | 'F';
 
@@ -88,8 +93,8 @@ export function describeTimeRange(value: TimeDayFilterValue): string | null {
 // Custom range slider (PLAN-10): 8 AM to 11 PM in minutes since midnight
 // ---------------------------------------------------------------------------
 
-export const SLIDER_MIN = 8 * 60;
-export const SLIDER_MAX = 23 * 60;
+export const SLIDER_MIN = GRID_START_HOUR * 60;
+export const SLIDER_MAX = GRID_END_HOUR * 60;
 // 10-minute steps: classes start on :00/:30 and end on :20/:50
 export const SLIDER_STEP = 10;
 // PageUp / PageDown (and Shift + arrow) move an hour
