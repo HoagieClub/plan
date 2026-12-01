@@ -49,6 +49,7 @@ import {
 } from '@/utils/plannedCourses';
 import { createSaveTracker } from '@/utils/saveTracker';
 import { effectiveSortOrder, hasAnyRating, sortCourses } from '@/utils/sortCourses';
+import { timeoutSignal } from '@/utils/timeoutSignal';
 
 import { DASHBOARD_COLUMN_HEIGHT, SEARCH_RESULTS_ID } from './constants';
 import {
@@ -364,11 +365,12 @@ export function Canvas({
 			saveTracker.saveStarted();
 			setPendingSaves(saveTracker.pending());
 			// With a time limit: a save that never answers would hold back every reload
+			const timeout = timeoutSignal(SAVE_TIMEOUT_MS);
 			void fetch('/api/hoagie/update_courses', {
 				method: 'POST',
 				// The class year the box names come from: the server refuses the save if it changed
 				body: JSON.stringify({ courseId, crosslistings, semesterId, classYear }),
-				signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+				signal: timeout.signal,
 			})
 				.then((response) => {
 					// Also a login redirect (it answers 200 with the login page)
@@ -388,6 +390,7 @@ export function Canvas({
 				})
 				.catch(() => failed())
 				.finally(() => {
+					timeout.clear();
 					const reloadNow = saveTracker.saveFinished();
 					setPendingSaves(saveTracker.pending());
 					// A reload was asked for, or was running, while this save was in flight
