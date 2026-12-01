@@ -90,7 +90,7 @@ export function describeTimeRange(value: TimeDayFilterValue): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Custom range slider (PLAN-10): 8 AM to 11 PM in minutes since midnight
+// Time range slider (PLAN-10): 8 AM to 11 PM in minutes since midnight
 // ---------------------------------------------------------------------------
 
 export const SLIDER_MIN = GRID_START_HOUR * 60;

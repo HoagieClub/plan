@@ -1,4 +1,4 @@
-import { type FC, useId, useState } from 'react';
+import { type FC, useId, useRef, useState } from 'react';
 
 import { XMarkIcon } from '@heroicons/react/20/solid';
 import { Slider } from '@mui/joy';
@@ -42,6 +42,7 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 	const [customOpen, setCustomOpen] = useState(presetId === null);
 	const selected = customOpen ? 'custom' : (presetId ?? 'custom');
 	const error = timeRangeError(value);
+	const sliderRef = useRef<HTMLDivElement>(null);
 
 	const toggleDay = (day: Weekday) => {
 		const days = value.days.includes(day)
@@ -59,7 +60,16 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 						...TIME_PRESETS.map((p) => ({ id: p.id, label: p.label, preset: p })),
 						{ id: 'custom', label: 'Custom', preset: null },
 					].map(({ id: optionId, label, preset }) => (
-						<label key={optionId} className='relative'>
+						<label
+							key={optionId}
+							className='relative'
+							onClick={(event) => {
+								// A pointer click on Custom moves on to the slider; keys stay in the pill group
+								if (!preset && event.detail > 0) {
+									requestAnimationFrame(() => sliderRef.current?.querySelector('input')?.focus());
+								}
+							}}
+						>
 							<input
 								type='radio'
 								name={`${id}-time`}
@@ -82,7 +92,16 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 						</label>
 					))}
 				</div>
-				{selected === 'custom' && <TimeRangeSlider value={value} onChange={onChange} />}
+				<div ref={sliderRef}>
+					<TimeRangeSlider
+						value={value}
+						onChange={(next) => {
+							// The pill follows the slider: a preset's exact window lights that preset
+							setCustomOpen(false);
+							onChange(next);
+						}}
+					/>
+				</div>
 				{error && (
 					<p id={`${id}-time-error`} role='alert' className='mt-1 text-xs text-red-600'>
 						{error}
@@ -131,8 +150,9 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 	);
 };
 
-// Custom time window (PLAN-10 Figma): the two times above a two-handle slider over
-// 8 AM-11 PM, ticks every 3 hours. A thumb at either end of the scale means no bound there.
+// Time window (PLAN-10 Figma), always under the pills: the two times above a two-handle slider
+// over 8 AM-11 PM, ticks every 3 hours. A thumb at either end of the scale means no bound there,
+// so the full range is "Any time" and sends no start or end.
 const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 	const id = useId();
 	const [start, end] = sliderRange(value);
