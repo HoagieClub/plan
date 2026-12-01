@@ -144,7 +144,6 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 						None
 					</button>
 				</div>
-				<p className='mt-1 text-xs text-gray-500'>Selected days only. Leave empty for any day.</p>
 			</fieldset>
 		</div>
 	);
