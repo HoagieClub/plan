@@ -235,6 +235,7 @@ export const Nav: FC<NavProps> = ({
 							type='button'
 							className={styles.iconButton}
 							aria-label='Open tutorial'
+							title='Open tutorial'
 							onClick={() => openTutorialModal(tutorialType)}
 						>
 							<HelpOutlineIcon fontSize='medium' style={{ color: theme.colors.blue500 }} />
