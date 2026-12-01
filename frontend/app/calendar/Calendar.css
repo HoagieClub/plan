@@ -246,11 +246,13 @@
 	padding: 0 0.5rem 0 0.5vw;
 }
 
-/* The calendar tabs take the row's width up to the zoom control */
+/* The calendar tabs take the row's width up to the zoom control. A size container, so a
+   tab's cap (.cal-tabs__item) is set by this room, not by the tabs' own width */
 .calendar-top-row__tabs {
 	display: flex;
 	flex: 1 1 auto;
 	min-width: 0;
+	container-type: inline-size;
 }
 
 .calendar-top-row__zoom {
@@ -316,9 +318,11 @@
 	display: inline-flex;
 	flex-shrink: 0;
 	align-items: stretch;
-	/* Never wider than the strip less its 16px scroll padding on each side, so a long name
-	   (cut with an ellipsis) still shows its start and the selected tab's pencil on a phone */
-	max-width: calc(100% - 32px);
+	/* Never wider than the row less the strip's padding (12px), the + button (32px) and the
+	   16px scroll padding on each side, so a long name (cut with an ellipsis) still shows its
+	   start and the selected tab's pencil on a phone. A % here would follow the tabs' own
+	   width and cut a lone tab's name */
+	max-width: calc(100cqw - 76px);
 	border-bottom: 2px solid transparent;
 }
 
