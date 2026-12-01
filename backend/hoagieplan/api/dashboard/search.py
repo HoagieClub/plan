@@ -39,13 +39,24 @@ def make_sort_key(dept):
 
 
 def attach_terms(serialized_courses, course_objects):
-	"""Bulk-fetch all term codes for the given courses and inject them into the serialized dicts."""
+	"""Bulk-fetch the term codes each course was offered in and inject them into the serialized dicts.
+
+	Terms are listed newest first. The list is independent of which offering was
+	serialized and of the search's term filter (the filter only picks which courses
+	match), so a course found in an older term still lists its newer terms.
+
+	Args:
+	    serialized_courses: Serialized course dicts to add a ``terms`` key to.
+	    course_objects: The Course instances that were serialized.
+
+	"""
 	course_ids = [c.course_id for c in course_objects]
 	rows = Course.objects.filter(course_id__in=course_ids).values_list("course_id", "guid").order_by("-guid")
 	terms_map: dict[int, list[str]] = {}
 	for course_id, guid in rows:
-		if guid:
-			terms_map.setdefault(course_id, []).append(guid[:4])
+		if not guid:
+			continue
+		terms_map.setdefault(course_id, []).append(guid[:4])
 	result = []
 	for item in serialized_courses:
 		item = dict(item)
