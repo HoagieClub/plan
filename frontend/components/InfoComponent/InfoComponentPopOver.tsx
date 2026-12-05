@@ -23,6 +23,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import SemesterTag, { SemesterType } from '@/components/ui/SemesterTag';
 import { getAuditColor, getAuditTag } from '@/utils/auditTag';
 import { getCourseLook, getLiftGradient, preferredSlot } from '@/utils/courseColors';
+import { formatDescription } from '@/utils/courseDescription';
 import { distributionAreasInverse } from '@/utils/distributionAreas';
 import { getDistributionColors } from '@/utils/distributionColors';
 import { pickGradingTermIndex } from '@/utils/gradingFallback';
@@ -763,7 +764,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 							<SectionTitle label='Description' iconSrc='/icons/description.svg' />
 							<CourseDetailSection>
 								<div style={{ fontSize: '0.85rem', lineHeight: 1.4 }}>
-									{String(selectedDescription ?? '')}
+									{formatDescription(String(selectedDescription ?? ''))}
 								</div>
 							</CourseDetailSection>
 						</div>
