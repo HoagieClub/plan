@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FC } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FC } from 'react';
 
 import AddCircleOutlineOutlinedIcon from '@mui/icons-material/AddCircleOutlineOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
@@ -10,6 +10,7 @@ import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 
 import styles from '@/components/InfoComponent/InfoComponent.module.css';
@@ -20,6 +21,12 @@ import useSearchStore from '@/store/searchSlice';
 import useUserSlice from '@/store/userSlice';
 import type { Course } from '@/types';
 
+// Element ids from requirement names ("Writing Seminar" has a space, which an IDREF can't hold)
+const idSlug = (text: string) => text.replace(/[^A-Za-z0-9_-]+/g, '-');
+
+// Unmet requirement counters and icons: 6.5:1 on white (plain red was 4.0:1)
+const UNMET_RED = '#b91c1c';
+
 interface RequirementExplanation {
 	req_id: string;
 	explanation: string;
@@ -29,6 +36,8 @@ interface RequirementExplanation {
 	sorted_course_list: Course[];
 	sorted_dept_sample_list: Course[];
 	marked_satisfied: boolean;
+	// A group heading's list stopped at the server's cap
+	truncated?: boolean;
 }
 
 interface Dictionary {
@@ -74,6 +83,7 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 	if (manuallySatisfied) {
 		return (
 			<CheckCircleOutlineIcon
+				titleAccess='satisfied'
 				style={{ color: '#9ca3af', marginLeft: '0.2em', marginTop: '0.1em', fontSize: '1.3em' }}
 			/>
 		);
@@ -93,10 +103,13 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 					</div>
 				) : (
 					<div style={{ display: 'flex', alignItems: 'center' }}>
-						<span style={{ fontWeight: 450, color: 'red', marginLeft: '0.2em' }}>
+						<span style={{ fontWeight: 450, color: UNMET_RED, marginLeft: '0.2em' }}>
 							{count}/{minNeeded}
 						</span>
-						<HighlightOffIcon style={{ color: 'red', marginLeft: '0.2em', fontSize: '1.3em' }} />
+						<HighlightOffIcon
+							titleAccess='not satisfied'
+							style={{ color: UNMET_RED, marginLeft: '0.2em', fontSize: '1.3em' }}
+						/>
 					</div>
 				)}
 			</>
@@ -106,14 +119,18 @@ const SatisfactionStatus: FC<SatisfactionStatusProps> = ({
 		<>
 			{satisfied === 'True' ? (
 				<CheckCircleOutlineIcon
+					titleAccess='satisfied'
 					style={{ color: 'green', marginLeft: '0.2em', marginTop: '0.1em', fontSize: '1.3em' }}
 				/>
 			) : (
 				<div style={{ display: 'flex', alignItems: 'center' }}>
-					<span style={{ fontWeight: 450, color: 'red', marginLeft: '0.2em' }}>
+					<span style={{ fontWeight: 450, color: UNMET_RED, marginLeft: '0.2em' }}>
 						{count}/{minNeeded}
 					</span>
-					<HighlightOffIcon style={{ color: 'red', marginLeft: '0.2em', fontSize: '1.3em' }} />
+					<HighlightOffIcon
+						titleAccess='not satisfied'
+						style={{ color: UNMET_RED, marginLeft: '0.2em', fontSize: '1.3em' }}
+					/>
 				</div>
 			)}
 		</>
@@ -131,7 +148,12 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	const [showPopup, setShowPopup] = useState<boolean>(false);
 	const [markedSatisfied, setMarkedSatisfied] = useState<boolean>(false);
 	const [explanation, setExplanation] = useState<RequirementExplanation | null>(null);
+	// The name of the requirement whose details are open (for its Search Courses list's chip)
+	const [explanationName, setExplanationName] = useState('');
+	const [explanationError, setExplanationError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
+	// Counts popup requests so a slow response for a popup that was since closed is ignored.
+	const explanationRequest = useRef(0);
 	const [expanded, setExpanded] = useState(new Set());
 
 	const handleChange = (event, key) => {
@@ -151,27 +173,49 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 		});
 	};
 
-	const handleExplanationClick = (event, reqId) => {
+	const handleExplanationClick = (event, reqId, name: string) => {
+		const requestId = ++explanationRequest.current;
+		setExplanationName(name);
 		setIsLoading(true);
+		setExplanation(null);
+		setExplanationError(null);
 		const params = new URLSearchParams({ reqId });
 		fetch(`/api/hoagie/requirement_info?${params}`)
-			.then((response) => response.json())
+			.then((response) => {
+				if (!response.ok) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+				return response.json();
+			})
 			.then((academicPlan) => {
+				if (requestId !== explanationRequest.current) {
+					return;
+				}
 				setExplanation(academicPlan);
 				if (academicPlan) {
 					setMarkedSatisfied(academicPlan.marked_satisfied);
 				}
 			})
-			.finally(() => setIsLoading(false))
 			.catch((error) => {
 				console.error(error);
+				if (requestId === explanationRequest.current) {
+					setExplanationError('Could not load this requirement. Please close this and try again.');
+				}
+			})
+			.finally(() => {
+				if (requestId === explanationRequest.current) {
+					setIsLoading(false);
+				}
 			});
 		event.stopPropagation();
 		setShowPopup(true);
 	};
 
 	const handleCancel = useCallback(() => {
+		explanationRequest.current += 1;
 		setExplanation(null);
+		setExplanationError(null);
+		setIsLoading(false);
 		setMarkedSatisfied(false);
 		setShowPopup(false);
 	}, [setExplanation, setShowPopup]); // Dependencies
@@ -196,9 +240,14 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 			return 0;
 		});
 
-		useSearchStore.getState().setSearchResults(searchResults);
+		// Shown under a chip with the requirement's name; the search panel applies its filters
+		useSearchStore.getState().setRequirementSearch({
+			name: explanationName,
+			courses: searchResults,
+			truncated: Boolean(explanation?.truncated),
+		});
 		handleCancel();
-	}, [explanation, handleCancel]);
+	}, [explanation, explanationName, handleCancel]);
 
 	const handleMarkSatisfied = () => {
 		if (explanation === null) {
@@ -245,6 +294,15 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Enter') {
+				// Enter on a button (Close, Mark Satisfied) is that button's; and with no course
+				// list yet (loading, error, none) there is nothing to search for
+				const hasCourses =
+					(explanation?.sorted_course_list?.length ?? 0) +
+						(explanation?.sorted_dept_sample_list?.length ?? 0) >
+					0;
+				if (event.target instanceof HTMLButtonElement || !hasCourses) {
+					return;
+				}
 				event.preventDefault();
 				event.stopPropagation();
 				handleSearch();
@@ -263,10 +321,42 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 		return () => {
 			document.removeEventListener('keydown', handleKeyDown);
 		};
-	}, [showPopup, handleCancel, handleSearch]);
+	}, [showPopup, handleCancel, handleSearch, explanation]);
+
+	// True when the requirement has nothing to show: no explanation, deadline, areas or courses.
+	const explanationIsEmpty =
+		explanation !== null &&
+		!explanation.explanation &&
+		explanation.completed_by_semester === 8 &&
+		!explanation.dist_req?.[0] &&
+		!explanation.sorted_dept_list?.[0] &&
+		!explanation.sorted_course_list?.[0] &&
+		!explanation.sorted_dept_sample_list?.[0];
+
+	// Shown in the popup instead of the requirement details: loading, failed, or nothing to show.
+	let popupPlaceholder = (
+		<div className='flex flex-col items-center justify-center gap-3 py-6'>
+			<CircularProgress size={35} sx={{ color: '#9e9e9e' }} />
+			<div className='text-sm text-gray-500'>Loading requirement...</div>
+		</div>
+	);
+	if (explanationError) {
+		popupPlaceholder = (
+			<div className='rounded-lg border border-red-300 bg-red-50 p-6 text-center text-sm text-red-700'>
+				{explanationError}
+			</div>
+		);
+	} else if (explanationIsEmpty) {
+		popupPlaceholder = (
+			<div className={styles.section}>
+				No explanation or course list is available for this requirement yet.
+			</div>
+		);
+	}
 
 	const modalContent = showPopup ? (
-		<Modal>
+		// Named for the requirement ("Distribution Requirements details"); the dialog shows no title
+		<Modal label={explanationName ? `${explanationName} details` : 'Requirement details'}>
 			<div
 				style={{
 					overflowWrap: 'break-word',
@@ -276,7 +366,7 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 				}}
 			>
 				<div className={styles.detailRow}>
-					{explanation ? (
+					{explanation && !explanationIsEmpty ? (
 						<>
 							{/* Explanation section */}
 							{explanation.explanation ? (
@@ -339,7 +429,7 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 								) : null)}
 						</>
 					) : (
-						<LoadingComponent />
+						popupPlaceholder
 					)}
 				</div>
 			</div>
@@ -352,7 +442,8 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 							Search Courses
 						</JoyButton>
 					)}
-				{!isLoading &&
+				{explanation &&
+					!isLoading &&
 					(markedSatisfied ? (
 						<JoyButton
 							variant='soft'
@@ -504,30 +595,79 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 					expanded={expanded.has(key)}
 					onChange={(event) => handleChange(event, key)} // TODO: disable propagation in modals
 				>
-					<AccordionSummary
-						expandIcon={hasNestedItems && !hasItems ? <ExpandMoreIcon /> : null}
-						aria-controls={`${key}-content`}
-						id={`${key}-header`}
-						sx={{ pt: 0, backgroundColor: '#fff' }}
-					>
-						<div
-							style={{
-								display: 'flex',
-								justifyContent: 'space-between',
-								width: '100%',
-							}}
+					{/* The Details button sits beside the row's expand button, not inside it (a button
+					    in a button is not reachable by screen readers: axe nested-interactive) */}
+					<div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#fff' }}>
+						{/* The header's name (with its status), read by aria-labelledby; not shown */}
+						<span id={`${idSlug(key)}-name`} hidden>
+							{key}
+						</span>
+						<button
+							type='button'
+							id={`${idSlug(key)}-title`}
+							className={cn(styles.Action)}
+							style={{ marginLeft: '11px', textAlign: 'left', flex: '1 1 auto', minWidth: 0 }}
+							aria-label={`Details for ${key}`}
+							title={key}
+							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'], key)}
+						>
+							{/* 16px, as on preview (the theme's body text is 14px). Wraps between words, up
+							    to two lines, then an ellipsis; a word never breaks inside, even one wider
+							    than the line (owner). The title and the button's name have the full name. */}
+							<Typography
+								component='span'
+								style={{
+									fontWeight: 500,
+									fontSize: '1rem',
+									display: '-webkit-box',
+									WebkitBoxOrient: 'vertical',
+									WebkitLineClamp: 2,
+									overflow: 'hidden',
+									overflowWrap: 'normal',
+									wordBreak: 'normal',
+								}}
+							>
+								{/* A word wider than the line ends in "…" instead of being cut off */}
+								{key.split(' ').map((word, index) => (
+									<Fragment key={index}>
+										{index > 0 ? ' ' : null}
+										<span
+											style={{
+												display: 'inline-block',
+												maxWidth: '100%',
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												verticalAlign: 'bottom',
+											}}
+										>
+											{word}
+										</span>
+									</Fragment>
+								))}
+							</Typography>
+						</button>
+						<AccordionSummary
+							expandIcon={hasNestedItems && !hasItems ? <ExpandMoreIcon /> : null}
+							aria-controls={`${idSlug(key)}-content`}
+							id={`${idSlug(key)}-header`}
+							aria-label={satisfactionElement ? undefined : key}
+							aria-labelledby={
+								satisfactionElement ? `${idSlug(key)}-name ${idSlug(key)}-status` : undefined
+							}
+							sx={{ pt: 0, pl: 1, flex: '0 0 auto', width: 'auto', backgroundColor: '#fff' }}
 						>
 							<div
-								className={cn(styles.Action)}
-								onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'])}
+								id={`${idSlug(key)}-status`}
+								style={{ display: 'flex', justifyContent: 'flex-end' }}
 							>
-								<Typography style={{ fontWeight: 500 }}>{key}</Typography>
+								{satisfactionElement}
 							</div>
-							{satisfactionElement}
-						</div>
-					</AccordionSummary>
+						</AccordionSummary>
+					</div>
 					{!hasItems && (
-						<AccordionDetails sx={{ backgroundColor: '#fff' }}>
+						// Nested levels indent 4px a side (MUI's default is 16px), so names deep in
+						// the tree keep room to wrap between words
+						<AccordionDetails sx={{ backgroundColor: '#fff', px: '4px' }}>
 							{hasNestedItems ? renderContent(subItems) : <Typography>{value}</Typography>}
 						</AccordionDetails>
 					)}

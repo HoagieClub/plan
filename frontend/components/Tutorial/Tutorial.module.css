@@ -7,11 +7,21 @@
 	transform: translate(-50%, -50%);
 	width: 60%;
 	height: auto;
+	/* Fits short windows (577px tall): the photo shrinks, and the box scrolls if still needed */
+	max-height: calc(100vh - 32px);
 	background-color: #ffffff;
 	border-radius: 8px;
 	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
 	padding: 20px;
 	overflow: auto;
+}
+
+/* Before the phone rules below, which override it */
+.photoBox {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	max-height: 40vh;
 }
 
 @media (max-width: 600px) {
@@ -20,9 +30,28 @@
 		height: 90%;
 		padding: 15px;
 	}
+
+	/* The panel has a fixed height here: the photo area starts at the photo's 16:9 height
+	   (panel width less padding) and gives up height when the text and buttons need it, so
+	   Next stays inside the panel on short phones (320x568) */
+	.pagePhoto {
+		position: relative;
+		flex: 0 1 calc((90vw - 30px) * 9 / 16);
+		min-height: 0;
+	}
+
+	.photoBox {
+		position: absolute;
+		inset: 0;
+		width: auto;
+		max-height: none;
+		aspect-ratio: auto;
+	}
 }
 
 .header {
+	/* The header and text keep their height on short windows; the photo shrinks instead */
+	flex-shrink: 0;
 	text-align: center;
 	font-size: 24px;
 	font-weight: bold;
@@ -31,6 +60,7 @@
 }
 
 .pageContent {
+	flex-shrink: 0;
 	font-size: 0.9rem;
 	color: #333;
 	min-height: 90px;
@@ -49,6 +79,9 @@
 
 .footer {
 	display: flex;
+	/* On narrow phones the page buttons go under Close instead of off the panel */
+	flex-wrap: wrap;
+	gap: 8px;
 	justify-content: space-between;
 	margin-top: auto;
 }

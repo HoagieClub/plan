@@ -57,6 +57,12 @@
 	flex-shrink: 0;
 }
 
+/* "F25" after a rating borrowed from an earlier term */
+.ratingTerm {
+	margin-left: 0.3em;
+	font-weight: 400;
+}
+
 .chipContainer {
 	margin-top: 0.5rem;
 	display: flex;
@@ -133,7 +139,8 @@
 	flex: 1;
 	min-width: 0;
 	font-size: 0.75rem;
-	color: #9ca3af;
+	/* 4.8:1 on white (was #9ca3af, 2.5:1) */
+	color: #6b7280;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;

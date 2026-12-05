@@ -13,6 +13,24 @@ from hoagieplan.serializers import (
 )
 
 
+# The same rules as the frontend (utils/calendarName.ts): 1-32 characters, not blank, one line,
+# and not "." or ".." (those would be path segments in the API URL)
+CALENDAR_NAME_MAX = 32
+
+
+def calendar_name_error(name) -> str | None:
+	"""Why ``name`` can't be a calendar name, or None if it can."""
+	if not isinstance(name, str) or not name.strip():
+		return "Enter a name."
+	if len(name) > CALENDAR_NAME_MAX:
+		return f"At most {CALENDAR_NAME_MAX} characters."
+	if "\n" in name or "\r" in name or "\x00" in name:
+		return "Use one line."
+	if name.strip() in {".", ".."}:
+		return "Use at least one letter or number."
+	return None
+
+
 class CalendarConfigurationPostAction(Enum):
 	UpdateCalendar = "UPDATE_CALENDAR"
 	DuplicateCalendar = "DUPLICATE_CALENDAR"
@@ -46,6 +64,8 @@ class CalendarConfigurationView(APIView):
 		else:
 			# Fetch all calendars associated with the user
 			queryset = CalendarConfiguration.objects.filter(user=user_inst).prefetch_related(_CALENDAR_EVENTS_PREFETCH)
+		# Creation order, so the tabs keep their places from one load to the next
+		queryset = queryset.order_by("id")
 
 		serializer = CalendarConfigurationSerializer(queryset, many=True)
 		return Response(serializer.data)
@@ -55,8 +75,9 @@ class CalendarConfigurationView(APIView):
 		term_id = get_object_or_404(AcademicTerm, term_code=str(term)).id
 
 		calendar_name = request.data.get("calendar_name", self.DEFAULT_CALENDAR_NAME)
-		if not calendar_name:
-			return Response({"detail": "Calendar name is required."}, status=status.HTTP_400_BAD_REQUEST)
+		name_error = calendar_name_error(calendar_name)
+		if name_error:
+			return Response({"detail": name_error}, status=status.HTTP_400_BAD_REQUEST)
 
 		user_inst: CustomUser = request.user
 
@@ -97,6 +118,9 @@ class CalendarConfigurationView(APIView):
 		)
 
 		new_calendar_name = request.data.get("new_calendar_name")
+		name_error = calendar_name_error(new_calendar_name)
+		if name_error:
+			return Response({"detail": name_error}, status=status.HTTP_400_BAD_REQUEST)
 		try:
 			# Check if there exists another calendar with the new calendar name
 			existing = (
@@ -151,6 +175,9 @@ class CalendarConfigurationView(APIView):
 		)
 
 		new_calendar_name = request.data.get("new_calendar_name", f"{calendar.name} (Copy)")
+		name_error = calendar_name_error(new_calendar_name)
+		if name_error:
+			return Response({"detail": name_error}, status=status.HTTP_400_BAD_REQUEST)
 
 		try:
 			# Bulk duplication of calendar events

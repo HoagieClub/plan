@@ -31,3 +31,9 @@ export const termsInverse: { [key: string]: string } = {
 	'1214': 'Spring 2021',
 	'1212': 'Fall 2020',
 };
+
+/** "Spring 2027" -> "S27", "Fall 2026" -> "F26" (anything else is returned unchanged). */
+export function abbreviateTerm(name: string): string {
+	const match = /^(Spring|Summer|Fall|Winter) \d{2}(\d{2})$/.exec(name);
+	return match ? `${match[1].charAt(0)}${match[2]}` : name;
+}

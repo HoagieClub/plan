@@ -1,4 +1,3 @@
-from enum import Enum
 from typing import Dict, List, Optional
 
 from django.http import JsonResponse
@@ -12,11 +11,6 @@ from hoagieplan.logger import logger
 from hoagieplan.models import Certificate, CustomUser, Minor
 
 TOP_ALMOST_COMPLETED = 100
-
-
-class ProgramTable(Enum):
-	MINOR = "Minor"
-	CERTIFICATE = "Certificate"
 
 
 @api_view(["GET"])
@@ -53,7 +47,7 @@ def almost_completed(request):
 		return JsonResponse({"programs": out})
 	except Exception as e:
 		logger.error(f"Failed to compute almost completed programs: {e}", exc_info=True)
-		return JsonResponse({"programs": []})
+		return JsonResponse({"error": "Failed to compute almost completed programs"}, status=500)
 
 
 def get_almost_completed_reqs(net_id: str, top_almost_completed=TOP_ALMOST_COMPLETED) -> Dict[str, int]:
@@ -79,30 +73,17 @@ def _check_prereq_satisfied(requirement: Requirement) -> Optional[bool]:
 	# Look for a subrequirement named "Prerequisites" or "Prerequisite" (case-insensitive)
 	for name, subreq in requirement.subrequirements.items():
 		if name.lower() in ["prerequisites", "prerequisite"]:
-			# Debug: Check if count/min_needed tells us more than satisfied flag
-			# If a requirement has min_needed but count is 0, it's not satisfied regardless of the flag
-			if subreq.count == 0 and subreq.min_needed > 0:
-				return False
+			# Same rule as the requirements panel: the needed number is met, or the user
+			# marked the prerequisite satisfied by hand. Partly done does not count.
 			return subreq.satisfied
 
 	# If no prerequisites requirement found, return None
 	return None
 
 
-def _check_independent_work_required(code: str, table: ProgramTable) -> bool:
-	"""Check if a program requires independent work by using the iw_required field.
-
-	Returns:
-	    - True if independent work requirement exists
-	    - False if no independent work requirement exists
-
-	"""
-	if table == ProgramTable.MINOR:
-		return Minor.objects.filter(code=code).values_list("iw_required", flat=True).first() or False
-	if table == ProgramTable.CERTIFICATE:
-		return Certificate.objects.filter(code=code).values_list("iw_required", flat=True).first() or False
-
-	return False
+def _get_independent_work_required(model: type[Minor] | type[Certificate]) -> Dict[str, bool]:
+	"""Map program code -> iw_required for every row of model in one query (null counts as False)."""
+	return {code: bool(iw_required) for code, iw_required in model.objects.values_list("code", "iw_required")}
 
 
 def _get_incomplete_subrequirements(requirement: Requirement, max_items: int = 3) -> list[str]:
@@ -287,12 +268,15 @@ def get_all_program_data(user: CustomUser, top_almost_completed=TOP_ALMOST_COMPL
 	iw_status_dict = {}
 	incomplete_subreqs_dict = {}
 
+	minor_iw_required = _get_independent_work_required(Minor)
+	cert_iw_required = _get_independent_work_required(Certificate)
+
 	for minor_code in MINORS.keys():
 		req = output_requirements.minors[minor_code]
 		outstanding = count_outstanding_courses(req)
 		all_outstanding_reqs[minor_code] = outstanding
 		prereq_status_dict[minor_code] = _check_prereq_satisfied(req)
-		iw_status_dict[minor_code] = _check_independent_work_required(minor_code, ProgramTable.MINOR)
+		iw_status_dict[minor_code] = minor_iw_required.get(minor_code, False)
 		incomplete_subreqs_dict[minor_code] = _get_incomplete_subrequirements(req)
 
 	for cert_code in CERTIFICATES.keys():
@@ -300,7 +284,7 @@ def get_all_program_data(user: CustomUser, top_almost_completed=TOP_ALMOST_COMPL
 		outstanding = count_outstanding_courses(req)
 		all_outstanding_reqs[cert_code] = outstanding
 		prereq_status_dict[cert_code] = _check_prereq_satisfied(req)
-		iw_status_dict[cert_code] = _check_independent_work_required(cert_code, ProgramTable.CERTIFICATE)
+		iw_status_dict[cert_code] = cert_iw_required.get(cert_code, False)
 		incomplete_subreqs_dict[cert_code] = _get_incomplete_subrequirements(req)
 
 	pairs = sorted(all_outstanding_reqs.items(), key=lambda item: item[1])

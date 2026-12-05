@@ -12,28 +12,21 @@
 
 'use client';
 
-import { type ComponentType, type FC } from 'react';
+import { type ComponentType, type FC, useEffect, useId, useRef, useState } from 'react';
 
 import { type User } from '@auth0/nextjs-auth0/types';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import {
-	majorScale,
-	Pane,
-	Text,
-	Position,
-	Popover,
-	Avatar,
-	TabNavigation,
-	Tab,
-} from 'evergreen-ui';
+import { Pane, Text, Position, Popover, Avatar, TabNavigation, Tab } from 'evergreen-ui';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 
 import { useSettingsModal } from '@/components/SettingsModal';
 import { useTutorialModal } from '@/components/Tutorial/Tutorial';
 import { ProfileCard } from '@/lib/hoagie-ui/ProfileCard';
 import { hoagiePlan } from '@/lib/hoagie-ui/Theme/themes';
 import { useFetchUserProfile } from '@/store/userSlice';
+
+import styles from './Nav.module.css';
 
 export type NavProps = {
 	// The name of the app for generating the `hoagie{name}` title.
@@ -56,6 +49,85 @@ export type NavProps = {
 };
 
 /**
+ * The links as a menu button, shown instead of the tab row on narrow windows (Nav.module.css)
+ * so the logo, help and avatar always fit
+ */
+const NavMenu: FC<{ tabs: Array<{ title: string; href: string }>; pathname: string }> = ({
+	tabs,
+	pathname,
+}) => {
+	const [open, setOpen] = useState(false);
+	const menuId = useId();
+	const rootRef = useRef<HTMLDivElement>(null);
+	const buttonRef = useRef<HTMLButtonElement>(null);
+
+	// Closes on Esc and on a click anywhere else. Esc puts focus back on the menu button: the
+	// focused link is removed with the list, and without this focus falls back to the top of
+	// the page, so a keyboard user would have to Tab through everything again
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				setOpen(false);
+				buttonRef.current?.focus();
+			}
+		};
+		const onPointerDown = (event: PointerEvent) => {
+			if (!rootRef.current?.contains(event.target as Node)) {
+				setOpen(false);
+			}
+		};
+		document.addEventListener('keydown', onKeyDown);
+		document.addEventListener('pointerdown', onPointerDown);
+		return () => {
+			document.removeEventListener('keydown', onKeyDown);
+			document.removeEventListener('pointerdown', onPointerDown);
+		};
+	}, [open]);
+
+	return (
+		<div ref={rootRef} className={styles.menu}>
+			<button
+				ref={buttonRef}
+				type='button'
+				className={styles.menuButton}
+				aria-label='Menu'
+				aria-expanded={open}
+				aria-controls={menuId}
+				onClick={() => setOpen((value) => !value)}
+			>
+				<svg width='22' height='22' viewBox='0 0 24 24' aria-hidden='true'>
+					<path
+						d='M4 7h16M4 12h16M4 17h16'
+						stroke='currentColor'
+						strokeWidth='2'
+						strokeLinecap='round'
+					/>
+				</svg>
+			</button>
+			{open && (
+				<ul id={menuId} className={styles.menuList}>
+					{tabs.map((tab) => (
+						<li key={tab.title}>
+							<Link
+								href={tab.href}
+								className={styles.menuLink}
+								aria-current={pathname === tab.href ? 'page' : undefined}
+								onClick={() => setOpen(false)}
+							>
+								{tab.title}
+							</Link>
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
+};
+
+/**
  * Nav is a navbar meant for internal navigations throughout
  * different Hoagie applications.
  */
@@ -69,7 +141,6 @@ export const Nav: FC<NavProps> = ({
 }) => {
 	const { openSettingsModal, settingsModal } = useSettingsModal();
 	const theme = hoagiePlan;
-	const router = useRouter();
 	const pathname = usePathname();
 	const { openTutorialModal, tutorialModal } = useTutorialModal();
 
@@ -82,11 +153,29 @@ export const Nav: FC<NavProps> = ({
 
 	return (
 		<Pane elevation={1}>
+			{/* First stop for the keyboard: jumps past the nav to the page's main content */}
+			<a
+				href='#main'
+				className={styles.skipLink}
+				onClick={(event) => {
+					const main = document.querySelector('main');
+					if (!main) {
+						return;
+					}
+					event.preventDefault();
+					if (!main.hasAttribute('tabindex')) {
+						main.setAttribute('tabindex', '-1');
+					}
+					main.focus();
+				}}
+			>
+				Skip to content
+			</a>
 			{HeaderComponent ? (
 				<HeaderComponent />
 			) : (
-				// inline style avoids CSS-in-JS timing — header strip was rendering 0px then growing to 20px, shifting the nav bar down
-				<div style={{ width: '100%', height: '20px', background: theme.title }} />
+				// inline style avoids CSS-in-JS timing — header strip was rendering 0px then growing to 6px, shifting the nav bar down
+				<div style={{ width: '100%', height: '6px', background: theme.title }} />
 			)}
 			{/* inline styles avoid CSS-in-JS timing CLS — these three layout panes were
 			    shifting as Evergreen injected their styles after first paint */}
@@ -95,34 +184,22 @@ export const Nav: FC<NavProps> = ({
 					display: 'flex',
 					justifyContent: 'center',
 					width: '100%',
-					height: '72px',
+					height: '52px',
 					background: 'white',
 				}}
 			>
-				<div
-					style={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						width: '100%',
-						height: '100%',
-						maxWidth: '1200px',
-						paddingLeft: '40px',
-						paddingRight: '40px',
-						fontSize: '18px',
-						boxSizing: 'border-box',
-					}}
-				>
-					<Link href='/'>
+				<div className={styles.row}>
+					<Link href='/' className={styles.logo} aria-label={`hoagie${name} home`}>
 						<Pane cursor='pointer' position='relative'>
 							{LogoComponent ? (
 								<LogoComponent />
 							) : (
 								<Pane>
-									<Text is='h2' display='inline-block' className='hoagie logo' color='gray900'>
+									{/* spans, not headings: each page's heading outline must start at its own h1 */}
+									<Text is='span' display='inline-block' className='hoagie logo' color='gray900'>
 										hoagie
 									</Text>
-									<Text is='h2' display='inline-block' className='hoagie logo' color='slate400'>
+									<Text is='span' display='inline-block' className='hoagie logo' color='slate400'>
 										{name}
 									</Text>
 									{beta && (
@@ -134,47 +211,60 @@ export const Nav: FC<NavProps> = ({
 							)}
 						</Pane>
 					</Link>
-					<div style={{ display: 'flex', alignItems: 'center' }}>
-						<TabNavigation>
-							{tabs.map((tab) => (
-								<Tab
-									appearance='secondary'
-									key={tab.title}
-									is='a'
-									id={tab.title}
-									isSelected={pathname === tab.href}
-									onSelect={() => router.push(tab.href)}
-								>
-									{tab.title}
-								</Tab>
-							))}
-						</TabNavigation>
-						<Pane
-							display='flex'
-							alignItems='center'
-							justifyContent='center'
-							marginLeft={majorScale(4)}
-							cursor='pointer'
+					<div className={styles.right}>
+						<div className={styles.tabs}>
+							<TabNavigation>
+								{tabs.map((tab) => (
+									// A real link (href): opens in a new tab, shows its address, and Next
+									// handles the navigation
+									<Tab
+										appearance='secondary'
+										key={tab.title}
+										is={Link}
+										href={tab.href}
+										id={tab.title}
+										isSelected={pathname === tab.href}
+									>
+										{tab.title}
+									</Tab>
+								))}
+							</TabNavigation>
+						</div>
+						<NavMenu tabs={tabs} pathname={pathname} />
+						<button
+							type='button'
+							className={styles.iconButton}
+							aria-label='Open tutorial'
+							title='Open tutorial'
 							onClick={() => openTutorialModal(tutorialType)}
 						>
-							<HelpOutlineIcon
-								fontSize='medium'
-								style={{ color: theme.colors.blue500 }}
-								titleAccess='Open Tutorial'
-							/>
-						</Pane>
+							<HelpOutlineIcon fontSize='medium' style={{ color: theme.colors.blue500 }} />
+						</button>
 						{user && (
 							<Popover
-								content={<ProfileCard user={user} onSettingsClick={openSettingsModal} />}
+								content={({ close }) => (
+									<ProfileCard
+										user={user}
+										onSettingsClick={() => {
+											// Close the menu so it is not left open behind the Settings dialog
+											close();
+											openSettingsModal();
+										}}
+									/>
+								)}
 								position={Position.BOTTOM}
+								// Focus moves into the menu (it renders at the end of the page)
+								bringFocusInside
+								statelessProps={{ 'aria-label': 'Account' }}
 							>
-								<Avatar
-									name={user.name}
-									style={{ cursor: 'pointer' }}
-									backgroundColor={theme.colors.slate150}
-									size={40}
-									marginLeft={majorScale(4)}
-								/>
+								<button type='button' className={styles.iconButton} aria-label='Account'>
+									<Avatar
+										name={user.name}
+										style={{ cursor: 'pointer' }}
+										backgroundColor={theme.colors.slate150}
+										size={40}
+									/>
+								</button>
 							</Popover>
 						)}
 						{tutorialModal}

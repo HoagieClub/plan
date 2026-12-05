@@ -5,6 +5,8 @@ import { CloudArrowUpIcon } from '@heroicons/react/24/outline';
 import { Button as JoyButton } from '@mui/joy';
 import { createPortal } from 'react-dom';
 
+import { uploadErrorMessage } from '@/utils/uploadError';
+
 import { LoadingComponent } from '../LoadingComponent';
 import { TutorialModal } from '../Modal';
 
@@ -14,7 +16,8 @@ import styles from './UploadModal.module.css';
 interface Upload {
 	isOpen: boolean;
 	onClose: () => void;
-	onSuccess: () => Promise<void>;
+	// `message` when some courses could not be matched (otherwise the default success text)
+	onSuccess: (message?: string) => Promise<void>;
 	onError: (error: string) => void;
 }
 
@@ -66,11 +69,18 @@ const Upload: React.FC<Upload> = ({ isOpen, onClose, onSuccess, onError }) => {
 			}
 
 			if (!response.ok) {
-				throw new Error(responseData.error || 'Upload failed');
+				throw new Error(uploadErrorMessage(responseData));
 			}
 
 			setSelectedFiles([]);
-			await onSuccess();
+			const missing = Array.isArray(responseData?.missing_courses)
+				? responseData.missing_courses.length
+				: 0;
+			await onSuccess(
+				missing > 0
+					? `Transcript uploaded. ${missing} course${missing === 1 ? '' : 's'} could not be matched.`
+					: undefined
+			);
 		} catch (error) {
 			console.error('Upload error:', error);
 			onError(error instanceof Error ? error.message : 'Upload failed');
@@ -111,7 +121,7 @@ const Upload: React.FC<Upload> = ({ isOpen, onClose, onSuccess, onError }) => {
 	};
 
 	const modalContent = (
-		<TutorialModal onClose={onClose}>
+		<TutorialModal label='Upload unofficial transcript' onClose={onClose}>
 			<div className={styles.modal}>
 				<div className={styles.header}>Upload Unofficial Transcript</div>
 
@@ -130,7 +140,17 @@ const Upload: React.FC<Upload> = ({ isOpen, onClose, onSuccess, onError }) => {
 							<span>or</span>
 						</div>
 						<label className={styles.fileInput}>
-							<input type='file' onChange={handleFileChange} accept='.pdf' multiple={false} />
+							<input
+								type='file'
+								onChange={handleFileChange}
+								accept='.pdf'
+								multiple={false}
+								// The dialog focuses this without scrolling, and the input is 1px: show the whole
+								// button with its focus ring when the drop zone scrolls on a short window
+								onFocus={(event) =>
+									event.currentTarget.parentElement?.scrollIntoView({ block: 'nearest' })
+								}
+							/>
 							Browse Files
 						</label>
 					</div>

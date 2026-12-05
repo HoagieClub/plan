@@ -1,0 +1,184 @@
+/* Nav bar layout. These rules live in a CSS module, not inline styles, because inline styles
+   cannot express the width breakpoints, :hover or :focus-visible used here. The strip and bar
+   heights stay inline in index.tsx on purpose: they must be right before Evergreen's runtime
+   CSS loads (app/layout.tsx reserves the same 58px). */
+/* The nav bar's inner row: logo on the left, links, help and avatar on the right. Full width
+   (no max-width): a 1200px cap centered the row, so on windows wider than 1200 CSS px (1440 and
+   up at 100%, or a smaller window zoomed out) the logo drifted toward the middle. */
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	width: 100%;
+	height: 100%;
+	padding: 0 40px;
+	font-size: 18px;
+	box-sizing: border-box;
+}
+
+/* The logo never shrinks or wraps (it was clipped once the links ran out of room) */
+.logo {
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+
+/* gap replaces Evergreen's marginLeft={majorScale(4)} (4 x 8px = 32px) on help and the avatar */
+.right {
+	display: flex;
+	align-items: center;
+	gap: 32px;
+	min-width: 0;
+}
+
+.tabs {
+	white-space: nowrap;
+}
+
+/* The page links in the app font (Evergreen's Tab sets its own Inter/system stack) */
+.tabs a,
+.tabs [role='tab'] {
+	font-family: inherit;
+}
+
+/* The current page's link: app blue on the light-blue fill, 5.8:1 (Evergreen's #3366ff was 4.1:1) */
+.tabs [aria-selected='true'],
+.tabs [aria-current='page'] {
+	color: #2952cc !important;
+}
+
+/* Keyboard focus on the page links (Evergreen's tab removes the outline) */
+.tabs a:focus-visible,
+.tabs [role='tab']:focus-visible {
+	outline: 2px solid #2952cc !important;
+	outline-offset: 2px;
+}
+
+/* The menu button is rendered at every width; it is hidden here and shown only by the
+   max-width: 859px query below, which hides .tabs in the same step. Change them together. */
+.menu {
+	position: relative;
+	display: none;
+}
+
+.menuButton {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 8px;
+	color: #1f2937;
+}
+
+.menuButton:hover {
+	background: #f3f4f6;
+}
+
+.menuButton:focus-visible {
+	outline: 2px solid #2952cc;
+	outline-offset: 2px;
+}
+
+.menuList {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	z-index: 60;
+	min-width: 220px;
+	margin: 0;
+	padding: 6px;
+	list-style: none;
+	border: 1px solid #e5e7eb;
+	border-radius: 10px;
+	background: white;
+	box-shadow: 0 8px 24px rgb(15 23 42 / 0.12);
+}
+
+.menuLink {
+	display: block;
+	padding: 10px 12px;
+	border-radius: 6px;
+	font-size: 14px;
+	color: #1f2937;
+	text-decoration: none;
+}
+
+.menuLink:hover {
+	background: #f3f4f6;
+}
+
+/* Visible keyboard focus (the hover fill alone was too faint) */
+.menuLink:focus-visible {
+	background: #f3f4f6;
+	outline: 2px solid #2952cc;
+	outline-offset: -2px;
+}
+
+.menuLink[aria-current='page'] {
+	background: #ebf0ff;
+	color: #2952cc;
+	font-weight: 600;
+}
+
+.iconButton {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	border-radius: 50%;
+}
+
+.iconButton:focus-visible {
+	outline: 2px solid #2952cc;
+	outline-offset: 2px;
+}
+
+/* Tighter below 1000px; below 860px the links move into a menu button */
+@media (max-width: 999px) {
+	.row {
+		padding: 0 16px;
+	}
+
+	.right {
+		gap: 16px;
+	}
+}
+
+/* The tabs/menu swap. Keep it paired with .menu above; raise this width if tabs are added and
+   the row overflows before it */
+@media (max-width: 859px) {
+	.tabs {
+		display: none;
+	}
+
+	.menu {
+		display: block;
+	}
+}
+
+/* "Skip to content": hidden until it has keyboard focus, then a small card at the top left.
+   Parked off-screen with transform, not display: none, because a display: none element cannot
+   take focus. (Tailwind does not scan lib/, so this lives here) */
+.skipLink {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	z-index: 1000;
+	padding: 8px 12px;
+	border-radius: 6px;
+	background: #ffffff;
+	color: #0f172a;
+	font-size: 14px;
+	font-weight: 600;
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+	outline: 2px solid #2563eb;
+	transform: translateY(-200%);
+}
+
+.skipLink:focus {
+	transform: none;
+}

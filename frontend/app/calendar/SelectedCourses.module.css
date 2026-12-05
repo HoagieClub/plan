@@ -1,78 +1,292 @@
 .container {
+	/* Positioned, so the rows' screen-reader text (.sr-only, absolute) is contained and
+	   clipped here; otherwise it sat at the page level and made the whole page scroll */
+	position: relative;
 	display: flex;
+	flex: 0 0 auto;
 	flex-direction: column;
 	box-sizing: border-box;
-	margin: 1vh 0.5vw;
+	min-height: 0;
+	margin: 0;
+	overflow: hidden;
 	border-radius: 8px;
 	background-color: #ffffff;
 	border: 1px solid #e2e8f0;
 	font-size: 1em;
-	width: 24vw;
-	min-width: 270px;
-	height: calc(100vh - 55vh - 36px);
 }
 
 .header {
 	display: flex;
-	padding: 1rem;
+	flex-shrink: 0;
 	align-items: center;
 	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.35rem 0.4rem 0.35rem 0.75rem;
 	background-color: #f1f5f9;
-	border-top-left-radius: 6px;
-	border-top-right-radius: 6px;
 	border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 
 	h3 {
 		margin: 0;
-		font-size: 1.125rem;
+		font-size: 15px;
 		font-weight: 600;
 		color: #1f2937;
+		white-space: nowrap;
 	}
 }
 
+.title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.count {
+	min-width: 1.5rem;
+	padding: 0 0.45rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.5rem;
+	text-align: center;
+	color: #334155;
+	background-color: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 999px;
+}
+
+.empty {
+	margin: 0;
+	padding: 0.5rem 0.75rem;
+	font-size: 0.8rem;
+	color: #57534e;
+}
+
+/* Rows are 52px (46px bar + 6px spacing); the height is set inline (rows by default, or
+   the divider's height). */
 .content {
-	flex: 1;
+	min-height: 0;
+	margin: 0;
+	padding: 2px 0.4rem;
+	overflow-y: auto;
+	list-style: none;
 }
 
 .item {
+	padding: 3px 0;
+	border-radius: 10px;
+}
+
+.itemHighlighted {
+	background-color: #f1f5f9;
+}
+
+/* The grid card in miniature: same color levels as its blocks (getCourseLook), 8px radius,
+   resting shadow. Text color comes inline */
+.bar {
 	display: flex;
+	box-sizing: border-box;
 	align-items: center;
 	justify-content: space-between;
-	padding: 1rem;
-	border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+	gap: 0.5rem;
+	min-height: 46px;
+	/* No right padding: the remove segment runs to the edge */
+	padding: 6px 0 6px 12px;
+	overflow: hidden;
+	border-radius: 8px;
+	/* Soft outline in a darker shade of the course color, then the resting shadow */
+	box-shadow:
+		inset 0 0 0 1px var(--course-border, transparent),
+		0 2px 4px rgba(0, 0, 0, 0.1),
+		0 4px 12px rgba(0, 0, 0, 0.1);
+	/* Ink comes inline with the level */
+	color: inherit;
+	/* Course colors switch at once (a --course-c1/c2 transition stuck in Chromium, see Calendar.scss); text color fades */
+	transition: color 120ms ease;
+}
 
-	&:last-child {
-		border-bottom: none;
+.barText {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+/* The name area: opens the course details (as on the search cards) */
+.detailsArea {
+	flex: 1;
+	min-width: 0;
+}
+
+.detailsButton {
+	width: 100%;
+	padding: 0;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	background: none;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.detailsButton:focus-visible {
+	outline: 2px solid #093e70;
+	outline-offset: 2px;
+	/* White between the button and the navy ring, so it shows on the course color */
+	box-shadow: 0 0 0 2px #ffffff;
+}
+
+.barCode {
+	overflow: hidden;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 18px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.barSections {
+	margin-left: 0.5em;
+	font-size: 11px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.barTitle {
+	overflow: hidden;
+	font-size: 11px;
+	font-weight: 400;
+	line-height: 15px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* Remove segment: bar color at rest; dark red with a white trash icon on hover/press. Focus: inset navy ring */
+.removeButton {
+	display: flex;
+	flex-shrink: 0;
+	align-self: stretch;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	/* Cancel the bar's vertical padding so the segment is the full bar height */
+	margin: -6px 0 -6px auto;
+	padding: 0;
+	color: inherit;
+	background-color: transparent;
+	border: none;
+	border-radius: 0 8px 8px 0;
+	position: relative;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
+
+	/* Two-tone ring (navy outside, white inside): visible on every course color */
+	&::after {
+		position: absolute;
+		inset: 5px;
+		border: 2px solid #093e70;
+		box-shadow: inset 0 0 0 2px #ffffff;
+		border-radius: 4px;
+		content: '';
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	&:hover,
+	&:active {
+		background-color: #991b1b;
+		color: #ffffff;
+	}
+
+	&:active {
+		background-color: #7f1d1d;
+	}
+
+	.removeTrash {
+		display: none;
+	}
+
+	&:hover .removeX,
+	&:active .removeX {
+		display: none;
+	}
+
+	&:hover .removeTrash,
+	&:active .removeTrash {
+		display: block;
+	}
+
+	&:focus-visible {
+		outline: none;
+	}
+
+	&:focus-visible::after {
+		opacity: 1;
 	}
 }
 
-.textContainer {
-	flex: 1;
-	font-size: 0.875rem;
-	color: #1f2937;
+/* Divider (adapted from PR #501 by Hannah Choi) */
+.divider {
+	position: relative;
+	flex-shrink: 0;
+	height: 12px;
+	/* Overlap the sidebar's 12px gaps so the boxes stay as far apart as before */
+	margin: -12px 0;
+	cursor: row-resize;
+	touch-action: none;
+	user-select: none;
+	border-radius: 6px;
+	/* Above the boxes it overlaps, so its 24px hit area (::after) reaches the pointer */
+	z-index: 1;
 }
 
-.actions {
-	margin-left: 1rem;
+/* A transparent 24px-tall hit area (WCAG 2.5.8): 6px into the boxes above and below */
+.divider::after {
+	position: absolute;
+	top: 50%;
+	right: 0;
+	left: 0;
+	height: 24px;
+	transform: translateY(-50%);
+	content: '';
+}
 
-	button {
-		padding: 0.25rem 0.5rem;
-		font-size: 0.75rem;
-		font-weight: 500;
-		color: #dc2626;
-		background-color: #edeff5;
-		border: none;
-		border-radius: 0.25rem;
-		cursor: pointer;
-		transition: background-color 0.2s;
+.divider::before {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 36px;
+	height: 4px;
+	transform: translate(-50%, -50%);
+	border-radius: 999px;
+	/* 3:1 or more on the page background (the old #cbd5e1 was about 1.3:1) */
+	background-color: #64748b;
+	content: '';
+	transition: background-color 0.15s ease;
+}
 
-		&:hover {
-			background-color: #fca5a5;
-		}
+.divider:hover::before,
+.divider:active::before {
+	background-color: #334155;
+}
 
-		&:focus {
-			outline: none;
-			box-shadow: 0 0 0 3px rgba(252, 165, 165, 0.5);
-		}
+.divider:focus-visible {
+	outline: 2px solid #093e70;
+	outline-offset: -2px;
+}
+
+.divider:focus-visible::before {
+	background-color: #093e70;
+}
+
+/* Unpicked (striped) bars use the same text weights as picked ones: the ink passes 4.5:1 on
+   both stripe parts, so no bolder weight or shadow is needed */
+
+@media (prefers-reduced-motion: reduce) {
+	.bar,
+	.removeButton,
+	.divider::before {
+		transition: none;
 	}
 }

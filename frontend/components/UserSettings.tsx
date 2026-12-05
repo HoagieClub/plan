@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState, type FC } from 'react';
+import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 
 import {
 	Autocomplete,
+	type AutocompleteRenderGetTagProps,
 	AutocompleteOption,
+	Chip,
+	ChipDelete,
 	FormLabel,
 	Input,
 	Button as JoyButton,
@@ -17,6 +20,24 @@ import type { MajorMinorType, ProfileProps } from '@/types';
 import { CERTIFICATE_OPTIONS, MAJOR_OPTIONS, MINOR_OPTIONS } from '@/utils/programs';
 
 import { isOptionEqual, smartSearch } from './MajorMinorSearch';
+
+// Joy's default chips, with a name on each delete button ("Remove COS"); the default had none
+function renderNamedTags(tags: MajorMinorType[], getTagProps: AutocompleteRenderGetTagProps) {
+	return tags.map((item, index) => {
+		const { key, ...tagProps } = getTagProps({ index });
+		return (
+			<Chip
+				key={key}
+				variant='soft'
+				color='neutral'
+				sx={{ minWidth: 0 }}
+				endDecorator={<ChipDelete {...tagProps} aria-label={`Remove ${item.code}`} />}
+			>
+				{item.code}
+			</Chip>
+		);
+	});
+}
 
 function generateClassYears() {
 	const currentYear = new Date().getFullYear();
@@ -33,6 +54,8 @@ function generateClassYears() {
 // TODO: Should probably id these corresponding to the ids in the database
 const undeclared = { code: 'Undeclared', name: 'Undeclared' };
 const defaultClassYear = new Date().getFullYear();
+// CustomUser.first_name / last_name max_length
+const NAME_MAX_LENGTH = 100;
 
 export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => {
 	const updateProfile = useUserSlice((state) => state.updateProfile);
@@ -47,6 +70,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 	const [minors, setMinors] = useState<MajorMinorType[]>(profile.minors || []);
 	const [certificates, setCertificates] = useState<MajorMinorType[]>(profile.certificates || []);
 	const [openSnackbar, setOpenSnackbar] = useState(false);
+	const [openSaveErrorSnackbar, setOpenSaveErrorSnackbar] = useState(false);
+	const saving = useRef(false);
 	// const [timeFormat24h, setTimeFormat24h] = useState<boolean>(profile.timeFormat24h);
 	// const [themeDarkMode, setThemeDarkMode] = useState<boolean>(profile.themeDarkMode);
 
@@ -77,6 +102,11 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 	};
 
 	const handleSave = useCallback(async () => {
+		// One save at a time: a second click (or Enter) while it is in flight is ignored
+		if (saving.current) {
+			return;
+		}
+		saving.current = true;
 		const oldProfile = useUserSlice.getState().profile;
 		const profile = {
 			...oldProfile,
@@ -85,7 +115,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 			major: major ?? undeclared,
 			minors: minors,
 			certificates: certificates,
-			classYear: classYear,
+			// A cleared box keeps the saved class year: the dashboard's semester names come from it
+			classYear: classYear ?? oldProfile.classYear,
 		};
 
 		try {
@@ -95,7 +126,11 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 			onSave(profile);
 			await updateRequirements();
 		} catch (error) {
+			// Keep the dialog open with the user's edits so they can retry.
 			console.error('Error updating profile:', error);
+			setOpenSaveErrorSnackbar(true);
+		} finally {
+			saving.current = false;
 		}
 	}, [
 		updateProfile,
@@ -140,6 +175,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 						variant='soft'
 						autoComplete='off'
 						value={firstName}
+						// The account stores at most 100 characters
+						slotProps={{ input: { maxLength: NAME_MAX_LENGTH } }}
 						onChange={(event) => {
 							event.stopPropagation();
 							setFirstName(event.target.value);
@@ -153,6 +190,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 						variant='soft'
 						autoComplete='off'
 						value={lastName}
+						// The account stores at most 100 characters
+						slotProps={{ input: { maxLength: NAME_MAX_LENGTH } }}
 						onChange={(event) => {
 							event.stopPropagation();
 							setLastName(event.target.value);
@@ -214,6 +253,7 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 							handleMinorsChange(event, newMinors);
 						}}
 						getOptionLabel={(option: MajorMinorType) => option.code}
+						renderTags={renderNamedTags}
 						renderOption={(props, option) => {
 							// Determine if current minor 'option' is already selected by the user.
 							const isAlreadySelected = minors.some((minor) => minor.code === option.code);
@@ -261,6 +301,7 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 							handleCertificatesChange(event, newCertificates);
 						}}
 						getOptionLabel={(option: MajorMinorType) => option.code}
+						renderTags={renderNamedTags}
 						renderOption={(props, option) => {
 							// Determine if current certificate 'option' is already selected by the user.
 							const isAlreadySelected = certificates.some(
@@ -306,6 +347,15 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 						You can only minor in two programs and plan up to three.
 					</div>
 				</Snackbar>
+				<Snackbar
+					open={openSaveErrorSnackbar}
+					color='danger'
+					variant='soft'
+					onClose={() => setOpenSaveErrorSnackbar(false)}
+					autoHideDuration={6000}
+				>
+					<div className='text-center'>Your changes could not be saved. Please try again.</div>
+				</Snackbar>
 				{/* <div>
             <FormLabel>Certificate(s)</FormLabel>
             <Autocomplete
@@ -340,7 +390,8 @@ export const UserSettings: FC<ProfileProps> = ({ profile, onClose, onSave }) => 
 								disablePortal: true,
 							},
 						}}
-						value={classYear}
+						// null when cleared: undefined would switch the Autocomplete to uncontrolled (MUI warning)
+						value={classYear ?? null}
 						isOptionEqualToValue={(option, value) => value === undefined || option === value}
 						onChange={(event, newClassYear: number | undefined) => {
 							event.stopPropagation();

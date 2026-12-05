@@ -10,6 +10,9 @@ from hoagieplan.serializers import CourseSerializer
 
 UNDECLARED = {"code": "Undeclared", "name": "Undeclared"}
 VALID_CLASS_YEAR_RANGE = range(2023, 2100)
+CLASS_YEAR_ERROR = {
+	"error": f"Class year must be between {VALID_CLASS_YEAR_RANGE.start} and {VALID_CLASS_YEAR_RANGE.stop - 1}"
+}
 
 
 @api_view(["GET"])
@@ -40,11 +43,17 @@ def get_user_courses(request):
 			Course.objects.filter(usercourses__user=request.user)
 			.select_related("department")
 			.annotate(semester=F("usercourses__semester"))
-			.order_by("usercourses__semester")
+			# Then by when each was planned, so the chips in a semester keep their order on reload
+			.order_by("usercourses__semester", "usercourses__id")
 		)
 
 		user_course_dict = {sem: [] for sem in range(1, 9)}
 		for course in all_courses:
+			# A semester outside 1-8 (saved before update_courses checked it) has no box; it must
+			# not fail the whole list, which turns every change off on the dashboard
+			if course.semester not in user_course_dict:
+				logger.warning("Planned course %s has semester %s outside 1-8; skipped", course.id, course.semester)
+				continue
 			serialized = CourseSerializer(course).data
 			user_course_dict[course.semester].append(serialized)
 
@@ -55,6 +64,43 @@ def get_user_courses(request):
 		return JsonResponse({"error": "Internal Server Error"}, status=500)
 
 
+NAME_MAX_LENGTH = 100  # CustomUser.first_name / last_name
+
+
+def _program_list_problem(value, field):
+	if not isinstance(value, list) or not all(
+		isinstance(item, dict) and isinstance(item.get("code"), str) for item in value
+	):
+		return f"{field} must be a list of objects with a code"
+	return None
+
+
+def profile_update_problem(data):
+	"""Why ``data`` cannot update a profile, or None.
+
+	A wrong shape used to raise (500) or, for minors and certificates given as strings, silently
+	clear them.
+	"""
+	if not isinstance(data, dict):
+		return "Expected a JSON object"
+	for field in ("firstName", "lastName"):
+		value = data.get(field)
+		if value is None:
+			continue
+		if not isinstance(value, str) or "\x00" in value:
+			return f"{field} must be text"
+		if len(value) > NAME_MAX_LENGTH:
+			return f"{field} must be at most {NAME_MAX_LENGTH} characters"
+	if "major" in data and (not isinstance(data["major"], dict) or not isinstance(data["major"].get("code", ""), str)):
+		return "major must be an object with a code"
+	for field in ("minors", "certificates"):
+		if field in data:
+			problem = _program_list_problem(data[field], field)
+			if problem:
+				return problem
+	return None
+
+
 @api_view(["POST"])
 def update_profile(request):
 	"""Update user profile information."""
@@ -62,6 +108,9 @@ def update_profile(request):
 		data = oj.loads(request.body)
 	except oj.JSONDecodeError:
 		return JsonResponse({"error": "Invalid JSON"}, status=400)
+	problem = profile_update_problem(data)
+	if problem:
+		return JsonResponse({"error": problem}, status=400)
 
 	try:
 		with transaction.atomic():
@@ -71,7 +120,14 @@ def update_profile(request):
 			user_inst.username = request.user.net_id
 			user_inst.first_name = data.get("firstName", user_inst.first_name)
 			user_inst.last_name = data.get("lastName", user_inst.last_name)
-			user_inst.class_year = data.get("classYear", user_inst.class_year)
+			# Planned courses are stored as semesters 1-8 counted from the class year, so only a
+			# real class year may replace it: null or missing keeps it, anything else is a 400
+			# (True and False are ints but outside the range)
+			class_year = data.get("classYear")
+			if class_year is not None:
+				if not isinstance(class_year, int) or class_year not in VALID_CLASS_YEAR_RANGE:
+					return JsonResponse(CLASS_YEAR_ERROR, status=400)
+				user_inst.class_year = class_year
 
 			# Update major
 			major_code = data.get("major", {}).get("code", UNDECLARED["code"])
@@ -105,12 +161,7 @@ def update_class_year(request):
 	try:
 		class_year = int(request.body)
 		if class_year not in VALID_CLASS_YEAR_RANGE:
-			return JsonResponse(
-				{
-					"error": f"Class year must be between {VALID_CLASS_YEAR_RANGE.start} and {VALID_CLASS_YEAR_RANGE.stop - 1}"
-				},
-				status=400,
-			)
+			return JsonResponse(CLASS_YEAR_ERROR, status=400)
 
 		user_inst = request.user
 		user_inst.class_year = class_year

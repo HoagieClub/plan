@@ -1,6 +1,5 @@
-import re
 from enum import Enum
-from typing import List, Set
+from typing import List
 
 from django.db import transaction
 from django.db.models.query import Prefetch
@@ -8,6 +7,8 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from hoagieplan.logger import logger
+from hoagieplan.api.calendar.conflicts import CANCELLED_STATUS
 from hoagieplan.api.model_getters import (
 	get_calendar,
 	get_course,
@@ -24,7 +25,21 @@ DAYS_TO_START_COLUMN_INDEX = {
 	"F": 5,  # Friday
 }
 
-EXCEPTIONS_FOR_NEEDS_CHOICE = ["Seminar", "Lecture"]
+
+def types_with_choice(sections) -> set[str]:
+	"""Class types of one course's sections that have a choice (frontend typesWithChoice).
+
+	A type has a choice when two or more distinct sections are not cancelled and have a
+	scheduled meeting (days set); sections that are cancelled or only TBA are no option.
+	Each section needs ``unique_class_meetings`` (prefetched).
+	"""
+	options: dict[str, set[str]] = {}
+	for section in sections:
+		if CANCELLED_STATUS.match((section.status or "").strip()):
+			continue
+		if any((meeting.days or "").strip() for meeting in section.unique_class_meetings):
+			options.setdefault(section.class_type, set()).add(section.class_section)
+	return {class_type for class_type, codes in options.items() if len(codes) >= 2}
 
 
 class CalendarEventPostAction(Enum):
@@ -39,8 +54,10 @@ class CalendarEventView(APIView):
 		try:
 			term_id = get_term(term).id
 			calendar = get_calendar(user_inst, calendar_name, term_id)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			# Details go to the server log only, never to the client
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		queryset = (
 			CalendarEvent.objects.filter(calendar_configuration=calendar)
@@ -79,47 +96,22 @@ class CalendarEventView(APIView):
 			term_id: int = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		sections = self._get_unique_class_meetings(term_id, course.id)
 		if not sections:
 			return Response({"error": "No sections found"}, status=status.HTTP_404_NOT_FOUND)
 
-		unique_sections: Set[Section] = set(section.class_section for section in sections)
-		unique_count = len(unique_sections)
-
-		# Identifying lectures
-		lecture_sections = [
-			section
-			for section in sections
-			if section.class_type == "Lecture" and re.match(r"^L0\d+", section.class_section)
-		]
-
-		# Computing the number of unique lectures
-		unique_lecture_numbers = set()
-		for section in lecture_sections:
-			match = re.match(r"^L0(\d+)", section.class_section)
-			if match:
-				unique_lecture_numbers.add(match.group(1))
-
-		# Identifying seminars
-		seminar_sections = [
-			section
-			for section in sections
-			if section.class_type == "Seminar" and re.match(r"^S0\d+", section.class_section)
-		]
-
-		# Computing the number of unique seminars
-		unique_seminar_numbers = set()
-		for section in seminar_sections:
-			match = re.match(r"^S0(\d+)", section.class_section)
-			if match:
-				unique_seminar_numbers.add(match.group(1))
+		choice_types = types_with_choice(sections)
 
 		# Creating the CalendarEvent objects
 		calendar_events_to_create: List[CalendarEvent] = []
 		for section in sections:
+			# A cancelled section will not meet: no row, so it never shows or blocks time as committed
+			if CANCELLED_STATUS.match((section.status or "").strip()):
+				continue
 			for class_meeting in section.unique_class_meetings:
 				start_column_indices = self._get_start_column_index_for_days(class_meeting.days)
 				for start_column_index in start_column_indices:
@@ -132,11 +124,7 @@ class CalendarEventView(APIView):
 							end_time=class_meeting.end_time,
 							start_column_index=start_column_index,
 							is_active=True,
-							needs_choice=(
-								(section.class_type not in EXCEPTIONS_FOR_NEEDS_CHOICE and unique_count > 1)
-								or (len(unique_lecture_numbers) > 1 and section.class_type == "Lecture")
-								or (len(unique_seminar_numbers) > 1 and section.class_type == "Seminar")
-							),
+							needs_choice=section.class_type in choice_types,
 							is_chosen=False,
 						)
 					)
@@ -214,11 +202,16 @@ class CalendarEventView(APIView):
 				)
 			)
 
-		CalendarEvent.objects.bulk_create(calendar_events_to_create)
+		# An Undo pressed twice, or for rows that still exist, must not hit the unique constraint
+		# (a 500); with ignore_conflicts the new ids aren't returned, so the answer is every row
+		# of these courses in this calendar
+		CalendarEvent.objects.bulk_create(calendar_events_to_create, ignore_conflicts=True)
 
-		created_ids = [e.id for e in calendar_events_to_create]
 		created_events = (
-			CalendarEvent.objects.filter(id__in=created_ids)
+			CalendarEvent.objects.filter(
+				calendar_configuration=calendar_configuration,
+				course__guid__in=list(courses_by_guid),
+			)
 			.select_related(
 				"calendar_configuration",
 				"course__department",
@@ -242,8 +235,9 @@ class CalendarEventView(APIView):
 			term_id = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
 			course = get_course(guid)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		try:
 			events_to_delete = CalendarEvent.objects.filter(
@@ -252,8 +246,9 @@ class CalendarEventView(APIView):
 			)
 			deleted_count, _ = events_to_delete.delete()
 			return Response({"detail": f"Deleted {deleted_count} events."}, status=status.HTTP_200_OK)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 	def put(self, request, calendar_name: str, term: int) -> Response:
 		"""Inverts a calendar event (Activates an inactive event or deactivates an active event)."""
@@ -261,13 +256,18 @@ class CalendarEventView(APIView):
 
 		# class_section are L01, C01, P01, etc.
 		class_section: str = request.data.get("classSection")
+		# The state the client wants (true: pick this section, false: unpick). Setting it, not
+		# toggling, keeps two tabs or devices from inverting each other's picks; without it
+		# (older clients) the section toggles as before
+		wanted = request.data.get("chosen")
 		user_inst = request.user
 
 		try:
 			term_id = get_term(term).id
 			calendar_configuration = get_calendar(user_inst, calendar_name, term_id)
-		except Exception as e:
-			return Response({"detail": str(e)}, status=status.HTTP_404_NOT_FOUND)
+		except Exception:
+			logger.exception("Calendar event lookup failed")
+			return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
 		# Fetch all events for this course in one query, avoiding separate Course and Section lookups
 		events_for_course = list(
@@ -306,6 +306,20 @@ class CalendarEventView(APIView):
 		is_active_single = len(active_sections) <= sections_per_grouping
 
 		events_to_update: List[CalendarEvent] = []
+		if isinstance(wanted, bool):
+			with transaction.atomic():
+				for section in events_for_course:
+					if section.section.class_type != clicked_event.section.class_type:
+						continue
+					is_clicked = section.section.id == clicked_event.section.id
+					# Picked: only this section stays, chosen. Unpicked: every option shows again.
+					section.is_active = is_clicked if wanted else True
+					section.is_chosen = is_clicked and wanted
+					events_to_update.append(section)
+				if events_to_update:
+					CalendarEvent.objects.bulk_update(events_to_update, ["is_active", "is_chosen"])
+			return Response({"detail": "Updated events."}, status=status.HTTP_200_OK)
+
 		with transaction.atomic():
 			for section in events_for_course:
 				# Section that was clicked

@@ -1,4 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
+import React, {
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+	type CSSProperties,
+	type FC,
+	type ReactNode,
+} from 'react';
 
 import { Tooltip } from '@mui/joy';
 import { CircularProgress, Rating } from '@mui/material';
@@ -9,12 +18,14 @@ import { ReviewMenu } from '@/components/ReviewMenu';
 import { CourseDetailSection } from '@/components/ui/CourseDetailSection';
 import { CourseSetup } from '@/components/ui/CourseSetup';
 import { ExternalLink } from '@/components/ui/ExternalLink';
+import { GradingBreakdown } from '@/components/ui/GradingBreakdown';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import SemesterTag, { SemesterType } from '@/components/ui/SemesterTag';
 import { getAuditColor, getAuditTag } from '@/utils/auditTag';
-import { getDepartmentGradient } from '@/utils/departmentColors';
+import { getCourseLook, getLiftGradient, preferredSlot } from '@/utils/courseColors';
 import { distributionAreasInverse } from '@/utils/distributionAreas';
 import { getDistributionColors } from '@/utils/distributionColors';
+import { pickGradingTermIndex } from '@/utils/gradingFallback';
 import { getPdfColor, getPdfTag } from '@/utils/pdfTag';
 import { getRatingBackground } from '@/utils/ratingColors';
 
@@ -25,6 +36,13 @@ interface InfoComponentPopOverProps {
 	// display string listing every crosslisting, e.g. "COM 476 / LAS 376").
 	dept?: string;
 	coursenum?: string;
+	// Stable registrar course id. When given, the backend looks the course up by
+	// it instead of by the `value` text, which can match a different course.
+	courseId?: string;
+	// Palette slot of the course's color where the caller knows it (the calendar: the slot
+	// on that calendar). Without one (the dashboard) the header takes the course's Lift
+	// gradient, like the dashboard chips.
+	colorSlot?: number;
 }
 
 interface CourseSetupItem {
@@ -47,20 +65,49 @@ interface TermEntry {
 	grading: GradingItem[];
 }
 
+// A term's name for screen readers: "Spring 2026, Gillat Kol, Pedro Paredes, rating 4.08"
+// (the visible tag, names and pill would otherwise run together)
+const termName = (term: TermEntry) =>
+	[
+		term.label,
+		term.instructors.join(', '),
+		term.quality_of_course != null ? `rating ${term.quality_of_course.toFixed(2)}` : 'no rating',
+	]
+		.filter(Boolean)
+		.join(', ');
+
 interface CourseDetails {
 	[key: string]: string | number | boolean | null | undefined | CourseSetupItem[] | TermEntry[];
 }
 
 const PANEL_WIDTH = 560;
 
+// The site header: 6px color strip + 52px nav bar (app/layout.tsx); the popover stays below it
+const NAV_BOTTOM_PX = 58;
+
 export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 	value,
 	children,
 	dept: deptProp,
 	coursenum: coursenumProp,
+	courseId,
+	colorSlot,
 }) => {
 	const dept = deptProp ?? value.split(' ')[0];
 	const coursenum = coursenumProp ?? value.split(' ')[1];
+	// Header chip in the same colors as the card or chip that opened it: the calendar's
+	// per-course palette, or (dashboard) the chip's Lift gradient with white text
+	const headerLook: CSSProperties =
+		colorSlot === undefined
+			? {
+					backgroundImage: getLiftGradient(preferredSlot(`${dept} ${coursenum}`)),
+					color: 'white',
+					boxShadow: '0 0 0 1px rgba(63,63,68,0.05), 0 1px 3px 0 rgba(34,33,81,0.15)',
+				}
+			: {
+					...getCourseLook(colorSlot, { level: 4, angle: 180 }),
+					boxShadow: 'inset 0 0 0 1px var(--course-border), 0 1px 3px 0 rgba(34,33,81,0.15)',
+				};
 
 	const [showPopover, setShowPopover] = useState(false);
 	const [isVisible, setIsVisible] = useState(false);
@@ -91,9 +138,16 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		setSelectedTermIdx(idx === -1 ? 0 : idx);
 	}, [terms]);
 	const [showTermDropdown, setShowTermDropdown] = useState(false);
+	// The term row's toggle, where focus goes when Escape closes the list or a term is chosen
+	const termToggleRef = useRef<HTMLDivElement>(null);
+	const termListId = useId();
 
 	const instanceId = useRef(Math.random());
 	const triggerRef = useRef<HTMLDivElement | null>(null);
+	const panelRef = useRef<HTMLDivElement | null>(null);
+	// The focusable control inside the trigger (a button), which carries aria-expanded
+	const triggerControl = () =>
+		triggerRef.current?.querySelector<HTMLElement>('button, [href], [tabindex="0"]') ?? null;
 	const popoverScrollRef = useRef<HTMLDivElement>(null);
 
 	const distShort = String(courseDetails?.['Distribution Area'] ?? '')
@@ -116,7 +170,11 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 
 	// Description is course-level; grading breakdown is per-term.
 	const selectedDescription = courseDetails?.['Description'];
-	const selectedGrading: GradingItem[] = selectedTerm?.grading ?? [];
+	// If the selected term has no grading rows, show the nearest term that does and say so.
+	const gradingTerm: TermEntry | undefined = terms[pickGradingTermIndex(terms, selectedTermIdx)];
+	const selectedGrading: GradingItem[] = gradingTerm?.grading ?? [];
+	const gradingFromOtherTerm =
+		gradingTerm && gradingTerm !== selectedTerm ? gradingTerm.label : null;
 
 	// Per-term student feedback (stars)
 	const selectedQuality = selectedTerm?.quality_of_course ?? null;
@@ -191,8 +249,10 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		}
 
 		const idealTop = rect.top + rect.height / 2 - estimatedHeight / 2;
+		// Never over the site header: at least a gap below the nav (its max height then shrinks)
+		const minTop = NAV_BOTTOM_PX + gap;
 		const top = Math.max(
-			viewportPadding,
+			minTop,
 			Math.min(idealTop, window.innerHeight - viewportPadding - estimatedHeight)
 		);
 
@@ -220,7 +280,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		setSelectedTermIdx(0);
 		didAutoSelectTerm.current = false;
 		setShowTermDropdown(false);
-	}, [value]);
+	}, [value, courseId]);
 
 	useEffect(() => {
 		if (!courseDetails) {
@@ -239,6 +299,9 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		const fetchCourseDetails = async () => {
 			try {
 				const params = new URLSearchParams({ crosslistings: value });
+				if (courseId) {
+					params.append('course_id', courseId);
+				}
 				const response = await fetch(`/api/hoagie/course/details?${params}`, {
 					signal: controller.signal,
 				});
@@ -264,7 +327,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		return () => {
 			controller.abort();
 		};
-	}, [courseDetails, fetchError, showPopover, value]);
+	}, [courseDetails, courseId, fetchError, showPopover, value]);
 
 	useEffect(() => {
 		const onOtherPopoverOpen = (e: Event) => {
@@ -286,13 +349,15 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 			setIsVisible(false);
 			setTimeout(() => {
 				setShowPopover(false);
-				triggerRef.current?.focus();
+				// Back to the control that opened it (the wrapper only if it holds none)
+				(triggerControl() ?? triggerRef.current)?.focus();
 			}, 150);
 		};
 		const onWindowChange = () => updatePopoverPosition();
 		const onOutsideClick = () => closePopover();
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') {
+			// An Escape already handled inside (it closed the term list) leaves the popover open
+			if (e.key === 'Escape' && !e.defaultPrevented) {
 				closePopover();
 			}
 		};
@@ -309,10 +374,26 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 		};
 	}, [showPopover]);
 
+	// The trigger says whether the details are open; once open, focus moves into them (Esc and
+	// a click outside close them and return focus to the trigger)
+	useEffect(() => {
+		const control = triggerControl();
+		control?.setAttribute('aria-haspopup', 'dialog');
+		control?.setAttribute('aria-expanded', String(showPopover));
+		if (showPopover) {
+			requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
+		}
+	}, [showPopover]);
+
 	const popoverContent = showPopover ? (
 		<div
+			ref={panelRef}
+			role='dialog'
+			aria-label={`Details for ${value}`}
+			tabIndex={-1}
 			onClick={(e) => e.stopPropagation()}
 			style={{
+				outline: 'none',
 				position: 'fixed',
 				top: `${popoverPosition.top}px`,
 				left: `${popoverPosition.left}px`,
@@ -352,14 +433,12 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 							<div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
 								<div
 									style={{
-										backgroundImage: getDepartmentGradient(dept, 180),
-										color: 'white',
+										...headerLook,
 										padding: '6px 16px',
 										borderRadius: '6px',
 										fontWeight: 600,
 										fontSize: '1.1rem',
 										width: 'fit-content',
-										boxShadow: '0 0 0 1px rgba(63,63,68,0.05), 0 1px 3px 0 rgba(34,33,81,0.15)',
 									}}
 								>
 									{value}
@@ -447,11 +526,26 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 
 						{/* Term row + dropdown */}
 						{selectedTerm && (
-							<div style={{ borderRadius: '6px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+							<div
+								style={{ borderRadius: '6px', border: '1px solid #e5e7eb', overflow: 'hidden' }}
+								// Escape closes only the open term list, not the whole popover
+								onKeyDown={(e) => {
+									if (e.key === 'Escape' && showTermDropdown) {
+										e.preventDefault();
+										setShowTermDropdown(false);
+										termToggleRef.current?.focus();
+									}
+								}}
+							>
 								{/* Header row — click to toggle dropdown */}
 								<div
+									ref={termToggleRef}
 									role='button'
 									tabIndex={0}
+									aria-label={`Term: ${termName(selectedTerm)}`}
+									aria-haspopup={terms.length > 1 ? 'listbox' : undefined}
+									aria-expanded={terms.length > 1 ? showTermDropdown : undefined}
+									aria-controls={terms.length > 1 ? termListId : undefined}
 									onClick={(e) => {
 										e.stopPropagation();
 										setShowTermDropdown((prev) => !prev);
@@ -504,7 +598,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 										<div
 											style={{
 												backgroundColor: '#d1d5db',
-												color: '#6b7280',
+												color: '#374151',
 												padding: '2px 8px',
 												borderRadius: '4px',
 												fontWeight: 700,
@@ -523,6 +617,9 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 								{/* Dropdown list */}
 								{showTermDropdown && terms.length > 1 && (
 									<div
+										id={termListId}
+										role='listbox'
+										aria-label='Terms'
 										style={{
 											maxHeight: '220px',
 											overflowY: 'auto',
@@ -532,17 +629,24 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 										{terms.map((term, i) => (
 											<div
 												key={term.term_code}
-												role='button'
+												role='option'
+												aria-selected={i === selectedTermIdx}
+												aria-label={termName(term)}
 												tabIndex={0}
+												// The list closes on a choice: focus goes back to the toggle, not to the page
 												onClick={(e) => {
 													e.stopPropagation();
+													e.preventDefault();
 													setSelectedTermIdx(i);
 													setShowTermDropdown(false);
+													termToggleRef.current?.focus();
 												}}
 												onKeyDown={(e) => {
 													if (e.key === 'Enter' || e.key === ' ') {
+														e.preventDefault();
 														setSelectedTermIdx(i);
 														setShowTermDropdown(false);
+														termToggleRef.current?.focus();
 													}
 												}}
 												style={{
@@ -596,7 +700,7 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 													<div
 														style={{
 															backgroundColor: '#d1d5db',
-															color: '#6b7280',
+															color: '#374151',
 															padding: '1px 7px',
 															borderRadius: '4px',
 															fontWeight: 700,
@@ -668,33 +772,17 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 						<div>
 							<SectionTitle label='Grading' iconSrc='/icons/description.svg' />
 							<CourseDetailSection>
-								{selectedGrading.length > 0 ? (
-									<div
-										style={{
-											fontSize: '0.85rem',
-											fontWeight: 600,
-											display: 'flex',
-											flexDirection: 'column',
-										}}
-									>
-										{selectedGrading.map((item, index, arr) => (
-											<div
-												key={item.label}
-												style={{
-													paddingBottom: index !== arr.length - 1 ? '5px' : '0px',
-													marginBottom: index !== arr.length - 1 ? '5px' : '0px',
-													borderBottom: index !== arr.length - 1 ? '1px solid #ccc' : 'none',
-												}}
-											>
-												{item.percent}% {item.label}
-											</div>
-										))}
-									</div>
-								) : (
-									<div style={{ fontSize: '0.85rem', color: '#999' }}>
-										No grading information for this term.
+								{gradingFromOtherTerm && (
+									// #4b5563: 6.9:1 on the section grey #f5f5f5 (#6b7280 was 4.43:1)
+									<div style={{ fontSize: '0.75rem', color: '#4b5563', marginBottom: '6px' }}>
+										Grading from {gradingFromOtherTerm}
+										{selectedTerm?.label ? ` (none listed for ${selectedTerm.label})` : ''}
 									</div>
 								)}
+								<GradingBreakdown
+									grading={selectedGrading}
+									emptyMessage='No grading information for this course.'
+								/>
 							</CourseDetailSection>
 						</div>
 
@@ -706,13 +794,14 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 								<SectionTitle label='Student Feedback' iconSrc='/icons/feedback.svg' />
 								{selectedQuality !== null && selectedQuality > 0 ? (
 									<div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-										<span style={{ fontSize: '0.75rem', color: '#8b8b8b', fontWeight: 600 }}>
+										{/* #6b6b6b: 5.3:1 on white (#8b8b8b and #999 were below 4.5:1) */}
+										<span style={{ fontSize: '0.75rem', color: '#6b6b6b', fontWeight: 600 }}>
 											{selectedQuality.toFixed(2)}
 										</span>
 										<Rating value={selectedQuality} precision={0.1} readOnly size='small' />
 									</div>
 								) : (
-									<span style={{ fontSize: '0.75rem', color: '#999' }}>
+									<span style={{ fontSize: '0.75rem', color: '#6b6b6b' }}>
 										No rating for this term
 									</span>
 								)}
@@ -725,7 +814,12 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 									padding: '12px',
 								}}
 							>
-								<ReviewMenu dept={dept} coursenum={coursenum} term_code={selectedTermCode} />
+								<ReviewMenu
+									dept={dept}
+									coursenum={coursenum}
+									course_id={courseId}
+									term_code={selectedTermCode}
+								/>
 							</div>
 						</div>
 					</div>
@@ -738,7 +832,17 @@ export const InfoComponentPopOver: FC<InfoComponentPopOverProps> = ({
 							alignItems: 'center',
 						}}
 					>
-						<CircularProgress size={30} sx={{ color: '#9e9e9e' }} />
+						{fetchError ? (
+							<div style={{ fontSize: '0.85rem', color: '#6b6b6b', textAlign: 'center' }}>
+								Could not load course details. Close this and try again.
+							</div>
+						) : (
+							<CircularProgress
+								size={30}
+								sx={{ color: '#9e9e9e' }}
+								aria-label='Loading course details'
+							/>
+						)}
 					</div>
 				)}
 			</div>

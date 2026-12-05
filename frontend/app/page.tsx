@@ -43,29 +43,31 @@ export default function Index() {
 	} else {
 		Profile = (
 			<Pane>
-				<Link href='/dashboard'>
-					<Button
-						height={56}
-						width={majorScale(35)}
-						backgroundColor={theme.colors.slate150}
-						marginBottom={20}
-						iconBefore={GridViewIcon}
-					>
-						Plan your four-year path
-					</Button>
-				</Link>
+				{/* The button is the link (a button inside a link nests two interactive controls) */}
+				<Button
+					is={Link}
+					href='/dashboard'
+					height={56}
+					width={majorScale(35)}
+					backgroundColor={theme.colors.slate150}
+					marginBottom={20}
+					iconBefore={GridViewIcon}
+				>
+					Plan your four-year path
+				</Button>
 				<br />
-				<Link href='/calendar'>
-					<Button
-						height={56}
-						width={majorScale(35)}
-						backgroundColor={theme.colors.slate150}
-						marginBottom={20}
-						iconBefore={CalendarIcon}
-					>
-						Plan your weekly classes
-					</Button>
-				</Link>
+				{/* The button is the link (a button inside a link nests two interactive controls) */}
+				<Button
+					is={Link}
+					href='/calendar'
+					height={56}
+					width={majorScale(35)}
+					backgroundColor={theme.colors.slate150}
+					marginBottom={20}
+					iconBefore={CalendarIcon}
+				>
+					Plan your weekly classes
+				</Button>
 				<br />
 				<AuthButton variant='logout' />
 			</Pane>
@@ -73,7 +75,8 @@ export default function Index() {
 	}
 
 	return (
-		<div
+		<main
+			id='main'
 			style={{
 				display: 'flex',
 				justifyContent: 'center',
@@ -101,7 +104,7 @@ export default function Index() {
 					boxSizing: 'border-box',
 				}}
 			>
-				<Heading size={900} className='hoagie'>
+				<Heading is='h1' size={900} className='hoagie'>
 					Welcome to HoagiePlan
 				</Heading>
 				<br />
@@ -137,6 +140,6 @@ export default function Index() {
 					<br />
 				</div>
 			</div>
-		</div>
+		</main>
 	);
 }

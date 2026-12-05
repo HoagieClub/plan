@@ -7,10 +7,10 @@ import type { Course } from '@/types';
 
 import infoStyles from '../InfoComponent/InfoComponent.module.css';
 
-import { Handle, Remove } from './components';
+import { Remove } from './components';
 import styles from './Item.module.css';
 
-import type { DraggableSyntheticListeners } from '@dnd-kit/core';
+import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
 import type { Transform } from '@dnd-kit/utilities';
 
 export type Props = {
@@ -21,6 +21,8 @@ export type Props = {
 	dragging?: boolean;
 	handle?: boolean;
 	handleProps?: (element: HTMLElement | null) => void | undefined;
+	// dnd-kit's attributes for the drag handle (role description, instructions, pressed state)
+	handleAttributes?: DraggableAttributes;
 	height?: number;
 	index?: number;
 	fadeIn?: boolean;
@@ -35,6 +37,9 @@ export type Props = {
 	// popover instead of guessing from the (possibly multi-crosslisting) label.
 	course?: Course;
 	onRemove?(): void;
+	// The chip's list item already comes from its row (the virtualized search results): its own
+	// <li> is then not a list item (role none), as it has no list of its own
+	inListItem?: boolean;
 };
 
 export const Item = memo(
@@ -50,6 +55,7 @@ export const Item = memo(
 				fadeIn,
 				handle,
 				handleProps,
+				handleAttributes,
 				// TODO: need?: height,
 				index,
 				listeners,
@@ -60,6 +66,7 @@ export const Item = memo(
 				transform,
 				value,
 				wrapperStyle,
+				inListItem,
 				...props
 			},
 			ref
@@ -75,6 +82,12 @@ export const Item = memo(
 				};
 			}, [dragOverlay]);
 
+			// `value` is `${course_id}|${crosslistings}`; the course id pins the info
+			// popover to this exact course even when another course shares the code text.
+			const idText = value.toString();
+			const idCourseId = idText.includes('|') ? idText.split('|')[0] : undefined;
+			const label = idText.split('|')[1] ?? '';
+
 			let tabIndex: number | undefined;
 			if (disabled) {
 				tabIndex = -1;
@@ -84,6 +97,7 @@ export const Item = memo(
 
 			return (
 				<li
+					role={inListItem ? 'none' : undefined}
 					className={cn(
 						styles.Wrapper,
 						fadeIn && styles.fadeIn,
@@ -125,36 +139,62 @@ export const Item = memo(
 						<div className={styles.TextContainer}>
 							{!disabled ? (
 								<InfoComponentPopOver
-									value={value.toString().split('|')[1] ?? ''}
+									value={label}
 									dept={course?.department_code}
 									coursenum={course ? String(course.catalog_number) : undefined}
+									courseId={course ? String(course.course_id) : idCourseId}
 								>
-									<div
-										className={infoStyles.Action}
+									{/* A button, so the course details open from the keyboard too; the mouse goes
+									    to the move target over it, whose click opens the same details */}
+									<button
+										type='button'
+										className={cn(infoStyles.Action, styles.LabelButton)}
+										aria-label={`Details for ${label}`}
 										style={{
-											cursor: 'pointer',
 											maxWidth: '100%',
 											overflow: 'hidden',
 											whiteSpace: 'nowrap',
 											textOverflow: 'ellipsis',
 										}}
 									>
-										{value.toString().split('|')[1] ?? ''}
-									</div>
+										{label}
+									</button>
+									{/* The whole chip is the drag target (no handle icon): a press that moves
+									    drags; a plain click bubbles to the popover and opens the details. The
+									    remove button sits above it, so a press on it never drags. */}
+									{handle ? (
+										<button
+											type='button'
+											ref={handleProps}
+											{...handleAttributes}
+											{...listeners}
+											className={styles.MoveTarget}
+											aria-label={`Move ${label}`}
+											data-cypress='draggable-handle'
+											onClick={(event) => {
+												// Enter or Space picks the chip up instead: keep the popover closed
+												if (event.detail === 0) {
+													event.stopPropagation();
+												}
+											}}
+										/>
+									) : null}
 								</InfoComponentPopOver>
 							) : (
-								(value.toString().split('|')[1] ?? '')
+								label
 							)}
 						</div>
 
-						{!disabled && handle ? (
-							<Handle {...handleProps} {...listeners} className={styles.Handle} />
-						) : null}
-
 						{/* Actions Container for the Remove button */}
-						{!disabled ? (
+						{/* Only where removing means something (not on search results, where the
+						    button did nothing and opened the course popover) */}
+						{!disabled && onRemove ? (
 							<span className={styles.Actions}>
-								<Remove className={styles.Remove} onClick={onRemove} />
+								<Remove
+									className={styles.Remove}
+									onClick={onRemove}
+									aria-label={`Remove ${label}`}
+								/>
 							</span>
 						) : null}
 					</div>

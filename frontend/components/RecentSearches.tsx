@@ -10,7 +10,8 @@ export const RecentSearches: FC<RecentSearchesProps> = ({ searches, onSearch, on
 	<div className='mt-3'>
 		{/* Recent searches and clear button */}
 		<div className='mb-2 flex items-center justify-between'>
-			<div className='text-sm text-gray-500'>Recent searches:</div>
+			{/* gray-600 (#4b5563): gray-500 was 4.41:1 on the modal's background */}
+			<div className='text-sm text-gray-600'>Recent searches:</div>
 			<button
 				className='rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 hover:bg-red-200 focus:border-red-300 focus:outline-none focus:ring-2 focus:ring-red-300'
 				onClick={onClear}

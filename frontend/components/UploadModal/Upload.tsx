@@ -21,9 +21,9 @@ export function useUploadModal(profile: Profile, refreshData: () => Promise<void
 		setIsModalOpen(true);
 	};
 
-	const handleUploadSuccess = async () => {
+	const handleUploadSuccess = async (message?: string) => {
 		setIsModalOpen(false);
-		setNotificationMessage('Transcript uploaded successfully!');
+		setNotificationMessage(message ?? 'Transcript uploaded successfully!');
 		setIsError(false);
 		setShowNotification(true);
 		await refreshData();

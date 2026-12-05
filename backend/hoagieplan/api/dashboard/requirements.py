@@ -3,10 +3,12 @@ import copy
 import json
 
 import orjson as oj
+from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.http import JsonResponse
 from rest_framework.decorators import api_view
 
+from hoagieplan.api.dashboard.search import attach_terms
 from hoagieplan.api.dashboard.utils import cumulative_time
 from hoagieplan.api.profile.info import fetch_user_info
 from hoagieplan.logger import logger
@@ -25,6 +27,17 @@ from hoagieplan.serializers import CourseSerializer
 
 @cumulative_time
 def check_user(user_inst: CustomUser, major, minors, certificates):
+	cached = user_inst.req_dict
+	try:
+		return _check_user(user_inst, major, minors, certificates)
+	finally:
+		# Trees built during this call (cached_init_req) are saved in one write of that field only,
+		# so a concurrent profile edit is not overwritten
+		if user_inst.req_dict != cached:
+			user_inst.save(update_fields=["req_dict"])
+
+
+def _check_user(user_inst: CustomUser, major, minors, certificates):
 	output = {}
 
 	user_courses = create_courses(user_inst)
@@ -122,28 +135,21 @@ def check_requirements(user_inst, table, code, courses, manually_satisfied_reqs)
 # TODO: Turn course lists back into sets
 @cumulative_time
 def cached_init_req(user_inst, table, code):
+	"""Return the program's requirement tree, building it into user_inst.req_dict in memory on a miss; check_user saves it."""
 	req_dict = user_inst.req_dict
 	root_id = code + ", " + table
 	if req_dict:
 		req_dict = oj.loads(req_dict)
 		if root_id in req_dict:
 			return req_dict[root_id]
+	else:
+		req_dict = {}
 
-		req_inst = prefetch_req_inst(table, code)
-		req = _init_req(req_inst)
-		req_dict[root_id] = req
-
-		user_inst.req_dict = oj.dumps(req_dict).decode("utf-8")
-		user_inst.save()
-		return req
-
-	req_dict = {}
 	req_inst = prefetch_req_inst(table, code)
 	req = _init_req(req_inst)
 	req_dict[root_id] = req
 
 	user_inst.req_dict = oj.dumps(req_dict).decode("utf-8")
-	user_inst.save()
 
 	return req
 
@@ -288,6 +294,12 @@ def create_courses(user_inst):
 			"dept_code": course_inst.course.department.code,
 			"cat_num": course_inst.course.catalog_number,
 		}
+
+		# A semester outside 1-8 (saved before update_courses checked it) would index the wrong
+		# list (-1 is the last) or fail; leave that course out instead
+		if course_inst.semester not in PLAN_SEMESTERS:
+			logger.warning("UserCourses %s has semester %s outside 1-8; skipped", course_inst.id, course_inst.semester)
+			continue
 
 		req_ids = [req.id for req in course_inst.requirements.all()]
 		course["manually_settled"] = req_ids
@@ -673,9 +685,104 @@ def update_requirements(request):
 # ---------------------------- FETCH REQUIREMENT INFO -----------------------------------#
 
 
+# Long text fields requirement_info callers never read (the course popover fetches its own details); dropped to keep responses small
+REQUIREMENT_INFO_OMITTED_COURSE_FIELDS = ("description", "reading_writing_assignment", "reading_list")
+
+
+def omit_unused_course_fields(serialized_courses):
+	"""Drop the fields in REQUIREMENT_INFO_OMITTED_COURSE_FIELDS from serialized course dicts."""
+	return [
+		{key: value for key, value in course.items() if key not in REQUIREMENT_INFO_OMITTED_COURSE_FIELDS}
+		for course in serialized_courses
+	]
+
+
+# A group heading's "Search Courses" list is capped: a descendant with a distribution area can
+# match thousands of courses. Listed courses come first, then department samples, then area courses.
+GROUP_COURSE_LIMIT = 500
+
+
+def group_course_pks(req_inst):
+	"""Return the Course pks under a group heading (a requirement with sub-requirements), and whether more were left out.
+
+	From all its descendants: each one's course_list minus its own excluded_course_list (by
+	course_id), five sample courses per department in a dept_list (minus the courses every
+	descendant listing that department excludes), and the courses of dist_req
+	areas. One query per tree level plus a few for the lists; at most GROUP_COURSE_LIMIT pks, one
+	per course_id.
+	"""
+	descendants = []
+	level = [req_inst.id]
+	while level:
+		children = list(Requirement.objects.filter(parent_id__in=level).values("id", "dept_list", "dist_req"))
+		descendants.extend(children)
+		level = [child["id"] for child in children]
+	ids = [child["id"] for child in descendants]
+	if not ids:
+		return [], False
+
+	excluded = collections.defaultdict(set)
+	for requirement_id, course_id in Requirement.excluded_course_list.through.objects.filter(
+		requirement_id__in=ids
+	).values_list("requirement_id", "course__course_id"):
+		excluded[requirement_id].add(course_id)
+	ordered = []  # (course_id, pk), the first pk per course_id wins
+	for requirement_id, pk, course_id in (
+		Requirement.course_list.through.objects.filter(requirement_id__in=ids)
+		.order_by("course__course_id", "-course__guid")
+		.values_list("requirement_id", "course_id", "course__course_id")
+	):
+		if course_id not in excluded[requirement_id]:
+			ordered.append((course_id, pk))
+
+	# Each department's samples leave out a course only when every descendant listing that
+	# department excludes it (another one listing the department still counts it)
+	dept_excluded = {}
+	for child in descendants:
+		if child["dept_list"]:
+			for dept in ensure_list(oj.loads(child["dept_list"])):
+				if dept in dept_excluded:
+					dept_excluded[dept] &= excluded[child["id"]]
+				else:
+					dept_excluded[dept] = set(excluded[child["id"]])
+	for dept in sorted(dept_excluded):
+		ordered.extend(
+			Course.objects.filter(department__code=dept)
+			.exclude(course_id__in=dept_excluded[dept])
+			.order_by("course_id", "-guid")
+			.distinct("course_id")
+			.values_list("course_id", "id")[:5]
+		)
+
+	areas = sorted(
+		{area for child in descendants if child["dist_req"] for area in ensure_list(oj.loads(child["dist_req"]))}
+	)
+	if areas:
+		query = Q()
+		for area in areas:
+			query |= Q(distribution_area_short__icontains=area)
+		ordered.extend(
+			Course.objects.filter(query)
+			.order_by("course_id", "-guid")
+			.distinct("course_id")
+			.values_list("course_id", "id")[: GROUP_COURSE_LIMIT + 1]
+		)
+
+	pks = {}
+	for course_id, pk in ordered:
+		pks.setdefault(course_id, pk)
+	more = len(pks) > GROUP_COURSE_LIMIT
+	return list(pks.values())[:GROUP_COURSE_LIMIT], more
+
+
 @api_view(["GET"])
 def requirement_info(request):
 	req_id = request.GET.get("reqId", "")
+	try:
+		int(req_id)
+	except ValueError:
+		return JsonResponse({"error": "reqId must be a number."}, status=400)
+
 	explanation = ""
 	completed_by_semester = 8
 	dist_req = []
@@ -683,6 +790,8 @@ def requirement_info(request):
 	sorted_course_list = []
 	sorted_dept_sample_list = []
 	marked_satisfied = False
+	# True when a group heading's list stopped at GROUP_COURSE_LIMIT ("First 500" in the app)
+	truncated = False
 
 	try:
 		req_inst = Requirement.objects.get(id=req_id)
@@ -690,6 +799,9 @@ def requirement_info(request):
 
 		explanation = req_inst.explanation
 		completed_by_semester = req_inst.completed_by_semester
+		# Courses this requirement does not count, by course_id (every offering of each). The
+		# course list and the department samples both leave them out.
+		excluded_course_ids = list(req_inst.excluded_course_list.values_list("course_id", flat=True).distinct())
 		if req_inst.dist_req:
 			dist_req = ensure_list(oj.loads(req_inst.dist_req))
 			query = Q()
@@ -697,21 +809,37 @@ def requirement_info(request):
 				query |= Q(distribution_area_short__icontains=distribution)
 			course_list = (
 				Course.objects.select_related("department")
+				.prefetch_related("instructors")
 				.filter(query)
 				.order_by("course_id", "-guid")
 				.distinct("course_id")
 			)
 		else:
-			excluded_course_ids = req_inst.excluded_course_list.values_list("course_id", flat=True).distinct()
 			course_list = (
-				req_inst.course_list.exclude(course_id__in=excluded_course_ids)
+				req_inst.course_list.select_related("department")
+				.prefetch_related("instructors")
+				.exclude(course_id__in=excluded_course_ids)
 				.order_by("course_id", "-guid")
 				.distinct("course_id")
 			)
+			# A group heading lists no courses of its own: search all the courses under it
+			if not req_inst.dept_list and not course_list.exists():
+				group_pks, truncated = group_course_pks(req_inst)
+				if truncated:
+					logger.info(f"requirement_info {req_id}: group course list capped at {GROUP_COURSE_LIMIT}")
+				course_list = (
+					Course.objects.select_related("department")
+					.prefetch_related("instructors")
+					.filter(id__in=group_pks)
+				)
 
+		course_list = list(course_list)
 		if course_list:
 			serialized_course_list = CourseSerializer(course_list, many=True)
-			sorted_course_list = sorted(serialized_course_list.data, key=lambda course: course["crosslistings"])
+			sorted_course_list = sorted(
+				omit_unused_course_fields(attach_terms(serialized_course_list.data, course_list)),
+				key=lambda course: course["crosslistings"],
+			)
 
 		if req_inst.dept_list:
 			sorted_dept_list = sorted(oj.loads(req_inst.dept_list))
@@ -719,10 +847,13 @@ def requirement_info(request):
 			query = Q()
 
 			for dept in sorted_dept_list:
-				# Fetch the IDs of 5 courses for the current department
+				# The IDs of 5 different courses of the department (newest offering of each), as
+				# for group headings: without distinct, the 5 could be offerings of one course
 				dept_course_ids = (
-					Course.objects.select_related("department")
-					.filter(department__code=dept)
+					Course.objects.filter(department__code=dept)
+					.exclude(course_id__in=excluded_course_ids)
+					.order_by("course_id", "-guid")
+					.distinct("course_id")
 					.values_list("id", flat=True)[:5]
 				)
 
@@ -730,14 +861,16 @@ def requirement_info(request):
 
 			dept_sample_list = (
 				Course.objects.select_related("department")
+				.prefetch_related("instructors")
 				.filter(query)
 				.order_by("course_id", "-guid")
 				.distinct("course_id")
 			)
+			dept_sample_list = list(dept_sample_list)
 			if dept_sample_list:
 				serialized_dept_sample_list = CourseSerializer(dept_sample_list, many=True)
 				sorted_dept_sample_list = sorted(
-					serialized_dept_sample_list.data,
+					omit_unused_course_fields(attach_terms(serialized_dept_sample_list.data, dept_sample_list)),
 					key=lambda course: course["crosslistings"],
 				)
 
@@ -755,18 +888,32 @@ def requirement_info(request):
 	info["sorted_course_list"] = sorted_course_list
 	info["sorted_dept_sample_list"] = sorted_dept_sample_list
 	info["marked_satisfied"] = marked_satisfied
+	info["truncated"] = truncated
 	return JsonResponse(info)
 
 
+# A plan's semesters are numbered 1 (freshman fall) to 8 (senior spring), counted from the class year
+PLAN_SEMESTERS = range(1, 9)
+
+
 def parse_semester(semester_id, class_year):
+	"""Semester number (1-8) of a box name such as "Fall 2025" for a student of ``class_year``.
+
+	Raises ValueError for a malformed name or one outside the four years of the plan (for example
+	a box name left over from an earlier class year), so nothing outside 1-8 is ever saved.
+	"""
 	try:
 		term, year = semester_id.split(" ")
 		year = int(year)  # Ensure it's an integer
-		is_Fall = 1 if term == "Fall" else 0
-		semester_num = 8 - ((class_year - year) * 2 - is_Fall)
-		return semester_num
 	except ValueError:
 		raise ValueError(f"Invalid semester format: {semester_id}") from None
+	if term not in ("Fall", "Spring"):
+		raise ValueError(f"Invalid semester format: {semester_id}")
+	is_Fall = 1 if term == "Fall" else 0
+	semester_num = 8 - ((class_year - year) * 2 - is_Fall)
+	if semester_num not in PLAN_SEMESTERS:
+		raise ValueError(f"Semester outside the plan for class year {class_year}: {semester_id}")
+	return semester_num
 
 
 def assign_sequential_semesters(transcript_data):
@@ -799,53 +946,73 @@ def update_transcript_courses(request):
 
 		return update_transcript_courses_helper(request.user, data)
 
-	except Exception as e:
-		return JsonResponse({"status": "error", "message": str(e)}, status=500)
+	except Exception:
+		# Details go to the server log only, never to the client
+		logger.exception("Transcript update failed")
+		return JsonResponse({"status": "error", "message": "Could not update your courses."}, status=500)
 
 
-def update_transcript_courses_helper(user_inst, data):
+def update_transcript_courses_helper(user_inst, data, unmatched=None):
+	"""Replace the user's planned courses with ``data``.
+
+	``unmatched``: transcript courses that could not be matched before this (reported with the
+	ones not found here).
+	"""
 	try:
-		# Clean up old UserCourses records for this user
-		UserCourses.objects.filter(user=user_inst).delete()
-
 		missing_courses = []
 		semester_mapping = assign_sequential_semesters(data)
 
-		for semester, courses in data.items():
-			semester_number = semester_mapping[semester]
+		# All or nothing: a failure part-way leaves the old plan in place, not a half-written one
+		with transaction.atomic():
+			# Clean up old UserCourses records for this user
+			UserCourses.objects.filter(user=user_inst).delete()
 
-			for course_name in courses:
-				# Try finding course by GUID first
-				course_inst = (
-					Course.objects.select_related("department").filter(guid=course_name).order_by("-guid").first()
-				)
+			for semester, courses in data.items():
+				semester_number = semester_mapping[semester]
 
-				# If not found by GUID, try finding by course_id
-				if not course_inst and len(course_name) >= 6:
-					course_id = course_name[-6:]
-					course_inst = (
-						Course.objects.select_related("department")
-						.filter(course_id=course_id)
-						.order_by("-guid")  # Get the most recent version
-						.first()
-					)
+				for course_name in courses:
+					# A plan has eight semesters: courses from a ninth term on are reported, not saved
+					course_inst = None
+					if semester_number in PLAN_SEMESTERS:
+						# Try finding course by GUID first
+						course_inst = (
+							Course.objects.select_related("department")
+							.filter(guid=course_name)
+							.order_by("-guid")
+							.first()
+						)
 
-				if not course_inst:
-					missing_courses.append(
-						{
-							"guid": course_name,
-							"course_id": course_name[-6:] if len(course_name) >= 6 else course_name,
-							"semester": semester,
-						}
-					)
-					continue
+					# If not found by GUID, try finding by course_id
+					if semester_number in PLAN_SEMESTERS and not course_inst and len(course_name) >= 6:
+						course_id = course_name[-6:]
+						course_inst = (
+							Course.objects.select_related("department")
+							.filter(course_id=course_id)
+							.order_by("-guid")  # Get the most recent version
+							.first()
+						)
 
-				# Create new UserCourses record
-				UserCourses.objects.create(user=user_inst, course=course_inst, semester=semester_number)
+					if not course_inst:
+						missing_courses.append(
+							{
+								"guid": course_name,
+								"course_id": course_name[-6:] if len(course_name) >= 6 else course_name,
+								"semester": semester,
+							}
+						)
+						continue
 
+					# Create new UserCourses record
+					UserCourses.objects.create(user=user_inst, course=course_inst, semester=semester_number)
+
+		missing_courses = list(unmatched or []) + missing_courses
+		message = "Courses updated successfully"
+		if missing_courses:
+			count = len(missing_courses)
+			message += f". {count} course{'s' if count != 1 else ''} could not be matched."
 		response_data = {
 			"status": "success",
-			"message": "Courses updated successfully",
+			"message": message,
 			"processed_courses": len(data),
 			"missing_courses": missing_courses,
 		}
@@ -856,40 +1023,59 @@ def update_transcript_courses_helper(user_inst, data):
 		return JsonResponse({"status": "error", "message": "Invalid JSON format"}, status=400)
 	except Exception as e:
 		logger.error(f"❌ Internal error: {e}", exc_info=True)
-		return JsonResponse({"status": "error", "message": str(e)}, status=500)
+		return JsonResponse({"status": "error", "message": "Internal error."}, status=500)
+
+
+def find_course_for_update(user_inst, crosslistings, course_id=None):
+	"""Pick the dragged Course: course_id + crosslistings when given, else crosslistings; prefer the user's planned offering, then the newest."""
+	lookups = []
+	if course_id:
+		lookups.append({"crosslistings__iexact": crosslistings, "course_id": course_id})
+	lookups.append({"crosslistings__iexact": crosslistings})
+
+	for lookup in lookups:
+		courses = Course.objects.select_related("department").filter(**lookup)
+		course_inst = courses.filter(usercourses__user=user_inst).order_by("-guid").first()
+		if not course_inst:
+			course_inst = courses.order_by("-guid").first()
+		if course_inst:
+			return course_inst
+	return None
 
 
 @api_view(["POST"])
 def update_courses(request):
 	try:
 		# update_transcript_courses(request)
-		data = json.loads(request.body)
+		try:
+			data = json.loads(request.body)
+		except ValueError:
+			return JsonResponse({"status": "error", "message": "Invalid JSON."}, status=400)
+		if not isinstance(data, dict):
+			return JsonResponse({"status": "error", "message": "Expected a JSON object."}, status=400)
 		crosslistings = data.get("crosslistings")
 		container = data.get("semesterId")
 		user_inst = request.user
 		class_year = user_inst.class_year
 
-		course_inst = (
-			Course.objects.select_related("department")
-			.filter(crosslistings__iexact=crosslistings, usercourses__user=user_inst)
-			.order_by("-guid")
-			.first()
-		)
+		course_inst = find_course_for_update(user_inst, crosslistings, data.get("courseId"))
+		# Never save a planned course without its course (a NULL row)
 		if not course_inst:
-			course_inst = (
-				Course.objects.select_related("department")
-				.filter(crosslistings__iexact=crosslistings)
-				.order_by("-guid")
-				.first()
-			)
+			return JsonResponse({"status": "error", "message": "Course not found."}, status=404)
 
 		if container == "Search Results":
-			if not course_inst:
-				return JsonResponse({"status": "error", "message": f"Course '{crosslistings}' not found"}, status=404)
-			user_course = UserCourses.objects.get(user=user_inst, course=course_inst)
-			user_course.delete()
+			# Removing a course that is not planned (already removed, e.g. in another tab) is done
+			UserCourses.objects.filter(user=user_inst, course=course_inst).delete()
 		else:
-			semester = parse_semester(container, class_year)
+			# The dashboard sends the class year its boxes are named for; one changed since (in
+			# Settings, maybe in another tab) would shift the course by whole years, so refuse it
+			sent_year = data.get("classYear")
+			if sent_year is not None and sent_year != class_year:
+				return JsonResponse({"status": "error", "message": "Class year changed."}, status=409)
+			try:
+				semester = parse_semester(container, class_year)
+			except (ValueError, AttributeError, TypeError):
+				return JsonResponse({"status": "error", "message": "Invalid semester."}, status=400)
 
 			user_course, created = UserCourses.objects.update_or_create(
 				user=user_inst, course=course_inst, defaults={"semester": semester}
@@ -899,7 +1085,7 @@ def update_courses(request):
 
 	except Exception as e:
 		logger.error(f"An internal error occurred: {e}", exc_info=True)
-		return JsonResponse({"status": "error", "message": str(e)}, status=500)
+		return JsonResponse({"status": "error", "message": "Internal error."}, status=500)
 
 
 def cleanup_invalid_usercourses():

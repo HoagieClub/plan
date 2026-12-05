@@ -7,6 +7,7 @@ import { create } from 'zustand';
 
 import { fetchCustomUser } from '@/services/userService';
 import type { Profile, MajorMinorType, UserState } from '@/types';
+import { setStorageAccount } from '@/utils/accountStorage';
 
 // Utility function: Map Auth0 user profile to app's Profile type
 async function mapUserProfileToProfile(userProfile: User): Promise<Profile> {
@@ -86,6 +87,9 @@ const useUserSlice = create<UserState>((set) => ({
 		}
 	},
 }));
+
+// Values saved in this browser (recent searches, last-open calendar) are kept per account
+useUserSlice.subscribe((state) => setStorageAccount(state.profile.netId ?? ''));
 
 export const useFetchUserProfile = (userProfile) => {
 	const fetchAndUpdateProfile = useUserSlice((state) => state.fetchAndUpdateProfile);

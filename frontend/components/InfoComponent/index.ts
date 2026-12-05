@@ -1,1 +1,0 @@
-export { InfoComponent } from './InfoComponent';

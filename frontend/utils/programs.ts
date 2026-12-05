@@ -55,7 +55,7 @@ export const MINOR_OPTIONS = [
 	{ code: 'CHI', name: 'Chinese Language' },
 	{ code: 'CLA', name: 'Classics' },
 	{ code: 'COS', name: 'Computer Science' },
-	{ code: 'CS', name: 'Climate Science' },
+	{ code: 'CLS', name: 'Climate Science' },
 	{ code: 'CWR', name: 'Creative Writing' },
 	{ code: 'DAN', name: 'Dance' },
 	{ code: 'EAS', name: 'East Asian Studies' },

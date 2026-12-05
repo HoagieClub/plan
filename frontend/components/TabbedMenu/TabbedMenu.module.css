@@ -10,7 +10,7 @@
 	display: flex;
 	flex-direction: column;
 	background-color: #fff;
-	min-width: 270px;
+	min-width: 240px;
 }
 
 .tabMenu {
@@ -23,7 +23,7 @@
 }
 
 .tabMenu li {
-	padding: 10px 20px;
+	padding: 0;
 	cursor: pointer;
 	border-right: 1px solid #e2e8f0;
 	border-top-left-radius: 6px; /* Rounded corners for tabs */
@@ -48,6 +48,22 @@
 .tabMenu li.active {
 	background: white;
 	border-bottom: none;
+}
+
+/* The tab itself is a button (keyboard reachable); it carries the old item padding */
+.tabButton {
+	padding: 10px 20px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.tabButton:focus-visible {
+	outline: 2px solid #2952cc;
+	outline-offset: -2px;
+	border-radius: 6px 6px 0 0;
 }
 
 .tabContent {

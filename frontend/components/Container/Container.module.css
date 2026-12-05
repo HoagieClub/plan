@@ -13,14 +13,16 @@
 	background-color: #fff;
 	border: 1px solid #e2e8f0;
 	width: 24vw;
-	min-width: 270px;
+	/* 240px keeps the three dashboard columns inside a 1024px-wide window */
+	min-width: 240px;
 	overflow: hidden; /* IMPORTANT: prevents dynamic resizing of container + makes scrollbars cleaner */
 }
 
 .Container ul {
 	display: grid;
 	gap: 0.5vw;
-	grid-template-columns: repeat(var(--columns, 1), 1fr);
+	/* minmax(0, 1fr) lets the course chips shrink with the box instead of being clipped */
+	grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
 	align-content: start; /* Starts aligning the content from the beginning of the container */
 	padding-top: 0.8vh;
 	padding-left: 0.4vw;
@@ -116,8 +118,10 @@
 
 .gridContainer {
 	flex-grow: 1;
+	/* min-width 0 and minmax(0, 1fr) let the semester columns shrink instead of pushing the page wider */
+	min-width: 0;
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	grid-template-rows: repeat(4, 1fr); /* same as '1fr 1fr 1fr 1fr' */
 }
 
@@ -125,5 +129,75 @@
 	.gridContainer {
 		grid-template-columns: 1fr;
 		grid-template-rows: repeat(8, 1fr);
+	}
+}
+
+/* The dashboard's three columns: search, semesters, requirements. Below 1000px the
+   requirements move to a full-width row underneath, so the semesters keep room for two
+   readable chips per row; below 640px search and semesters stack too. */
+.dashboardRow {
+	display: flex;
+	flex-direction: row;
+	width: 100%;
+	min-width: 0;
+}
+
+.requirementsColumn {
+	display: flex;
+	flex-direction: column;
+	width: 26vw;
+	/* The tab menu's own minimum (240px) plus its side margins */
+	min-width: calc(240px + 1vw);
+	/* Keep 26vw, as on preview: the semesters' wide content would otherwise squeeze this
+	   column down to its minimum (253px instead of 330px in a 1271px window) */
+	flex-shrink: 0;
+}
+
+@media screen and (max-width: 999px) {
+	.dashboardRow {
+		flex-wrap: wrap;
+	}
+
+	/* Basis 0: the semesters share the row with search and never wrap under it on their own */
+	.dashboardRow > .gridContainer {
+		flex: 1 1 0;
+	}
+
+	.requirementsColumn {
+		width: 100%;
+	}
+
+	/* Room for a search card's rating badge and buttons */
+	.searchColumn .Container {
+		min-width: 280px;
+	}
+}
+
+@media screen and (max-width: 639px) {
+	.searchColumn,
+	.dashboardRow > .gridContainer {
+		flex-basis: 100%;
+		width: 100%;
+	}
+
+	.searchColumn .Container {
+		width: auto;
+		min-width: 0;
+	}
+}
+
+/* 1000-1050px wide: tighter semester box insets and chip gap, so a chip shows its whole code
+   (decision Q7-A; see Item.module.css). The semesters' width follows their chips' text, so
+   the requirements stay at their minimum, as they were in this band, and the room saved goes
+   to the chips. */
+@media screen and (min-width: 1000px) and (max-width: 1050px) {
+	.requirementsColumn {
+		flex-basis: 0;
+	}
+
+	.gridContainer .Container ul {
+		gap: 2px;
+		padding-left: 1px;
+		padding-right: 1px;
 	}
 }

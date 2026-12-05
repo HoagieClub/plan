@@ -228,7 +228,14 @@ const getImagePath = (name: string) => {
 const TeamMemberCard = ({ member }: { member: HoagieChef }) => (
 	<div className='rounded-lg bg-white p-6 shadow-sm'>
 		<div className='h-[180px] w-[180px] overflow-hidden rounded-lg'>
-			<Image src={getImagePath(member.name)} alt={member.name} width={180} height={180} />
+			{/* Both sizes set (cropped to the square box), so Next.js sees no one-sided resize */}
+			<Image
+				src={getImagePath(member.name)}
+				alt={member.name}
+				width={180}
+				height={180}
+				style={{ width: 180, height: 180, objectFit: 'cover' }}
+			/>
 		</div>
 		<h3 className='mt-6 text-xl font-semibold'>{member.name}</h3>
 		<div className='flow-root'>
@@ -240,7 +247,7 @@ const TeamMemberCard = ({ member }: { member: HoagieChef }) => (
 					target='_blank'
 					rel='noopener noreferrer'
 				>
-					<span className='sr-only'>LinkedIn</span>
+					<span className='sr-only'>{member.name} on LinkedIn</span>
 					<LinkedInIcon className='h-6 w-6' aria-hidden='true' />
 				</a>
 			)}
@@ -255,7 +262,7 @@ const About = () => {
 
 	return (
 		<>
-			<div className='flex min-h-screen flex-col overflow-x-hidden rounded-xl pt-10'>
+			<main id='main' className='flex min-h-screen flex-col overflow-x-hidden rounded-xl pt-10'>
 				<div className='relative isolate pt-14'>
 					<div className='py-12 sm:py-16 lg:pb-20'>
 						<div className='mx-auto max-w-7xl px-6 lg:px-8'>
@@ -275,7 +282,8 @@ const About = () => {
 							</div>
 							<div className='mt-16'>
 								<h2 className='mb-4 text-center text-3xl font-bold text-black'>Founding Team</h2>
-								<div className='flex justify-center gap-4 overflow-auto'>
+								{/* Wraps like the team leads above: centered and scrollable clipped the first card */}
+								<div className='flex flex-wrap justify-center gap-4'>
 									{foundingTeam.map((member) => (
 										<TeamMemberCard key={member.name} member={member} />
 									))}
@@ -315,6 +323,7 @@ const About = () => {
 														target='_blank'
 														rel='noopener noreferrer'
 														className='ml-2 text-gray-400 hover:text-blue-500'
+														aria-label={`${contributor.name} on LinkedIn`}
 													>
 														<LinkedInIcon className='h-5 w-5' aria-hidden='true' />
 													</a>
@@ -330,9 +339,9 @@ const About = () => {
 									This project was inspired by{' '}
 									<a
 										href='https://www.tigerpath.io/'
-										target='blank'
+										target='_blank'
 										rel='noopener noreferrer'
-										className='text-blue-500 underline hover:text-blue-700'
+										className='text-blue-700 underline hover:text-blue-800'
 									>
 										TigerPath
 									</a>
@@ -341,11 +350,23 @@ const About = () => {
 									application extends its capabilities by also accommodating minor requirements and
 									offering additional planning features tailored to user needs.
 								</p>
+								<p className='mt-6 text-center text-sm text-gray-600'>
+									Made by{' '}
+									<a
+										href='https://club.hoagie.io'
+										target='_blank'
+										rel='noopener noreferrer'
+										className='font-semibold text-blue-700 underline hover:text-blue-800'
+									>
+										Hoagie Club
+									</a>
+									.
+								</p>
 							</div>
 						</div>
 					</div>
 				</div>
-			</div>
+			</main>
 		</>
 	);
 };

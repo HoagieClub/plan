@@ -37,9 +37,6 @@ class SectionSerializer(serializers.ModelSerializer):
 
 
 class CourseSerializer(serializers.ModelSerializer):
-	# TODO: this SectionSerializer isn't linked up properly (it should have
-	# source="section_set") but we don't use the section data so I'm not fixing it yet
-	sections = SectionSerializer(many=True, read_only=True)
 	department_code = serializers.CharField(source="department.code", read_only=True)
 	instructors = serializers.StringRelatedField(many=True, read_only=True)
 
@@ -62,11 +59,50 @@ class CourseSerializer(serializers.ModelSerializer):
 			"grading_basis",
 			"reading_list",
 			"department_code",
-			"sections",
 			"crosslistings",
 			"quality_of_course",
 			"instructors",
 		)
+
+
+class CourseSearchSerializer(CourseSerializer):
+	"""Course plus its term's sections and meetings, for search with include_sections only.
+
+	Expects ``section_set`` (with ``term`` and ``classmeeting_set``) prefetched; no extra queries.
+	"""
+
+	sections = serializers.SerializerMethodField()
+
+	class Meta(CourseSerializer.Meta):
+		fields = (*CourseSerializer.Meta.fields, "sections")
+
+	def get_sections(self, course):
+		term_code = course.guid[:4] if course.guid else None
+		sections = [
+			section
+			for section in course.section_set.all()
+			if term_code is None or section.term is None or section.term.term_code == term_code
+		]
+		sections.sort(key=lambda section: (section.class_type or "", section.class_section or ""))
+		return [
+			{
+				"id": section.id,
+				"class_type": section.class_type,
+				"class_section": section.class_section,
+				"status": section.status,
+				"class_meetings": [
+					{
+						"days": meeting.days,
+						"start_time": meeting.start_time.isoformat() if meeting.start_time else None,
+						"end_time": meeting.end_time.isoformat() if meeting.end_time else None,
+						"room": meeting.room,
+						"building_name": meeting.building_name,
+					}
+					for meeting in sorted(section.classmeeting_set.all(), key=lambda meeting: meeting.id)
+				],
+			}
+			for section in sections
+		]
 
 
 # Calendar (temporary serializer)

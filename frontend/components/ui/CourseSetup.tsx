@@ -2,6 +2,14 @@ import { type FC } from 'react';
 
 import { getSectionColor } from '@/utils/sectionColors';
 
+// "1 Lab", "2 Labs", "2 Classes" (it read "2 Classs")
+function plural(count: number, type: string): string {
+	if (count === 1) {
+		return type;
+	}
+	return /(s|sh|ch|x|z)$/i.test(type) ? `${type}es` : `${type}s`;
+}
+
 interface CourseSetupItem {
 	class_type: string;
 	count: number;
@@ -33,8 +41,7 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 					>
 						{courseSetup.map((item, idx) => (
 							<span key={item.class_type}>
-								{item.count} {item.class_type}
-								{item.count > 1 ? 's' : ''}
+								{item.count} {plural(item.count, item.class_type)}
 								{idx < courseSetup.length - 1 ? ', ' : ''}
 							</span>
 						))}
@@ -66,7 +73,8 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 									<div
 										style={{
 											backgroundColor: config.color,
-											color: 'white',
+											// Dark ink: white on these 400-level colors was 2.7:1 or less
+											color: '#1f2937',
 											fontSize: '0.85rem',
 											fontWeight: 'bold',
 											padding: '4px 0',
@@ -77,7 +85,8 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 									<div
 										style={{
 											backgroundColor: config.lightColor ?? config.color + '99',
-											color: 'white',
+											// Dark ink on the light tint: about 8:1 (white was 1.8:1)
+											color: '#1f2937',
 											fontSize: '0.75rem',
 											padding: '3px 0',
 										}}
@@ -90,7 +99,7 @@ export const CourseSetup: FC<CourseSetupProps> = ({ courseSetup }) => {
 					</div>
 				</>
 			) : (
-				<div style={{ color: '#999', fontStyle: 'italic', padding: '8px 0' }}>
+				<div style={{ color: '#6b6b6b', fontStyle: 'italic', padding: '8px 0' }}>
 					No section information available
 				</div>
 			)}

@@ -1,13 +1,15 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { SortableContext } from '@dnd-kit/sortable';
 import { AcademicCapIcon, CloudArrowUpIcon } from '@heroicons/react/20/solid';
 import { Pane } from 'evergreen-ui';
-import { List, useDynamicRowHeight } from 'react-window';
+import { List, useDynamicRowHeight, useListRef } from 'react-window';
 
+import { DASHBOARD_COLUMN_HEIGHT } from '@/app/dashboard/constants';
 import { VirtualRow } from '@/app/dashboard/VirtualRow';
 import type { CustomRowProps } from '@/app/dashboard/VirtualRow';
+import containerStyles from '@/components/Container/Container.module.css';
 import { DroppableContainer } from '@/components/DashboardDroppableContainer';
 import { Search } from '@/components/Search';
 import { ButtonWidget } from '@/components/Widgets/Widget';
@@ -24,8 +26,7 @@ const staticRectSortingStrategy = () => {
 	};
 };
 
-// Heights are relative to viewport height
-const containerGridHeight = '87vh';
+const containerGridHeight = DASHBOARD_COLUMN_HEIGHT;
 const searchGridHeight = '85vh';
 
 type Props = {
@@ -65,6 +66,21 @@ export function DashboardSearchResults({
 		defaultRowHeight: 120,
 	});
 
+	// A new result list (a search, a requirement's Search Courses, a Sort change) opens at its
+	// top, not where the previous list was scrolled to
+	const listRef = useListRef(null);
+	useEffect(() => {
+		const list = listRef.current?.element;
+		if (!list) {
+			return;
+		}
+		list.scrollTop = 0;
+		const box = list.closest('ul');
+		if (box) {
+			box.scrollTop = 0;
+		}
+	}, [listRef, staticSearchResults]);
+
 	const rowRendererProps: CustomRowProps = useMemo(
 		() => ({
 			staticSearchResults,
@@ -86,6 +102,7 @@ export function DashboardSearchResults({
 
 	return (
 		<div
+			className={containerStyles.searchColumn}
 			style={{
 				display: 'flex',
 				flexDirection: 'column',
@@ -126,9 +143,11 @@ export function DashboardSearchResults({
 				scrollable={scrollable}
 				style={containerStyle}
 				height={searchGridHeight}
+				listInside
 			>
 				<SortableContext items={items} strategy={staticRectSortingStrategy}>
 					<List<CustomRowProps>
+						listRef={listRef}
 						/* match the searchGridHeight since it is expressed with vh units */
 						defaultHeight={parseInt(searchGridHeight) * (window.innerHeight / 100)}
 						rowCount={staticSearchResults.length}

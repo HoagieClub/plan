@@ -10,19 +10,34 @@
 	z-index: 1000;
 	width: 90%;
 	max-width: 500px;
+	/* On a short window it stays on screen: the drop zone scrolls, title and buttons stay */
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100vh - 2rem);
+	max-height: calc(100svh - 2rem);
 }
 
 .header {
+	flex-shrink: 0;
 	font-size: 1.5rem;
 	font-weight: 600;
 	margin-bottom: 1.5rem;
 }
 
 .content {
+	min-height: 0;
 	margin-bottom: 1.5rem;
 }
 
+/* Only where the dialog can run out of room (a scroll box renders its text a hair differently) */
+@media (max-height: 700px) {
+	.content {
+		overflow-y: auto;
+	}
+}
+
 .footer {
+	flex-shrink: 0;
 	display: flex;
 	justify-content: flex-end;
 	gap: 1rem;
@@ -65,8 +80,11 @@
 
 .fileInput {
 	display: inline-block;
+	/* Room for the focus ring (2px + 2px offset) when it is scrolled into view */
+	scroll-margin: 6px;
 	padding: 0.5rem 1rem;
-	background-color: #0d99ff;
+	/* White text at 5.9:1 (the lighter #0d99ff was 2.9:1) */
+	background-color: #0369a1;
 	color: white;
 	border-radius: 4px;
 	cursor: pointer;
@@ -74,11 +92,24 @@
 }
 
 .fileInput:hover {
-	background-color: #0b7acc;
+	background-color: #075985;
 }
 
+/* Hidden from view but still a tab stop (display: none took it out of the keyboard order);
+   Enter or Space on it opens the file picker */
 .fileInput input {
-	display: none;
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.fileInput:focus-within {
+	outline: 2px solid #093e70;
+	outline-offset: 2px;
 }
 
 .fileList {

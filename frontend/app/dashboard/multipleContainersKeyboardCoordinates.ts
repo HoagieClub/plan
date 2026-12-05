@@ -2,6 +2,26 @@ import { closestCorners, getFirstCollision, KeyboardCode } from '@dnd-kit/core';
 
 import type { DroppableContainer, KeyboardCoordinateGetter } from '@dnd-kit/core';
 
+/**
+ * False for a chip scrolled out of view inside its semester box.
+ * Its rect lies below (or above) the box, over the next box, so a drop or an arrow key aimed
+ * at that next box would land in this one. Containers and unscrolled lists always count.
+ */
+export function isDroppableVisible(entry: DroppableContainer): boolean {
+	if (entry.data.current?.type === 'container') {
+		return true;
+	}
+	const node = entry.node.current;
+	const list = node?.parentElement?.closest('ul');
+	if (!node || !list || list.scrollHeight <= list.clientHeight) {
+		return true;
+	}
+	const rect = node.getBoundingClientRect();
+	const box = list.getBoundingClientRect();
+	const middle = rect.top + rect.height / 2;
+	return middle >= box.top && middle <= box.bottom;
+}
+
 const directions: string[] = [
 	KeyboardCode.Down,
 	KeyboardCode.Right,
@@ -23,7 +43,7 @@ export const coordinateGetter: KeyboardCoordinateGetter = (
 		const filteredContainers: DroppableContainer[] = [];
 
 		droppableContainers.getEnabled().forEach((entry) => {
-			if (!entry || entry.disabled) {
+			if (!entry || entry.disabled || (entry.id !== active.id && !isDroppableVisible(entry))) {
 				return;
 			}
 

@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Dict, List
 
 import pytz
@@ -7,20 +7,13 @@ from django.http import HttpResponse, JsonResponse
 from icalendar import Calendar, Event
 from rest_framework.decorators import api_view
 
+from hoagieplan.logger import logger
+
 # Maps from day abbreviations to days used in ical rrule
 DAY_DICT = {"M": "MO", "T": "TU", "W": "WE", "Th": "TH", "F": "FR"}
 
 # Maps from day abbreviations to weekday index
 DAY_INDEX = {"M": 0, "T": 1, "W": 2, "Th": 3, "F": 4}
-
-# Offset for first class of the semester
-DAYS_OFFSET = {
-	"M": timedelta(days=0),
-	"T": timedelta(days=1),
-	"W": timedelta(days=2),
-	"Th": timedelta(days=3),
-	"F": timedelta(days=4),
-}
 
 # Look at https://registrar.princeton.edu/academic-calendar-and-deadlines
 # Look for "Spring Term Classes Begin at 8:30 am" or something similar
@@ -93,6 +86,10 @@ def export_calendar_view(request):
 		if not term:
 			return JsonResponse({"error": "Missing term"}, status=400)
 
+		# Only terms with known class dates can be exported; anything else is a bad request, not a 500
+		if not isinstance(term, str) or term not in START_DATE or term not in END_DATE:
+			return JsonResponse({"error": "Unknown term"}, status=400)
+
 		if not class_sections:
 			return JsonResponse({"error": "No sections provided"}, status=400)
 
@@ -104,12 +101,25 @@ def export_calendar_view(request):
 
 	except json.JSONDecodeError:
 		return JsonResponse({"error": "Invalid JSON"}, status=400)
-	except Exception as e:
-		return JsonResponse({"error": str(e)}, status=500)
+	except Exception:
+		# Details go to the server log only, never to the client
+		logger.exception("Calendar export failed")
+		return JsonResponse({"error": "Could not export the calendar."}, status=500)
 
 
 def generate_class_ical(cal: Calendar, calendar_event: Dict, semester_code: str) -> Calendar:
-	"""Add calendar_event in semester_code to cal."""
+	"""Add every meeting of calendar_event's section in semester_code to cal."""
+	# A section can have more than one meeting pattern (e.g. M 1:30 PM and W 7:30 PM)
+	for class_meeting in calendar_event.get("section").get("class_meetings", []):
+		cal = generate_class_meeting_ical(cal, calendar_event, class_meeting, semester_code)
+
+	return cal
+
+
+def generate_class_meeting_ical(
+	cal: Calendar, calendar_event: Dict, class_meeting: Dict, semester_code: str
+) -> Calendar:
+	"""Add one class_meeting of calendar_event's section in semester_code to cal."""
 	# Create event
 	event = Event()
 
@@ -119,21 +129,25 @@ def generate_class_ical(cal: Calendar, calendar_event: Dict, semester_code: str)
 	course_name = course.get("department_code") + course.get("catalog_number")
 	section_number = section.get("class_section")
 
-	start_time_str = calendar_event.get("startTime") or section.get("class_meetings", [{}])[0].get("start_time")
-	end_time_str = calendar_event.get("endTime") or section.get("class_meetings", [{}])[0].get("end_time")
-	start_time = datetime.strptime(start_time_str, "%I:%M %p").time()
-	end_time = datetime.strptime(end_time_str, "%I:%M %p").time()
+	days_of_week = class_meeting.get("days")
+	# A meeting with no days, an odd day (a weekend) or no times of its own is skipped, not a 500
+	# for the whole export; the event's own times belong to another meeting, so they are not borrowed
+	if (
+		not days_of_week
+		or any(day.strip() not in DAY_INDEX for day in days_of_week.split(","))
+		or not class_meeting.get("start_time")
+		or not class_meeting.get("end_time")
+	):
+		logger.info("Export: skipped a meeting with no usable days or times")
+		return cal
+
+	start_time = parse_time(class_meeting.get("start_time"))
+	end_time = parse_time(class_meeting.get("end_time"))
 
 	instructor = ", ".join(course.get("instructors", [])) or ""
 
 	# Extract start and end dates from constants
-	days_of_week = section.get("class_meetings")[0].get("days")
-	if days_of_week == "":
-		print(f"Skipping section with no meetings: {course_name}")
-		return cal
-
-	first_day = days_of_week.split(",")[0]
-	start_date = START_DATE[semester_code] + DAYS_OFFSET[first_day]
+	start_date = first_meeting_date(START_DATE[semester_code], days_of_week)
 	end_date = END_DATE[semester_code]
 
 	# Extract description
@@ -141,7 +155,7 @@ def generate_class_ical(cal: Calendar, calendar_event: Dict, semester_code: str)
 
 	# Validate required fields
 	if not all([course_name, section_number, start_time, end_time, days_of_week, start_date, end_date]):
-		print(f"Skipping incomplete section: {course_name}")
+		logger.info("Export: skipped an incomplete section")
 		return cal
 
 	# Combine start date, time with EST timezone
@@ -161,9 +175,10 @@ def generate_class_ical(cal: Calendar, calendar_event: Dict, semester_code: str)
 		event.add("description", description)
 
 	# Add location
-	location = section.get("class_meetings")[0].get("building_name")
-	room = section.get("class_meetings")[0].get("room")
-	full_location = location + " " + room
+	location = class_meeting.get("building_name")
+	room = class_meeting.get("room")
+	# Either may be missing (both columns are nullable)
+	full_location = " ".join(filter(None, [location, room]))
 	if full_location and "Canceled" not in full_location:
 		event.add("location", full_location)
 
@@ -209,6 +224,14 @@ def generate_full_schedule_ical(class_sections: List[Dict], semester_code: str) 
 	return cal.to_ical().decode("utf-8")
 
 
+def parse_time(time_str: str) -> time:
+	"""Parse a calendar event time ("1:30 PM") or a class meeting time ("13:30:00")."""
+	try:
+		return datetime.strptime(time_str, "%I:%M %p").time()
+	except ValueError:
+		return datetime.strptime(time_str, "%H:%M:%S").time()
+
+
 def days_of_week_list(days_of_week: str) -> List[str]:
 	days_of_week_list = days_of_week.split(",")
 	new_days_of_week_list = []
@@ -218,6 +241,15 @@ def days_of_week_list(days_of_week: str) -> List[str]:
 		new_days_of_week_list.append(DAY_DICT[day])
 
 	return new_days_of_week_list
+
+
+def first_meeting_date(term_start: date, days_of_week: str) -> date:
+	"""Return the first date on or after term_start that falls on one of the meeting days."""
+	weekdays = weekdays_to_indices(days_of_week)
+	d = term_start
+	while d.weekday() not in weekdays:
+		d += timedelta(days=1)
+	return d
 
 
 def weekdays_to_indices(days_of_week):
@@ -371,7 +403,7 @@ def main():
 	with open("class_schedule.ics", "w") as f:
 		f.write(ical_content)
 
-	print("iCalendar file generated successfully!")
+	logger.info("iCalendar file generated")
 
 
 if __name__ == "__main__":

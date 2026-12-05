@@ -13,6 +13,8 @@ import { CERTIFICATE_OPTIONS, MINOR_OPTIONS } from '@/utils/programs';
 import { MinorDetailsPanel } from './MinorDetailsPanel';
 import { MinorsList } from './MinorsList';
 
+const PROGRAM_LIMIT_MESSAGE = 'You can only minor in two programs and plan up to three.';
+
 /**
  * Hook to open the "Almost Completed Minors" modal.
  * Returns an open function and the modal element to render.
@@ -29,6 +31,7 @@ export function useAlmostCompletedMinorsModal() {
 	const [query, setQuery] = useState('');
 	const [minors, setMinors] = useState<Program[]>([]);
 	const [openSnackbar, setOpenSnackbar] = useState(false);
+	const [snackbarMessage, setSnackbarMessage] = useState(PROGRAM_LIMIT_MESSAGE);
 	const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
 	const [programDetails, setProgramDetails] = useState<ProgramDetails | null>(null);
 	const [loadingDetails, setLoadingDetails] = useState(false);
@@ -104,8 +107,11 @@ export function useAlmostCompletedMinorsModal() {
 		const isMinor = MINOR_OPTIONS.some((minor) => minor.code === programCode);
 		const isCert = CERTIFICATE_OPTIONS.some((cert) => cert.code === programCode);
 
-		// If the program is neither a minor nor a cert, return
+		// If the program is neither a minor nor a cert, it cannot be saved: tell the user
 		if (!isMinor && !isCert) {
+			console.error(`Unknown program code: ${programCode}`);
+			setSnackbarMessage(`${programName} cannot be added from here yet.`);
+			setOpenSnackbar(true);
 			return;
 		}
 
@@ -120,6 +126,7 @@ export function useAlmostCompletedMinorsModal() {
 			newItems = currentItems.filter((item) => item.code !== programCode);
 		} else {
 			if (currentItems.length >= 3) {
+				setSnackbarMessage(PROGRAM_LIMIT_MESSAGE);
 				setOpenSnackbar(true);
 				return;
 			}
@@ -138,7 +145,12 @@ export function useAlmostCompletedMinorsModal() {
 			updateProfile(newProfile);
 			await updateRequirements();
 		} catch (error) {
+			// The save failed, so the profile was not updated and the button keeps its previous state.
 			console.error('Error updating minors:', error);
+			setSnackbarMessage(
+				`Could not ${isAdded ? 'remove' : 'add'} ${programName}. Please try again.`
+			);
+			setOpenSnackbar(true);
 		}
 	};
 
@@ -176,7 +188,7 @@ export function useAlmostCompletedMinorsModal() {
 			return 'inline-block rounded-full px-3 py-1 text-xs text-white';
 		}
 		if (prereq === false) {
-			return 'inline-block rounded-full bg-red-500 px-3 py-1 text-xs text-white';
+			return 'inline-block rounded-full bg-red-600 px-3 py-1 text-xs text-white';
 		}
 		return 'inline-block rounded-full bg-gray-300 px-3 py-1 text-xs text-gray-700';
 	};
@@ -196,7 +208,11 @@ export function useAlmostCompletedMinorsModal() {
 	}
 
 	const almostCompletedModal = (
-		<Modal className='relative w-11/12 max-w-6xl p-6' onClose={() => setIsOpen(false)}>
+		<Modal
+			label='Almost completed minors and certificates'
+			className='relative w-11/12 max-w-6xl p-6'
+			onClose={() => setIsOpen(false)}
+		>
 			{/* Close button at top right corner */}
 			<button
 				className='absolute right-4 top-4 z-10 rounded-full p-1 hover:bg-gray-100'
@@ -216,7 +232,12 @@ export function useAlmostCompletedMinorsModal() {
 					<line x1='6' y1='6' x2='18' y2='18' />
 				</svg>
 			</button>
-			<div className='flex flex-row gap-6' style={{ height: '640px' }}>
+			{/* 640px when the window has room; on short windows it shrinks (the lists scroll
+			    inside) so the title stays on screen */}
+			<div
+				className='flex flex-row gap-6'
+				style={{ height: 'max(360px, min(640px, calc(100dvh - 5rem)))' }}
+			>
 				{/* Left column: list of suggested minors/certificates */}
 				<MinorsList
 					query={query}
@@ -255,7 +276,7 @@ export function useAlmostCompletedMinorsModal() {
 					color: '#f6f6f6',
 				}}
 			>
-				<div className='text-center'>You can only minor in two programs and plan up to three.</div>
+				<div className='text-center'>{snackbarMessage}</div>
 			</Snackbar>
 		</Modal>
 	);

@@ -63,6 +63,12 @@
 	animation: fadeIn 0.5s ease-in;
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.fade-in {
+		animation: none;
+	}
+}
+
 @keyframes fadeIn {
 	0% {
 		opacity: 0;
@@ -72,174 +78,64 @@
 	}
 }
 
-/* Calendar Card */
-.calendar-card {
+/* Left column of the planner: one fluid width (24vw, never under 270px or over
+   400px). Its panels (semester switch, search box, Selected Courses, search results)
+   set no width of their own, so they all fill it and always line up. */
+.calendar-sidebar {
 	display: flex;
+	flex: 0 0 clamp(270px, 24vw, 400px);
 	flex-direction: column;
-	justify-content: space-between;
-	border-radius: 10px;
-	box-shadow: var(--box-shadow-base);
-	padding: 8px;
-	margin: -1px;
-	box-sizing: border-box;
-	transition:
-		transform var(--hover-transition),
-		box-shadow var(--hover-transition),
-		opacity var(--hover-transition);
-	overflow: hidden;
-	cursor: pointer;
-	position: relative;
-	width: 100%;
+	gap: 12px;
+	min-width: 0;
+	/* As tall as the calendar box beside it (--calendar-height, set by the calendar's zoom;
+	   100vh before it is measured), so the search box ends level with the grid at most */
+	height: var(--calendar-height, 100vh);
+	margin: 1vh 0.5vw 0;
 }
 
-.calendar-card:hover {
-	transform: translateY(-4px);
-	box-shadow: var(--box-shadow-hover);
+/* The sidebar always matches the calendar box, also on short windows, so the page never
+   scrolls: its lists scroll inside. */
+
+/* A scrollbar that is always visible (also with macOS overlay scrollbars), so it is clear
+   a list scrolls. Chrome and Safari use ::-webkit-scrollbar; the standard properties are
+   only set where that selector is unsupported (Firefox), since in Chrome they would
+   switch the custom scrollbar off. */
+.visible-scrollbar::-webkit-scrollbar {
+	width: 10px;
 }
 
-.calendar-card:hover::before {
-	opacity: 0.7; /* Slightly increase opacity on hover for emphasis */
+.visible-scrollbar::-webkit-scrollbar-track {
+	background-color: #f1f5f9;
+	border-radius: 8px;
 }
 
-.calendar-card .options-button {
-	opacity: 1;
+.visible-scrollbar::-webkit-scrollbar-thumb {
+	background-color: #94a3b8;
+	border: 2px solid #f1f5f9;
+	border-radius: 8px;
 }
 
-.calendar-card .content-wrapper {
-	position: relative; /* Ensure content is above the pseudo-element */
-	z-index: 1;
-	color: white; /* Ensure text is readable over the background */
-	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); /* Enhance text readability */
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
+.visible-scrollbar::-webkit-scrollbar-thumb:hover {
+	background-color: #64748b;
 }
 
-.calendar-card::before {
-	content: '';
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
-	background: inherit; /* Inherit the background from the parent */
-	mix-blend-mode: overlay;
-	opacity: 0.5; /* Adjust as needed for desired effect */
-	border-radius: 8px; /* Match the border radius */
-	pointer-events: none; /* Allow clicks to pass through */
-	transition: opacity var(--hover-transition);
-}
-
-.calendar-card .card-header {
-	display: flex;
-	align-items: center;
-	margin-bottom: 12px;
-}
-
-.calendar-card .course-code,
-.calendar-card .course-title,
-.calendar-card .time,
-.calendar-card .location {
-	font-size: 14px;
-	max-width: 100%;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.calendar-card .course-title {
-	color: var(--primary-color);
-	flex-grow: 1;
-}
-
-.calendar-card .card-body {
-	display: flex;
-	align-items: flex-start;
-}
-
-.calendar-card .event-details {
-	display: flex;
-	flex-direction: column;
-}
-
-.calendar-card .event-time {
-	margin-bottom: 4px;
-}
-
-.calendar-card .options-button {
-	position: absolute;
-	top: 12px;
-	right: 12px;
-	border: none;
-	border-radius: 50%;
-	width: 18px;
-	height: 18px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-	transition:
-		background-color var(--hover-transition),
-		transform var(--hover-transition);
-	opacity: 0;
-}
-
-.calendar-card .options-button:hover {
-	transform: scale(1.1);
-}
-
-.calendar-card .options-icon {
-	color: #fff;
-}
-
-/* Media Queries */
-@media (max-width: 768px) {
-	.SearchContainer {
-		width: 100%;
-		height: 50vh;
-		flex-direction: column;
-	}
-
-	.SearchWrapper,
-	.ResultsWrapper {
-		margin-bottom: 0;
-	}
-
-	.calendar-card {
-		padding: 8px;
-		margin: 3px;
-	}
-
-	.calendar-card .course-title,
-	.calendar-card .time,
-	.calendar-card .location {
-		font-size: 12px;
-	}
-
-	:root {
-		--grid-row-height: 8px;
-	}
-}
-
-@media (max-width: 480px) {
-	.calendar-card {
-		flex-direction: row;
-	}
-
-	.calendar-card .card-header,
-	.calendar-card .card-body {
-		flex: 1;
+@supports not selector(::-webkit-scrollbar) {
+	.visible-scrollbar {
+		scrollbar-width: thin;
+		scrollbar-color: #94a3b8 #f1f5f9;
 	}
 }
 
 .calendar-container {
 	position: relative;
 	display: grid;
+	grid-template-rows: repeat(24, minmax(50px, auto));
 	grid-template-columns:
-		[time-col-start] auto [time-col-end grid-start] repeat(var(--days-length), 1fr)
+		[time-col-start] auto [time-col-end grid-start] repeat(var(--days-length), minmax(0, 1fr))
 		[grid-end];
 	overflow: hidden;
 	height: 100vh;
+	height: 100svh;
 }
 
 .calendar-time {
@@ -264,19 +160,353 @@
 	flex-direction: column;
 	overflow: auto;
 	height: 100vh;
+	height: 100svh;
 	background-color: #fff;
 	border-radius: 10px;
 }
 
-.event-department {
-	font-weight: bold;
-	font-size: var(--font-size-base);
+/* No bottom margin: the zoom box already stops 8px above the window's bottom (BOTTOM_GAP_PX
+   in CalendarZoom.tsx), so the page ends at the calendar plus that gap */
+.margin {
+	margin: 1vh 0 0;
 }
 
-.calendar-card > div {
-	position: relative;
-	z-index: 1;
+/* Calendar zoom (CalendarZoom.tsx), the Full day / Zoomed control.
+   --calendar-height: the visible calendar box, from its top to the bottom of the window.
+   --calendar-grid-height: the grid inside it.
+   - Full day: both are the same, so 8 AM-11 PM fits with no scrolling inside.
+   - Zoomed: the grid is at least 44px per hour and scrolls inside the box, under
+     a sticky day header.
+   The doubled selectors beat the fixed 100vh heights above. */
+.calendar-zoom .calendar-container,
+.calendar-zoom .calendar-main {
+	height: var(--calendar-height, 100vh);
 }
-.margin {
-	margin: 1vh 0;
+
+/* Reserve the scrollbar's room even when it isn't needed, so the day columns don't shift
+   when the grid starts or stops scrolling inside */
+.calendar-zoom .calendar-main {
+	scrollbar-gutter: stable;
+}
+
+.calendar-zoom .calendar-main .calendar-container {
+	height: var(--calendar-grid-height, 100vh);
+	/* clip, not hidden: a hidden overflow would make the grid its own scroll container and
+	   stop the day header from sticking to the scrolling box */
+	overflow: clip;
+	/* Room for the highlight ring and raise shadow of blocks on the grid's outer edges */
+	overflow-clip-margin: 6px;
+}
+
+/* The small viewport height where supported (old browsers keep the 100vh lines above): on a
+   phone, 100vh is the height with the browser's toolbars hidden and overshoots the screen. On
+   desktop svh equals vh. In @supports because a var() line with an unsupported fallback would
+   not fall back to the line before it. */
+@supports (height: 100svh) {
+	.calendar-sidebar {
+		height: var(--calendar-height, 100svh);
+	}
+
+	.calendar-zoom .calendar-container,
+	.calendar-zoom .calendar-main {
+		height: var(--calendar-height, 100svh);
+	}
+
+	.calendar-zoom .calendar-main .calendar-container {
+		height: var(--calendar-grid-height, 100svh);
+	}
+}
+
+/* Top row of the calendar page (page.tsx): the calendar tabs from the page's left edge
+   across the full width (they scroll when full), the zoom control at the far right. The
+   semesters are at the top of the sidebar, level with the grid. */
+.calendar-top-row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: 6px;
+}
+
+/* Slim semester bar at the top of the sidebar: its top is level with the calendar grid's
+   top (the sidebar and the calendar column start at the same height) */
+.calendar-semester-bar {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	height: 30px;
+}
+
+/* From the sidebar's left edge (0.5vw, like the sidebar) to the page's right edge */
+.calendar-top-row__main {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	padding: 0 0.5rem 0 0.5vw;
+}
+
+/* The calendar tabs take the row's width up to the zoom control. A size container, so a
+   tab's cap (.cal-tabs__item) is set by this room, not by the tabs' own width */
+.calendar-top-row__tabs {
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	container-type: inline-size;
+}
+
+.calendar-top-row__zoom {
+	display: flex;
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+/* Calendars: underline tabs on a white bar. Text #475569 (7.6:1); the selected tab bold
+   #1e3a8a (10.4:1) with a 2px #2952cc underline (6.6:1 against the bar, WCAG 1.4.11) */
+.cal-tabs {
+	position: relative;
+	display: flex;
+	align-items: stretch;
+	box-sizing: border-box;
+	max-width: 100%;
+	min-width: 0;
+	height: 36px;
+	padding: 0 6px;
+	border-bottom: 1px solid #cbd5e1;
+	border-radius: 8px;
+	background-color: #ffffff;
+}
+
+.cal-tabs__scroller {
+	position: relative;
+	display: flex;
+	align-items: stretch;
+	gap: 2px;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	white-space: nowrap;
+	/* No scrollbar to catch clicks on the tabs (the wheel, trackpad and fades still work) */
+	scrollbar-width: none;
+	scroll-padding: 0 16px;
+}
+
+.cal-tabs__scroller::-webkit-scrollbar {
+	display: none;
+}
+
+/* Soft fade edges where more tabs are scrolled out of view */
+.cal-tabs__scroller--fade-start {
+	mask-image: linear-gradient(to right, transparent, #000 20px);
+}
+
+.cal-tabs__scroller--fade-end {
+	mask-image: linear-gradient(to left, transparent, #000 20px);
+}
+
+.cal-tabs__scroller--fade-start.cal-tabs__scroller--fade-end {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		#000 20px,
+		#000 calc(100% - 20px),
+		transparent
+	);
+}
+
+.cal-tabs__item {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: stretch;
+	/* Never wider than the row less the strip's padding (12px), the + button (32px) and the
+	   16px scroll padding on each side, so a long name (cut with an ellipsis) still shows its
+	   start and the selected tab's pencil on a phone. A % here would follow the tabs' own
+	   width and cut a lone tab's name */
+	max-width: calc(100cqw - 76px);
+	border-bottom: 2px solid transparent;
+}
+
+.cal-tabs__item:hover {
+	border-bottom-color: #94a3b8;
+	background-color: #f1f5f9;
+}
+
+.cal-tabs__item--selected,
+.cal-tabs__item--selected:hover {
+	border-bottom-color: #2952cc;
+	background-color: transparent;
+}
+
+.cal-tab,
+.cal-tab__pencil,
+.cal-tabs__add {
+	display: inline-flex;
+	align-items: center;
+	border: 0;
+	background: none;
+	color: #475569;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.cal-tab {
+	min-width: 0;
+	padding: 0 10px;
+}
+
+.cal-tab__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cal-tabs__item:hover .cal-tab {
+	color: #0f172a;
+}
+
+.cal-tabs__item--selected .cal-tab,
+.cal-tab__pencil {
+	color: #1e3a8a;
+	font-weight: 600;
+}
+
+/* Outside the tablist (CalendarTabs), placed over the room the selected tab keeps for it:
+   a 24px-wide target (WCAG 2.5.8) */
+.cal-tab__pencil {
+	position: absolute;
+	justify-content: center;
+	width: 24px;
+	padding: 0;
+}
+
+.cal-tabs__item--selected {
+	padding-right: 24px;
+}
+
+.cal-tabs__add {
+	flex-shrink: 0;
+	padding: 0 8px;
+}
+
+.cal-tabs__add:hover {
+	color: #0f172a;
+}
+
+/* Semesters: a segmented control. Segments #334155 on #e2e8f0 (8.4:1); the selected one
+   solid #2952cc with white text (6.6:1; 5.4:1 against the track) */
+.sem-switch {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	width: 100%;
+}
+
+/* 24px targets (WCAG 2.5.8) for the arrows and the segments */
+.sem-switch__arrow {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 26px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: #475569;
+	cursor: pointer;
+}
+
+.sem-switch__arrow:hover {
+	background-color: #e2e8f0;
+}
+
+.sem-switch__arrow:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.sem-switch__track {
+	display: flex;
+	flex: 1;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 8px;
+	background-color: #e2e8f0;
+}
+
+.sem-switch__segment {
+	flex: 1;
+	height: 24px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: #334155;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.sem-switch__segment:hover {
+	background-color: #cbd5e1;
+}
+
+.sem-switch__segment[aria-checked='true'] {
+	background-color: #2952cc;
+	color: #ffffff;
+	font-weight: 600;
+}
+
+.cal-tab:focus-visible,
+.cal-tab__pencil:focus-visible,
+.cal-tabs__add:focus-visible,
+.sem-switch__arrow:focus-visible,
+.sem-switch__segment:focus-visible {
+	outline: 2px solid #093e70;
+	outline-offset: -2px;
+	border-radius: 4px;
+}
+
+/* The ring sits inside the segment: on the selected (blue) one the navy ring was 1.64:1, white
+   is 6.6:1 */
+.sem-switch__segment[aria-checked='true']:focus-visible {
+	outline-color: #ffffff;
+}
+
+/* Phones and small windows (under 720px wide, or short like a phone held sideways or 200% zoom):
+   the page scrolls instead of fitting one screen. From 640 to 720px wide the side-by-side grid
+   was too narrow for the day names (decision Q9-A). Laptops and tablets are never inside this
+   query, so their layout is unchanged. */
+@media (max-width: 719.98px), (max-height: 499.98px) {
+	/* The grid first, right under the tabs (its height is still measured from the window, so
+	   it fills one screen), then search and Selected Courses below it */
+	.calendar-body {
+		flex-direction: column;
+	}
+
+	.calendar-body > .calendar-sidebar {
+		order: 1;
+		flex: none;
+		height: auto;
+		margin: 8px;
+	}
+
+	.calendar-body > .margin {
+		flex: none;
+		padding: 0 8px;
+	}
+
+	/* The results scroll inside a box of at most 70% of the screen, not the whole list; a long
+	   (virtualized) list needs a set height */
+	.calendar-body .calendar-search--results {
+		max-height: 70svh;
+	}
+
+	.calendar-body .calendar-search--fill {
+		height: 70svh;
+	}
+
+	/* Days never squeeze below readable: under 360px the grid scrolls sideways in its box */
+	.calendar-zoom .calendar-main .calendar-container {
+		min-width: 360px;
+	}
 }

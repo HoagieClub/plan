@@ -58,7 +58,8 @@
 		0 0 0 calc(1px / var(--scale-x, 1)) rgba(63, 63, 68, 0.05),
 		0 1px calc(3px / var(--scale-x, 1)) 0 rgba(34, 33, 81, 0.15);
 	outline: none;
-	border-radius: calc(4px / var(--scale-x, 1));
+	/* The calendar search cards' corner radius (CalendarSearchItem.module.css .card) */
+	border-radius: calc(0.5rem / var(--scale-x, 1));
 	box-sizing: border-box;
 	list-style: none;
 	-webkit-tap-highlight-color: transparent;
@@ -73,6 +74,46 @@
 	font-weight: 500;
 	flex-grow: 1;
 	overflow: hidden;
+}
+
+/* The label's details button looks like the plain label it replaced: full width, no frame */
+.LabelButton {
+	display: block;
+	width: 100%;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+
+/* Over the move target the label only takes keyboard focus (Enter opens the details); pointer
+   presses reach the move target under it */
+.withHandle .LabelButton {
+	pointer-events: none;
+}
+
+/* The whole chip is the drag target: a transparent button over it. A press that moves drags
+   (Canvas sensors), a click opens the details, Enter or Space picks it up. */
+.MoveTarget {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: inherit;
+	background: none;
+	cursor: grab;
+	touch-action: manipulation;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.MoveTarget:focus-visible {
+	outline: 2px solid #4c9ffe;
+	outline-offset: -2px;
 }
 
 .Item:focus-visible {
@@ -141,7 +182,28 @@
 	visibility: visible;
 }
 
+/* Remove is a 24x24 target (WCAG 2.5.8) after the label (.Actions pulls it 5px left, this puts
+   it back), above the move target so a press on it never starts a drag; the target reaches into
+   the chip's right padding. */
+.Item .Remove {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	min-width: 24px;
+	min-height: 24px;
+	margin-left: 5px;
+	margin-right: -5px;
+	padding-left: 1px;
+	padding-right: 0;
+}
+
+.Item .Remove svg {
+	margin: 0;
+}
+
 .Actions {
+	position: relative;
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	margin-left: -5px;
@@ -153,4 +215,23 @@
 
 .Actions > *:first-child:not(:last-child):focus-visible {
 	opacity: 1;
+}
+
+/* 1000-1050px wide: the semester chips are at their narrowest (about 103px), so a code showed
+   as "COS ..." (decision Q7-A). The "..." is drawn by the label button, inside its own 5px side
+   padding. Only in this band: a 2px left inset and no side padding on the label button. */
+@media screen and (min-width: 1000px) and (max-width: 1050px) {
+	.Item {
+		padding-left: 2px;
+	}
+
+	.TextContainer .LabelButton {
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	/* Draw the label's focus ring inside it, so it stays inside the narrow chip */
+	.TextContainer .LabelButton:focus-visible {
+		outline-offset: -2px;
+	}
 }

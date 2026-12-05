@@ -7,7 +7,7 @@ import { DashboardSearchItem } from '@/components/DashboardSearchItem';
 import { InfoComponentPopOver } from '@/components/InfoComponent/InfoComponentPopOver';
 import { Item } from '@/components/Item';
 import type { Course } from '@/types';
-import { getPrimaryColor, getSecondaryColor } from '@/utils/departmentColors';
+import { getPrimaryColor, getSecondaryColor } from '@/utils/courseColors';
 
 import { SEARCH_RESULTS_ID } from './constants';
 
@@ -40,6 +40,7 @@ export function SortableItem({
 	const {
 		setNodeRef,
 		setActivatorNodeRef,
+		attributes,
 		listeners,
 		isDragging,
 		isSorting,
@@ -55,21 +56,26 @@ export function SortableItem({
 	if (containerId === SEARCH_RESULTS_ID) {
 		const cleanId = id.toString().replace('|disabled', '');
 		const crosslisting = cleanId.split('|')[1] ?? cleanId;
+		// Ids are `${course_id}|${crosslistings}`; the course id pins the popover to this exact course
+		const idCourseId = cleanId.includes('|') ? cleanId.split('|')[0] : undefined;
 		return (
 			<InfoComponentPopOver
 				value={crosslisting}
 				dept={course?.department_code}
 				coursenum={course ? String(course.catalog_number) : undefined}
+				courseId={course ? String(course.course_id) : idCourseId}
 			>
 				<DashboardSearchItem course={course}>
 					<Item
 						disabled={disabled}
 						ref={disabled ? undefined : setNodeRef}
 						value={cleanId}
+						inListItem
 						dragging={isDragging}
 						sorting={isSorting}
 						handle={handle && !disabled}
 						handleProps={disabled ? undefined : setActivatorNodeRef}
+						handleAttributes={disabled ? undefined : attributes}
 						index={index}
 						wrapperStyle={{ ...wrapperStyle({ index }), width: '100%' }}
 						color_primary={getPrimaryColor(cleanId)}
@@ -78,7 +84,6 @@ export function SortableItem({
 						transform={transform}
 						fadeIn={mountedWhileDragging}
 						listeners={disabled ? undefined : listeners}
-						onRemove={() => {}}
 					/>
 				</DashboardSearchItem>
 			</InfoComponentPopOver>
@@ -95,6 +100,7 @@ export function SortableItem({
 			sorting={isSorting}
 			handle={handle}
 			handleProps={handle ? setActivatorNodeRef : undefined}
+			handleAttributes={handle ? attributes : undefined}
 			index={index}
 			wrapperStyle={wrapperStyle({ index })}
 			color_primary={getPrimaryColor(id)}

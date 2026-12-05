@@ -213,11 +213,13 @@ export const hoagieUI = mergeTheme(defaultTheme, {
 		4: '0 0 1px rgba(100, 100, 100, 0.3), 0 16px 24px -8px rgba(100, 100, 100, 0.47)',
 		focusRing: '0 0 0 2px #D6E0FF',
 	},
+	// Poppins first (the next/font variable from app/layout.tsx, then the name), as in theme.css,
+	// so Evergreen text matches the rest of the site; Inter stays as the fallback
 	fontFamilies: {
 		...defaultTheme.fontFamilies,
 		display:
-			'"Inter", "SF UI Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"',
-		ui: '"Inter", "SF UI Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"',
+			'var(--font-poppins), "Poppins", "Inter", "SF UI Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"',
+		ui: 'var(--font-poppins), "Poppins", "Inter", "SF UI Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"',
 		mono: '"JetBrains Mono", "SF Mono", "Monaco", "Inconsolata", "Fira Mono", "Droid Sans Mono", "Source Code Pro", monospace',
 	},
 	fontSizes: {

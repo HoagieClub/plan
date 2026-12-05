@@ -67,7 +67,7 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 	};
 
 	const modalContent = (
-		<TutorialModal>
+		<TutorialModal label='Tutorial' onClose={onClose}>
 			<div className={styles.modal}>
 				<div className={styles.header}>
 					<span dangerouslySetInnerHTML={{ __html: headers[currentPage] }} />
@@ -76,11 +76,14 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 					<span dangerouslySetInnerHTML={{ __html: pages[currentPage] }} />
 				</div>
 				<div className={styles.pagePhoto}>
-					<div style={{ position: 'relative', width: '100%', aspectRatio: '16/9' }}>
+					<div className={styles.photoBox}>
 						<Image
 							src={photos[currentPage]}
 							alt={`Step ${currentPage + 1}`}
 							fill
+							// Served as is: the login middleware also matches /calendar_search.png, and the
+							// image optimizer has no session, so an optimized copy came back as a 400
+							unoptimized
 							style={{ objectFit: 'contain' }}
 							priority={currentPage === 0}
 							sizes='(max-width: 768px) 100vw, 65vw'
@@ -88,7 +91,13 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 					</div>
 				</div>
 				<div className={styles.footer}>
-					<JoyButton variant='soft' color='neutral' onClick={onClose} sx={{ ml: 2 }} size='md'>
+					<JoyButton
+						variant='soft'
+						color='neutral'
+						onClick={onClose}
+						sx={{ ml: { xs: 0, sm: 2 } }}
+						size='md'
+					>
 						Close
 					</JoyButton>
 					<div className={styles.pagination}>
@@ -96,7 +105,7 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 							variant='solid'
 							color='neutral'
 							onClick={handlePrev}
-							sx={{ ml: 2 }}
+							sx={{ ml: { xs: 0, sm: 2 } }}
 							size='md'
 							disabled={currentPage === 0}
 						>
@@ -109,7 +118,7 @@ export const Tutorial: FC<TutorialProps> = ({ isOpen, onClose, tutorialType }) =
 							variant='solid'
 							color='neutral'
 							onClick={handleNext}
-							sx={{ ml: 2 }}
+							sx={{ ml: { xs: 0, sm: 2 } }}
 							size='md'
 						>
 							{currentPage < totalPages - 1 ? 'Next' : 'Done'}
