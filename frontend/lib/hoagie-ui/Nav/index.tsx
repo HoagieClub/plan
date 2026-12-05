@@ -20,6 +20,7 @@ import { Pane, Text, Position, Popover, Avatar, TabNavigation, Tab } from 'everg
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { useInitialProfile } from '@/components/ProfileProvider';
 import { useSettingsModal } from '@/components/SettingsModal';
 import { useTutorialModal } from '@/components/Tutorial/Tutorial';
 import { ProfileCard } from '@/lib/hoagie-ui/ProfileCard';
@@ -144,7 +145,8 @@ export const Nav: FC<NavProps> = ({
 	const pathname = usePathname();
 	const { openTutorialModal, tutorialModal } = useTutorialModal();
 
-	useFetchUserProfile(user);
+	// The server already sent the profile (ProfileProvider): no need to fetch it again
+	useFetchUserProfile(useInitialProfile() ? null : user);
 
 	let tutorialType: string = 'dashboard';
 	if (!pathname.includes('/dashboard') && pathname.includes('/calendar')) {

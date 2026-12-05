@@ -18,18 +18,21 @@ import '@/lib/hoagie-ui/Theme/theme.css';
 import { type ReactNode, type JSX } from 'react';
 
 import { Auth0Provider } from '@auth0/nextjs-auth0';
-import { type User } from '@auth0/nextjs-auth0/types';
+import { type SessionData, type User } from '@auth0/nextjs-auth0/types';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Poppins } from 'next/font/google';
 
 import { LiveRegionMount } from '@/components/LiveRegionMount';
 import { MuiTheme } from '@/components/MuiTheme';
+import { ProfileProvider } from '@/components/ProfileProvider';
 import { Toaster } from '@/components/ui/toaster';
 import { auth0 } from '@/lib/auth0';
 import { Layout } from '@/lib/hoagie-ui/Layout';
 import { Nav } from '@/lib/hoagie-ui/Nav';
 import { Theme } from '@/lib/hoagie-ui/Theme';
+import { toProfile } from '@/services/userService';
+import type { Profile } from '@/types';
 
 const poppins = Poppins({
 	weight: ['400', '500', '600', '700'],
@@ -47,6 +50,38 @@ export const metadata: Metadata = {
 };
 
 /**
+ * The user's profile, fetched here so pages that need it (the dashboard) render their content in
+ * the server HTML instead of a skeleton until the browser has fetched it. Null, leaving the fetch
+ * to the browser as before, when there is no session, the access token has expired, or the
+ * backend fails or is slow.
+ *
+ * The token is used only while valid and never refreshed here: a Server Component cannot save
+ * cookies, so a refresh would be lost (and redone on every page), and with refresh-token
+ * rotation it would use up the stored refresh token, logging the user out.
+ */
+async function fetchServerProfile(session: SessionData | null): Promise<Profile | null> {
+	const tokenSet = session?.tokenSet;
+	// 30s margin: the token must still be valid when the backend checks it
+	if (!tokenSet?.accessToken || tokenSet.expiresAt <= Date.now() / 1000 + 30) {
+		return null;
+	}
+	try {
+		const response = await fetch(`${process.env.BACKEND}/profile/get_user/`, {
+			headers: { Authorization: `Bearer ${tokenSet.accessToken}` },
+			cache: 'no-store',
+			// ponytail: fixed 1.5s cap; the browser fetch takes over past it
+			signal: AbortSignal.timeout(1500),
+		});
+		if (!response.ok) {
+			return null;
+		}
+		return toProfile(session.user, (await response.json()) as Profile);
+	} catch {
+		return null;
+	}
+}
+
+/**
  * Content Component
  * Fetches user data renders the main layout.
  *
@@ -57,6 +92,7 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
 	// Server-side fetch
 	const session = await auth0.getSession();
 	const user: User | null = session?.user;
+	const profile = await fetchServerProfile(session);
 
 	const tabs = [
 		{ title: 'About', href: '/about' },
@@ -67,21 +103,23 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
 
 	return (
 		<Auth0Provider user={user}>
-			<Theme palette='plan'>
-				<MuiTheme>
-					<Layout>
-						{/* height 58px = Nav's 6px header strip + 52px nav bar.
+			<ProfileProvider profile={profile}>
+				<Theme palette='plan'>
+					<MuiTheme>
+						<Layout>
+							{/* height 58px = Nav's 6px header strip + 52px nav bar.
 					    Inline style avoids ui-box CSS-in-JS timing: if Evergreen styles load after first paint,
 					    Nav shrinks from auto-height to 58px and shifts `main` — this wrapper prevents that. */}
-						<div style={{ height: '58px', overflow: 'visible' }}>
-							<Nav name='plan' tabs={tabs} user={user} />
-						</div>
-						{children}
-						<Toaster />
-						<LiveRegionMount />
-					</Layout>
-				</MuiTheme>
-			</Theme>
+							<div style={{ height: '58px', overflow: 'visible' }}>
+								<Nav name='plan' tabs={tabs} user={user} />
+							</div>
+							{children}
+							<Toaster />
+							<LiveRegionMount />
+						</Layout>
+					</MuiTheme>
+				</Theme>
+			</ProfileProvider>
 		</Auth0Provider>
 	);
 }

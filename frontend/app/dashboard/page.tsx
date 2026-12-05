@@ -4,12 +4,12 @@ import { type FC } from 'react';
 import { useEffect } from 'react';
 
 import { Canvas } from '@/app/dashboard/Canvas';
+import { useProfile } from '@/components/ProfileProvider';
 import { SkeletonApp } from '@/components/SkeletonApp';
 import { useModalStore } from '@/store/modalSlice';
-import useUserSlice from '@/store/userSlice';
 
 const Dashboard: FC = () => {
-	const profile = useUserSlice((state) => state.profile);
+	const profile = useProfile();
 	useEffect(() => {
 		useModalStore.setState({ currentPage: 'dashboard' });
 	}, []);
