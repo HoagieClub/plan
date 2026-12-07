@@ -14,7 +14,8 @@
 
 import type { FC, ReactNode } from 'react';
 
-import { ThemeProvider } from 'evergreen-ui';
+import { ThemeProvider, extractStyles } from 'evergreen-ui';
+import { useServerInsertedHTML } from 'next/navigation';
 
 import { hoagiePlan, hoagieUI } from './themes';
 
@@ -40,6 +41,11 @@ export const Theme: FC<ThemeProps> = ({ palette = 'plan', children }) => {
 				return hoagieUI;
 		}
 	})();
+
+	useServerInsertedHTML(() => {
+		const { css } = extractStyles();
+		return css ? <style data-evergreen-ssr dangerouslySetInnerHTML={{ __html: css }} /> : null;
+	});
 
 	return <ThemeProvider value={colorTheme}>{children}</ThemeProvider>;
 };

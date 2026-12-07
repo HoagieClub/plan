@@ -24,7 +24,6 @@ import { useSettingsModal } from '@/components/SettingsModal';
 import { useTutorialModal } from '@/components/Tutorial/Tutorial';
 import { ProfileCard } from '@/lib/hoagie-ui/ProfileCard';
 import { hoagiePlan } from '@/lib/hoagie-ui/Theme/themes';
-import { useFetchUserProfile } from '@/store/userSlice';
 
 import styles from './Nav.module.css';
 
@@ -143,8 +142,6 @@ export const Nav: FC<NavProps> = ({
 	const theme = hoagiePlan;
 	const pathname = usePathname();
 	const { openTutorialModal, tutorialModal } = useTutorialModal();
-
-	useFetchUserProfile(user);
 
 	let tutorialType: string = 'dashboard';
 	if (!pathname.includes('/dashboard') && pathname.includes('/calendar')) {

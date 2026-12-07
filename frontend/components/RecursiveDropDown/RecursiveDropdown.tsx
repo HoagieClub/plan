@@ -611,14 +611,14 @@ const Dropdown: FC<DropdownProps> = ({ academicPlan }) => {
 							title={key}
 							onClick={(event) => handleExplanationClick(event, academicPlan[key]['req_id'], key)}
 						>
-							{/* 16px, as on preview (the theme's body text is 14px). Wraps between words, up
+							{/* 0.9rem, the course chips' title size (Item.module.css). Wraps between words, up
 							    to two lines, then an ellipsis; a word never breaks inside, even one wider
 							    than the line (owner). The title and the button's name have the full name. */}
 							<Typography
 								component='span'
 								style={{
 									fontWeight: 500,
-									fontSize: '1rem',
+									fontSize: '0.9rem',
 									display: '-webkit-box',
 									WebkitBoxOrient: 'vertical',
 									WebkitLineClamp: 2,

@@ -13,6 +13,7 @@ import containerStyles from '@/components/Container/Container.module.css';
 import { DroppableContainer } from '@/components/DashboardDroppableContainer';
 import { Search } from '@/components/Search';
 import { ButtonWidget } from '@/components/Widgets/Widget';
+import { useHydrated } from '@/hooks/useHydrated';
 import type { Course } from '@/types';
 
 import type { UniqueIdentifier } from '@dnd-kit/core';
@@ -28,6 +29,40 @@ const staticRectSortingStrategy = () => {
 
 const containerGridHeight = DASHBOARD_COLUMN_HEIGHT;
 const searchGridHeight = '85vh';
+
+type RowPropsWithoutHeight = Omit<CustomRowProps, 'dynamicRowHeight'>;
+
+// The virtual list of search results, with its row-height tracking (browser only)
+function SearchList({
+	listRef,
+	rowCount,
+	rowProps,
+}: {
+	listRef: ReturnType<typeof useListRef>;
+	rowCount: number;
+	rowProps: RowPropsWithoutHeight;
+}) {
+	const dynamicRowHeight = useDynamicRowHeight({
+		defaultRowHeight: 120,
+	});
+	const rowPropsWithHeight: CustomRowProps = useMemo(
+		() => ({ ...rowProps, dynamicRowHeight }),
+		[rowProps, dynamicRowHeight]
+	);
+
+	return (
+		<List<CustomRowProps>
+			listRef={listRef}
+			/* match the searchGridHeight since it is expressed with vh units */
+			defaultHeight={parseInt(searchGridHeight) * (window.innerHeight / 100)}
+			rowCount={rowCount}
+			rowHeight={dynamicRowHeight}
+			overscanCount={5}
+			rowComponent={VirtualRow}
+			rowProps={rowPropsWithHeight}
+		/>
+	);
+}
 
 type Props = {
 	searchResultsId: UniqueIdentifier;
@@ -62,9 +97,7 @@ export function DashboardSearchResults({
 	notification,
 	almostCompletedModal,
 }: Props) {
-	const dynamicRowHeight = useDynamicRowHeight({
-		defaultRowHeight: 120,
-	});
+	const hydrated = useHydrated();
 
 	// A new result list (a search, a requirement's Search Courses, a Sort change) opens at its
 	// top, not where the previous list was scrolled to
@@ -81,23 +114,15 @@ export function DashboardSearchResults({
 		}
 	}, [listRef, staticSearchResults]);
 
-	const rowRendererProps: CustomRowProps = useMemo(
+	const rowRendererProps: RowPropsWithoutHeight = useMemo(
 		() => ({
 			staticSearchResults,
 			enabledCourseIds,
 			handle,
 			wrapperStyle,
 			searchWrapperStyle,
-			dynamicRowHeight,
 		}),
-		[
-			staticSearchResults,
-			enabledCourseIds,
-			handle,
-			wrapperStyle,
-			searchWrapperStyle,
-			dynamicRowHeight,
-		]
+		[staticSearchResults, enabledCourseIds, handle, wrapperStyle, searchWrapperStyle]
 	);
 
 	return (
@@ -146,16 +171,15 @@ export function DashboardSearchResults({
 				listInside
 			>
 				<SortableContext items={items} strategy={staticRectSortingStrategy}>
-					<List<CustomRowProps>
-						listRef={listRef}
-						/* match the searchGridHeight since it is expressed with vh units */
-						defaultHeight={parseInt(searchGridHeight) * (window.innerHeight / 100)}
-						rowCount={staticSearchResults.length}
-						rowHeight={dynamicRowHeight}
-						overscanCount={5}
-						rowComponent={VirtualRow}
-						rowProps={rowRendererProps}
-					/>
+					{/* After hydration: react-window's row heights need ResizeObserver, which the server
+					    lacks. The results are empty on first load, so the server HTML loses nothing */}
+					{hydrated && (
+						<SearchList
+							listRef={listRef}
+							rowCount={staticSearchResults.length}
+							rowProps={rowRendererProps}
+						/>
+					)}
 				</SortableContext>
 			</DroppableContainer>
 		</div>

@@ -69,13 +69,6 @@ export type ModalProps = {
 	onClose?: () => void;
 	// The dialog's accessible name (role=dialog needs one)
 	label?: string;
-	setShowPopup?: (show: boolean) => void; // TODO: Should this be optional or required?
-	setTermFilter?: (term: string) => void;
-	setDistributionFilters?: (distribution: string[]) => void;
-	setLevelFilter?: (level: string[]) => void;
-	setGradingFilter?: (grading: string[]) => void;
-	handleCancel?: () => void;
-	handleSave?: () => void;
 };
 
 export type Filter = {

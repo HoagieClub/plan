@@ -1,45 +1,17 @@
 'use client';
 
-import { useEffect } from 'react';
-
 import { type User } from '@auth0/nextjs-auth0/types';
 import { create } from 'zustand';
 
-import { fetchCustomUser } from '@/services/userService';
-import type { Profile, MajorMinorType, UserState } from '@/types';
+import { fetchCustomUser, toProfile } from '@/services/userService';
+import type { Profile, UserState } from '@/types';
 import { setStorageAccount } from '@/utils/accountStorage';
 
-// Utility function: Map Auth0 user profile to app's Profile type
 async function mapUserProfileToProfile(userProfile: User): Promise<Profile> {
 	if (!userProfile) {
 		throw new Error('UserProfile is null or undefined.');
 	}
-
-	const [firstName = '', lastName = ''] = (userProfile.name || '').split(' ');
-	const netId = userProfile.nickname || '';
-	const email = userProfile.sub.split('|')[2] || '';
-
-	const defaultMajor: MajorMinorType = {
-		code: 'Undeclared',
-		name: 'Undeclared',
-	};
-
-	const user = await fetchCustomUser();
-
-	return {
-		firstName: user.firstName || firstName,
-		lastName: user.lastName || lastName,
-		classYear: user.classYear || new Date().getFullYear() + 1,
-		major: user.major || defaultMajor,
-		minors: user.minors || [],
-		certificates: user.certificates || [],
-		netId: user.netId || netId,
-		universityId: user.universityId || '',
-		email: user.email || email,
-		department: user.department || 'Undeclared',
-		timeFormat24h: user.timeFormat24h || false,
-		themeDarkMode: user.themeDarkMode || false,
-	};
+	return toProfile(userProfile, await fetchCustomUser());
 }
 
 const useUserSlice = create<UserState>((set) => ({
@@ -90,15 +62,5 @@ const useUserSlice = create<UserState>((set) => ({
 
 // Values saved in this browser (recent searches, last-open calendar) are kept per account
 useUserSlice.subscribe((state) => setStorageAccount(state.profile.netId ?? ''));
-
-export const useFetchUserProfile = (userProfile) => {
-	const fetchAndUpdateProfile = useUserSlice((state) => state.fetchAndUpdateProfile);
-
-	useEffect(() => {
-		if (userProfile) {
-			fetchAndUpdateProfile(userProfile);
-		}
-	}, [userProfile, fetchAndUpdateProfile]);
-};
 
 export default useUserSlice;

@@ -54,6 +54,42 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 	return (
 		<div className='flex flex-col gap-4'>
 			<fieldset>
+				<legend className='mb-1.5 text-sm font-medium text-gray-900'>Days</legend>
+				<div className='flex flex-wrap items-center gap-1.5'>
+					{WEEKDAYS.map((day) => {
+						const on = value.days.includes(day.value);
+						return (
+							<button
+								key={day.value}
+								type='button'
+								aria-pressed={on}
+								aria-label={day.label}
+								title={day.label}
+								onClick={() => toggleDay(day.value)}
+								className={`${pillBase} min-w-[2.25rem] justify-center ${on ? pillOn : pillOff} ${focusRing}`}
+							>
+								{day.value}
+							</button>
+						);
+					})}
+					<span className='mx-1 h-4 w-px bg-gray-300' aria-hidden='true' />
+					<button
+						type='button'
+						onClick={() => onChange({ ...value, days: WEEKDAYS.map((d) => d.value) })}
+						className={`rounded px-1.5 py-0.5 text-xs font-medium text-[#2952cc] hover:underline ${focusRing}`}
+					>
+						All
+					</button>
+					<button
+						type='button'
+						onClick={() => onChange({ ...value, days: [] })}
+						className={`rounded px-1.5 py-0.5 text-xs font-medium text-[#2952cc] hover:underline ${focusRing}`}
+					>
+						None
+					</button>
+				</div>
+			</fieldset>
+			<fieldset>
 				<legend className='mb-1.5 text-sm font-medium text-gray-900'>Time of day</legend>
 				<div className='flex flex-wrap gap-1.5'>
 					{[
@@ -107,43 +143,6 @@ export const TimeDayFilter: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 						{error}
 					</p>
 				)}
-			</fieldset>
-
-			<fieldset>
-				<legend className='mb-1.5 text-sm font-medium text-gray-900'>Days</legend>
-				<div className='flex flex-wrap items-center gap-1.5'>
-					{WEEKDAYS.map((day) => {
-						const on = value.days.includes(day.value);
-						return (
-							<button
-								key={day.value}
-								type='button'
-								aria-pressed={on}
-								aria-label={day.label}
-								title={day.label}
-								onClick={() => toggleDay(day.value)}
-								className={`${pillBase} min-w-[2.25rem] justify-center ${on ? pillOn : pillOff} ${focusRing}`}
-							>
-								{day.value}
-							</button>
-						);
-					})}
-					<span className='mx-1 h-4 w-px bg-gray-300' aria-hidden='true' />
-					<button
-						type='button'
-						onClick={() => onChange({ ...value, days: WEEKDAYS.map((d) => d.value) })}
-						className={`rounded px-1.5 py-0.5 text-xs font-medium text-[#2952cc] hover:underline ${focusRing}`}
-					>
-						All
-					</button>
-					<button
-						type='button'
-						onClick={() => onChange({ ...value, days: [] })}
-						className={`rounded px-1.5 py-0.5 text-xs font-medium text-[#2952cc] hover:underline ${focusRing}`}
-					>
-						None
-					</button>
-				</div>
 			</fieldset>
 		</div>
 	);
@@ -201,6 +200,12 @@ const TimeRangeSlider: FC<TimeDayFilterProps> = ({ value, onChange }) => {
 						outlineOffset: '2px',
 					},
 					'& .MuiSlider-markLabel': { fontSize: '0.7rem', color: '#4b5563' },
+					// The end labels start / finish at their mark instead of centering on it, so
+					// they stay inside the box instead of spilling past its edges
+					'& .MuiSlider-markLabel[data-index="0"]': { transform: 'none' },
+					[`& .MuiSlider-markLabel[data-index="${SLIDER_MARKS.length - 1}"]`]: {
+						transform: 'translateX(-100%)',
+					},
 				}}
 			/>
 		</div>

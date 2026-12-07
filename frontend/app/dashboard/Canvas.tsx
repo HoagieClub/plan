@@ -26,6 +26,7 @@ import { DashboardSearchResults } from '@/components/DashboardSearchResults';
 import { Item } from '@/components/Item';
 import { TabbedMenu } from '@/components/TabbedMenu/TabbedMenu';
 import { useUploadModal } from '@/components/UploadModal/Upload';
+import { useHydrated } from '@/hooks/useHydrated';
 import {
 	SESSION_EXPIRED_MESSAGE,
 	failureFromResponse,
@@ -270,6 +271,9 @@ export function Canvas({
 
 	// Set when the user's courses could not be loaded (failed request, expired session).
 	// While set, adding courses is off: the boxes are empty and a save would likely fail too.
+	// false on the server and during hydration, true after: the drag overlay's portal needs
+	// document.body, which the server render does not have
+	const hydrated = useHydrated();
 	const [coursesLoadError, setCoursesLoadError] = useState(false);
 	// Set when moving or removing a course could not be saved
 	const [saveError, setSaveError] = useState(false);
@@ -839,12 +843,13 @@ export function Canvas({
 					</div>
 				</SortableContext>
 
-				{createPortal(
-					<DragOverlay adjustScale={adjustScale} dropAnimation={dropAnimation}>
-						{activeId ? renderSortableItemDragOverlay(activeId) : null}
-					</DragOverlay>,
-					document.body
-				)}
+				{hydrated &&
+					createPortal(
+						<DragOverlay adjustScale={adjustScale} dropAnimation={dropAnimation}>
+							{activeId ? renderSortableItemDragOverlay(activeId) : null}
+						</DragOverlay>,
+						document.body
+					)}
 			</DndContext>
 		</div>
 	);

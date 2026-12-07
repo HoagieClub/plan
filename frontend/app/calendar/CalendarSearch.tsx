@@ -20,7 +20,7 @@ import { createPortal } from 'react-dom';
 import { LRUCache } from 'typescript-lru-cache';
 import { useShallow } from 'zustand/react/shallow';
 
-import { FilterModal, Modal } from '@/components/Modal';
+import { FilterPanel, Modal } from '@/components/Modal';
 import { TimeDayFilter } from '@/components/TimeDayFilter/TimeDayFilter';
 import { Button as SlateButton } from '@/components/ui/button';
 import {
@@ -856,33 +856,36 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 		setLocalTimeDayFilter(EMPTY_TIME_DAY_FILTER);
 	}, []);
 
-	useEffect(() => {
-		const handleKeyDown = (event) => {
-			// Enter on a button (Cancel, Reset, a day, All/None) does that button's job, not Save
-			if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
-				return;
-			}
-			if (event.key === 'Enter') {
-				event.preventDefault();
-				event.stopPropagation();
-				handleSave();
-			} else if (event.key === 'Escape') {
-				event.preventDefault();
-				event.stopPropagation();
-				handleCancel();
-			}
-		};
-
-		if (showPopup) {
-			document.addEventListener('keydown', handleKeyDown);
+	// Only while focus is in the filter panel: it sits beside the page, so Enter in the search box
+	// or on the calendar must not save it
+	const handleFilterKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		// Enter on a button (Cancel, Reset, a day, All/None) does that button's job, not Save
+		if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+			return;
 		}
-		return () => {
-			document.removeEventListener('keydown', handleKeyDown);
-		};
-	}, [showPopup, handleSave, handleCancel]);
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			event.stopPropagation();
+			handleSave();
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			handleCancel();
+		}
+	};
+	const settingsButtonRef = useRef<HTMLButtonElement>(null);
+	const filterPanelAnchor = useCallback(
+		() => settingsButtonRef.current?.closest('.calendar-sidebar'),
+		[]
+	);
 
 	const handleSettingsChange = (event) => {
 		event.stopPropagation();
+		// The panel leaves this button usable: a second click closes it, as Cancel
+		if (showPopup) {
+			handleCancel();
+			return;
+		}
 		// Start from the store: chips change filters outside the modal, and the persisted ones
 		// arrive after this component mounted (so the modal never shows them unset, and Save
 		// never wipes them). "Fits my week" is only the toggle under the search bar.
@@ -1082,7 +1085,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 
 	const modalContent =
 		isClient && showPopup ? (
-			<FilterModal fitScreen>
+			<FilterPanel getAnchor={filterPanelAnchor} onKeyDown={handleFilterKeyDown}>
 				<div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
 					{/* Time first, as in the PLAN-10 Figma */}
 					<div className='lg:col-span-2'>
@@ -1197,7 +1200,7 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 						</Button>
 					</div>
 				</footer>
-			</FilterModal>
+			</FilterPanel>
 		) : null;
 
 	return (
@@ -1265,9 +1268,11 @@ export const CalendarSearch: FC<CalendarSearchProps> = ({ tabsTarget = null }) =
 							onBlur={recentMenu.onMenuBlur}
 						/>
 						<button
+							ref={settingsButtonRef}
 							type='button'
 							className='search-settings-button'
 							onClick={handleSettingsChange}
+							aria-expanded={showPopup}
 							aria-label={
 								settingsFilterCount > 0
 									? `Adjust search settings, ${settingsFilterCount} filter${settingsFilterCount === 1 ? '' : 's'} on`
