@@ -1,4 +1,13 @@
-import { type FC, type RefObject, useEffect, useRef } from 'react';
+import {
+	type FC,
+	type KeyboardEvent as ReactKeyboardEvent,
+	type ReactNode,
+	type RefObject,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
 
 import { createPortal } from 'react-dom';
 
@@ -24,7 +33,9 @@ function useDialogFocus(
 	ref: RefObject<HTMLElement | null>,
 	onClose?: () => void,
 	// Focus the dialog box itself first (its buttons may be disabled until something is chosen)
-	focusDialog = false
+	focusDialog = false,
+	// Keep Tab inside (modal dialogs). A side panel next to the page lets focus leave
+	trap = true
 ) {
 	// The latest onClose, without re-running the effect (that would move focus again)
 	const onCloseRef = useRef(onClose);
@@ -56,7 +67,7 @@ function useDialogFocus(
 				onCloseRef.current();
 				return;
 			}
-			if (event.key !== 'Tab') {
+			if (event.key !== 'Tab' || !trap) {
 				return;
 			}
 			const items = focusables(dialog);
@@ -91,7 +102,7 @@ function useDialogFocus(
 				opener.focus({ preventScroll: true });
 			}
 		};
-	}, [ref, focusDialog]);
+	}, [ref, focusDialog, trap]);
 }
 
 // The page behind every dialog
@@ -128,34 +139,71 @@ export const Modal: FC<ModalProps> = ({ children, className = '', onClose, label
 	);
 };
 
-// fitScreen: at most 90vh, scrolls inside (calendar filters). Esc and Enter are handled by the
-// search that opens it (cancel and save).
-export const FilterModal: FC<ModalProps & { fitScreen?: boolean }> = ({
-	children,
-	fitScreen = false,
-}) => {
-	const dialogRef = useRef<HTMLDivElement>(null);
-	useDialogFocus(dialogRef);
+// Room between the panel and the column it opens beside, the site header (6px strip + 52px nav) and the
+// window's edges
+const PANEL_GAP = 8;
+const NAV_BOTTOM_PX = 58;
+const PANEL_EDGE = 12;
+const PANEL_WIDTH = 560;
+
+/**
+ * Search filters as a panel beside the search column (where a course's details open), not a
+ * modal: no backdrop, focus may leave it, and the page stays usable, so the calendar or the
+ * plan can be checked while filters are set. It closes only through its own buttons and keys (an
+ * outside click would lose unsaved changes). Esc and Enter go to onKeyDown, so they act only
+ * while focus is inside it.
+ */
+export const FilterPanel: FC<{
+	children: ReactNode;
+	// The element the panel opens beside (the calendar sidebar, the dashboard search column)
+	getAnchor: () => Element | null | undefined;
+	onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
+}> = ({ children, getAnchor, onKeyDown }) => {
+	const panelRef = useRef<HTMLDivElement>(null);
+	useDialogFocus(panelRef, undefined, false, false);
+	const [place, setPlace] = useState({ top: NAV_BOTTOM_PX + PANEL_GAP, left: PANEL_EDGE });
+
+	// Beside the anchor, below the site header; where there is no room beside it (phones, where
+	// the sidebar is full width), at the window's left edge, over it
+	useLayoutEffect(() => {
+		const update = () => {
+			const rect = getAnchor()?.getBoundingClientRect();
+			if (!rect) {
+				return;
+			}
+			const width = Math.min(PANEL_WIDTH, window.innerWidth - PANEL_EDGE * 2);
+			const beside = rect.right + PANEL_GAP;
+			setPlace({
+				top: Math.max(NAV_BOTTOM_PX + PANEL_GAP, rect.top),
+				left: beside + width <= window.innerWidth - PANEL_EDGE ? beside : PANEL_EDGE,
+			});
+		};
+		update();
+		window.addEventListener('resize', update);
+		window.addEventListener('scroll', update, true);
+		return () => {
+			window.removeEventListener('resize', update);
+			window.removeEventListener('scroll', update, true);
+		};
+	}, [getAnchor]);
+
 	return createPortal(
-		<>
-			<Backdrop />
-			<div className={OVERLAY}>
-				<div
-					ref={dialogRef}
-					role='dialog'
-					aria-modal
-					aria-label='Search filters'
-					tabIndex={-1}
-					className={
-						fitScreen
-							? 'hp-dialog relative m-auto max-h-[90vh] w-[min(92vw,760px)] overflow-y-auto rounded-xl border border-gray-400 bg-white px-6 pt-6 shadow-2xl outline-none'
-							: 'hp-dialog m-auto w-1/3 rounded-xl border border-gray-400 bg-white p-8 shadow-2xl outline-none'
-					}
-				>
-					{children}
-				</div>
-			</div>
-		</>,
+		<div
+			ref={panelRef}
+			role='dialog'
+			aria-label='Search filters'
+			tabIndex={-1}
+			onKeyDown={onKeyDown}
+			className='hp-dialog modal-entrance fixed z-50 overflow-y-auto rounded-xl border border-gray-400 bg-white px-6 pt-6 shadow-2xl outline-none'
+			style={{
+				top: place.top,
+				left: place.left,
+				width: `min(${PANEL_WIDTH}px, calc(100vw - ${PANEL_EDGE * 2}px))`,
+				maxHeight: `calc(100vh - ${place.top + PANEL_EDGE}px)`,
+			}}
+		>
+			{children}
+		</div>,
 		document.body
 	);
 };

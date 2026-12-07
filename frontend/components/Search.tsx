@@ -1,4 +1,4 @@
-import type { ChangeEvent, FC } from 'react';
+import type { ChangeEvent, FC, KeyboardEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { MagnifyingGlassIcon } from '@heroicons/react/20/solid';
@@ -14,6 +14,7 @@ import {
 } from '@mui/joy';
 import { LRUCache } from 'typescript-lru-cache';
 
+import containerStyles from '@/components/Container/Container.module.css';
 import { RecentSearches } from '@/components/RecentSearches';
 import { SortSelect } from '@/components/SortSelect';
 import { useDashboardFilterStore } from '@/store/filterSlice';
@@ -29,7 +30,7 @@ import { requirementCountText } from '@/utils/searchResults';
 import { hasAnyRating } from '@/utils/sortCourses';
 import { terms, termsInverse } from '@/utils/terms';
 
-import { FilterModal } from './Modal';
+import { FilterPanel } from './Modal';
 
 const searchCache = new LRUCache<string, Course[]>({
 	maxSize: 50,
@@ -291,30 +292,36 @@ export const Search: FC = () => {
 		setLocalDistributionFilters(useDashboardFilterStore.getState().distributionFilters);
 		setShowPopup(false);
 	}, [setShowPopup]);
-	useEffect(() => {
-		const handleKeyDown = (event) => {
-			if (event.key === 'Enter') {
-				event.preventDefault();
-				event.stopPropagation();
-				handleSave();
-			} else if (event.key === 'Escape') {
-				event.preventDefault();
-				event.stopPropagation();
-				handleCancel();
-			}
-		};
-
-		if (showPopup) {
-			document.addEventListener('keydown', handleKeyDown);
+	// Only while focus is in the filter panel: it sits beside the page, so Enter in the search box
+	// or on a semester must not save it
+	const handleFilterKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		// Enter on a button (Cancel, Reset) does that button's job, not Save
+		if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+			return;
 		}
-
-		return () => {
-			document.removeEventListener('keydown', handleKeyDown);
-		};
-	}, [showPopup, handleSave, handleCancel]);
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			event.stopPropagation();
+			handleSave();
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			handleCancel();
+		}
+	};
+	const settingsButtonRef = useRef<HTMLButtonElement>(null);
+	const filterPanelAnchor = useCallback(
+		() => settingsButtonRef.current?.closest(`.${containerStyles.searchColumn}`),
+		[]
+	);
 
 	const handleAdjustmentsClick = (event) => {
 		event.stopPropagation();
+		// The panel leaves this button usable: a second click closes it, as Cancel
+		if (showPopup) {
+			handleCancel();
+			return;
+		}
 		// Start from the saved filters (they can come back from storage after mount)
 		const saved = useDashboardFilterStore.getState();
 		setLocalLevelFilter(saved.levelFilter);
@@ -354,15 +361,7 @@ export const Search: FC = () => {
 	};
 
 	const modalContent = showPopup ? (
-		<FilterModal
-			setShowPopup={setShowPopup}
-			setTermFilter={setLocalTermFilter}
-			setDistributionFilters={setLocalDistributionFilters}
-			setLevelFilter={setLocalLevelFilter}
-			setGradingFilter={setLocalGradingFilter}
-			handleSave={handleSave}
-			handleCancel={handleCancel}
-		>
+		<FilterPanel getAnchor={filterPanelAnchor} onKeyDown={handleFilterKeyDown}>
 			<div className='grid grid-cols-1 gap-6'>
 				<FormControl>
 					<FormLabel>Offered in</FormLabel>
@@ -476,7 +475,7 @@ export const Search: FC = () => {
 					</div>
 				</div>
 			</div>
-			<footer className='mt-auto text-right'>
+			<footer className='mt-auto pb-6 text-right'>
 				<div className='mt-5 text-right'>
 					<Button variant='soft' color='primary' onClick={handleSave} size='md'>
 						Save
@@ -489,7 +488,7 @@ export const Search: FC = () => {
 					</Button>
 				</div>
 			</footer>
-		</FilterModal>
+		</FilterPanel>
 	) : null;
 
 	// The requirement chip's count ("3", or "500+" for a capped list) and its words ("3
@@ -526,8 +525,10 @@ export const Search: FC = () => {
 					<button
 						type='button'
 						className='group absolute inset-y-1 right-2 flex items-center justify-center rounded-md px-1 hover:bg-gray-100'
+						ref={settingsButtonRef}
 						onClick={handleAdjustmentsClick}
 						aria-label='Adjust search settings'
+						aria-expanded={showPopup}
 					>
 						<AdjustmentsHorizontalIcon
 							className={`h-5 w-5 ${areFiltersActive() ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500'}`}
