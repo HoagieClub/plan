@@ -50,10 +50,10 @@ export const metadata: Metadata = {
 };
 
 /**
- * The user's profile, fetched here so pages that need it (the dashboard) render their content in
- * the server HTML instead of a skeleton until the browser has fetched it. Null, leaving the fetch
- * to the browser as before, when there is no session, the access token has expired, or the
- * backend fails or is slow.
+ * The user's profile, fetched here so pages that need it (the dashboard) stream their content
+ * into the server HTML instead of a skeleton until the browser has fetched it. Null, leaving
+ * the fetch to the browser as before, when there is no session, the access token has expired,
+ * or the backend fails or is slow.
  *
  * The token is used only while valid and never refreshed here: a Server Component cannot save
  * cookies, so a refresh would be lost (and redone on every page), and with refresh-token
@@ -92,7 +92,9 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
 	// Server-side fetch
 	const session = await auth0.getSession();
 	const user: User | null = session?.user;
-	const profile = await fetchServerProfile(session);
+	// Not awaited: the HTML starts without waiting for the backend; what needs the profile waits
+	// for it (ProfileProvider)
+	const profile = fetchServerProfile(session);
 
 	const tabs = [
 		{ title: 'About', href: '/about' },
@@ -103,7 +105,7 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
 
 	return (
 		<Auth0Provider user={user}>
-			<ProfileProvider profile={profile}>
+			<ProfileProvider profile={profile} user={user}>
 				<Theme palette='plan'>
 					<MuiTheme>
 						<Layout>
@@ -134,7 +136,13 @@ async function Content({ children }: { children: ReactNode }): Promise<JSX.Eleme
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	return (
-		<html lang='en' className={`bg-white ${poppins.className} ${poppins.variable}`}>
+		// suppressHydrationWarning: extensions (LastPass, Grammarly) add attributes to <html> before
+		// React loads. It covers this element's own attributes only, not the page inside it
+		<html
+			lang='en'
+			className={`bg-white ${poppins.className} ${poppins.variable}`}
+			suppressHydrationWarning
+		>
 			{/* Background to match up-scroll */}
 			<body className='antialiased'>
 				{/* Uncomment this to see components re-render. Used for debugging. */}

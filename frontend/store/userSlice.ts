@@ -1,7 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
-
 import { type User } from '@auth0/nextjs-auth0/types';
 import { create } from 'zustand';
 
@@ -64,15 +62,5 @@ const useUserSlice = create<UserState>((set) => ({
 
 // Values saved in this browser (recent searches, last-open calendar) are kept per account
 useUserSlice.subscribe((state) => setStorageAccount(state.profile.netId ?? ''));
-
-export const useFetchUserProfile = (userProfile) => {
-	const fetchAndUpdateProfile = useUserSlice((state) => state.fetchAndUpdateProfile);
-
-	useEffect(() => {
-		if (userProfile) {
-			fetchAndUpdateProfile(userProfile);
-		}
-	}, [userProfile, fetchAndUpdateProfile]);
-};
 
 export default useUserSlice;
